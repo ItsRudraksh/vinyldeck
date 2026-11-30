@@ -324,9 +324,7 @@ export function parseLyricsPlusResponse(
     if (!text) continue;
 
     const normalizedWords =
-      words.length > 0
-        ? finalizeWords(stripOuterBgParens(words), lineStart, rawDuration)
-        : undefined;
+      words.length > 0 ? finalizeWords(words, lineStart, rawDuration) : undefined;
     if (normalizedWords && normalizedWords.length > 0) {
       hasWordTimings = true;
     }

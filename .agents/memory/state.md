@@ -4,6 +4,8 @@
 **Current Stage:** V1 Windows distribution smoke validation passed; remaining public-release work is signing/WebView2/player-matrix polish
 
 ## Active Work
+LyricsPlus preserves literal parentheses in timed background vocals. The TTML parser still strips outer background-vocal parentheses.
+
 Backend Phase 3 window modes, backend-owned playback authority, and backend-owned settings authority are verified and user-approved. Backend Phase 4 B4.1-B4.6 was manually approved by user on 2026-06-11. Backend Phase 5 B5.1-B5.4 was manually approved by user on 2026-06-11 with one benign WebView2 shutdown log noted. Backend Phase 6 B6.1-B6.7 was manually approved by user on 2026-06-11. Backend Phase 7 B7.1-B7.6 was manually approved by user on 2026-06-11 after devtools testing against Spotify. Backend Phase 8 B8.1-B8.6 plus sync fix are implemented, verified, and manually approved. Backend Phase 9 B9.1-B9.7 are implemented, automated-checkpoint verified, and manually approved. Backend Phase 10 B10.1-B10.5 are implemented and automated-checkpoint verified. User confirmed real playback sync is seamless. Phase 11 Windows distribution smoke validation passed on 2026-06-14 using the release MSI; remaining public-release polish is signing, WebView2 bootstrap recheck, settings-location note, bundle identifier review, and player matrix.
 
 Current task track:
