@@ -102,7 +102,7 @@ fn set_host_backdrop_dwm_attribute(window: &WebviewWindow, enabled: bool) -> Res
         DWMWCP_ROUND,
     };
 
-    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0);
+    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0 as isize);
     let flag = BOOL::from(enabled);
     unsafe {
         DwmSetWindowAttribute(
@@ -139,7 +139,7 @@ fn attach_host_backdrop_brush(window: &WebviewWindow) -> Result<HostBackdropHand
     use windows::UI::Composition::Compositor;
 
     set_host_backdrop_dwm_attribute(window, true)?;
-    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0);
+    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0 as isize);
 
     let options = DispatcherQueueOptions {
         dwSize: std::mem::size_of::<DispatcherQueueOptions>() as u32,

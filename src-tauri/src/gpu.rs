@@ -112,7 +112,7 @@ fn apply_webview2_dgpu_args() {}
 #[cfg(windows)]
 fn detect_gpu_profile() -> GpuProfile {
     use windows::Win32::Graphics::Dxgi::{
-        CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE,
+        CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_DESC1, DXGI_ADAPTER_FLAG_SOFTWARE,
     };
 
     let mut adapters = Vec::new();
@@ -121,7 +121,8 @@ fn detect_gpu_profile() -> GpuProfile {
         let mut index = 0u32;
         while let Ok(adapter) = unsafe { factory.EnumAdapters1(index) } {
             index += 1;
-            if let Ok(desc) = unsafe { adapter.GetDesc1() } {
+            let mut desc = DXGI_ADAPTER_DESC1::default();
+            if unsafe { adapter.GetDesc1(&mut desc) }.is_ok() {
                 // Skip Microsoft Basic Render Driver / software adapters
                 if (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32) != 0 {
                     continue;
