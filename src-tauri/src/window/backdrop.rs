@@ -1,12 +1,9 @@
 // src-tauri/src/window/backdrop.rs
-// Persistent Windows 11 Acrylic backdrop that stays translucent even when
-// unfocused (solving the DWMWA_SYSTEMBACKDROP_TYPE WA_INACTIVE opaque fallback).
+// True Windows Terminal-grade persistent frosted Acrylic backdrop.
 //
-// Primary path on Windows 11:
-//   DWMWA_USE_HOSTBACKDROPBRUSH (17) + Windows.UI.Composition.Compositor::CreateHostBackdropBrush()
-//   mounted on a DesktopWindowTarget, clipped with DWMWCP_ROUND corners.
-//   Stays blurred when unfocused (even with always_on_top) with zero SetWindowCompositionAttribute
-//   drag/resize lag.
+// Loads SetWindowCompositionAttribute dynamically from user32.dll via
+// GetModuleHandleA + GetProcAddress (because it is an undocumented runtime
+// export not present in user32.lib).
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -17,29 +14,14 @@ use tauri::{
 
 #[derive(Default)]
 pub(crate) struct BackdropState {
-    #[cfg(windows)]
-    active: Mutex<HashMap<String, HostBackdropHandle>>,
-    #[cfg(not(windows))]
-    active: Mutex<HashMap<String, ()>>,
+    active: Mutex<HashMap<String, bool>>,
 }
-
-#[cfg(windows)]
-struct HostBackdropHandle {
-    // Keep WinRT composition objects alive for the lifetime of the backdrop.
-    _controller: windows::System::DispatcherQueueController,
-    _compositor: windows::UI::Composition::Compositor,
-    _target: windows::UI::Composition::Desktop::DesktopWindowTarget,
-    _visual: windows::UI::Composition::SpriteVisual,
-}
-
-// WinRT composition objects are created and dropped on the window thread / STA.
-#[cfg(windows)]
-unsafe impl Send for HostBackdropHandle {}
 
 pub(crate) fn sync_persistent_acrylic(
     window: &WebviewWindow,
     state: &BackdropState,
     enabled: bool,
+    is_dark: bool,
 ) -> Result<(), String> {
     let label = window.label().to_string();
 
@@ -49,40 +31,36 @@ pub(crate) fn sync_persistent_acrylic(
             map.remove(&label);
         }
         #[cfg(windows)]
-        let _ = set_host_backdrop_dwm_attribute(window, false);
+        let _ = apply_swca_acrylic(window, false, is_dark);
         let _ = window.set_effects(None);
         return Ok(());
     }
 
     #[cfg(windows)]
     {
-        // Avoid double-creating if already active for this window.
         {
             let map = state.active.lock().unwrap_or_else(|e| e.into_inner());
-            if map.contains_key(&label) {
+            if map.get(&label) == Some(&is_dark) {
                 return Ok(());
             }
         }
 
-        // Clear Tauri's built-in DWMWA_SYSTEMBACKDROP_TYPE first so DWM does not
-        // override our HostBackdropBrush with an opaque WA_INACTIVE fill.
         let _ = window.set_effects(None);
 
-        match attach_host_backdrop_brush(window) {
-            Ok(handle) => {
+        match apply_swca_acrylic(window, true, is_dark) {
+            Ok(()) => {
                 let mut map = state.active.lock().unwrap_or_else(|e| e.into_inner());
-                map.insert(label, handle);
+                map.insert(label, is_dark);
                 return Ok(());
             }
             Err(error) => {
                 eprintln!(
-                    "[VinylDeck backdrop] HostBackdropBrush unavailable ({error}); falling back to Tauri Acrylic"
+                    "[VinylDeck backdrop] SWCA frosted Acrylic unavailable ({error}); falling back to Tauri Acrylic"
                 );
             }
         }
     }
 
-    // Fallback for non-Windows or older Windows builds without HostBackdropBrush.
     let effect = EffectsBuilder::new().effect(Effect::Acrylic).build();
     window
         .set_effects(Some(effect))
@@ -95,96 +73,122 @@ pub(crate) fn release_backdrop(state: &BackdropState, label: &str) {
 }
 
 #[cfg(windows)]
-fn set_host_backdrop_dwm_attribute(window: &WebviewWindow, enabled: bool) -> Result<(), String> {
-    use windows::Win32::Foundation::{BOOL, HWND};
-    use windows::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE,
-        DWMWCP_ROUND,
-    };
-
-    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0 as isize);
-    let flag = BOOL::from(enabled);
-    unsafe {
-        DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_USE_HOSTBACKDROPBRUSH,
-            &flag as *const BOOL as *const _,
-            std::mem::size_of::<BOOL>() as u32,
-        )
-        .map_err(|e| e.to_string())?;
-
-        if enabled {
-            let corner = DWMWCP_ROUND;
-            let _ = DwmSetWindowAttribute(
-                hwnd,
-                DWMWA_WINDOW_CORNER_PREFERENCE,
-                &corner as *const _ as *const _,
-                std::mem::size_of_val(&corner) as u32,
-            );
-        }
-    }
-    Ok(())
+#[repr(C)]
+struct AccentPolicy {
+    accent_state: u32,
+    accent_flags: u32,
+    gradient_color: u32,
+    animation_id: u32,
 }
 
 #[cfg(windows)]
-fn attach_host_backdrop_brush(window: &WebviewWindow) -> Result<HostBackdropHandle, String> {
-    use windows::core::Interface;
-    use windows::Foundation::Numerics::Vector2;
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
-    use windows::Win32::System::WinRT::{
-        CreateDispatcherQueueController, DispatcherQueueOptions, DQTAT_COM_NONE,
-        DQTYPE_THREAD_CURRENT,
-    };
-    use windows::UI::Composition::Compositor;
+#[repr(C)]
+struct WindowCompositionAttribData {
+    attrib: u32,
+    pv_data: *mut std::ffi::c_void,
+    cb_data: usize,
+}
 
-    set_host_backdrop_dwm_attribute(window, true)?;
-    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0 as isize);
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetModuleHandleA(lp_module_name: *const u8) -> isize;
+    fn GetProcAddress(h_module: isize, lp_proc_name: *const u8) -> *const std::ffi::c_void;
+}
 
-    let options = DispatcherQueueOptions {
-        dwSize: std::mem::size_of::<DispatcherQueueOptions>() as u32,
-        threadType: DQTYPE_THREAD_CURRENT,
-        apartmentType: DQTAT_COM_NONE,
-    };
+#[cfg(windows)]
+type SetWindowCompositionAttributeFn =
+    unsafe extern "system" fn(hwnd: isize, data: *mut WindowCompositionAttribData) -> i32;
 
-    let controller = unsafe {
-        CreateDispatcherQueueController(options).map_err(|e| format!("DispatcherQueue: {e}"))?
-    };
-
-    let compositor = Compositor::new().map_err(|e| format!("Compositor::new: {e}"))?;
-    let interop: ICompositorDesktopInterop = compositor
-        .cast()
-        .map_err(|e| format!("ICompositorDesktopInterop cast: {e}"))?;
-
-    // `isTopmost = false` places the HostBackdropBrush *behind* WebView2's swapchain.
-    let target = unsafe {
-        interop
-            .CreateDesktopWindowTarget(hwnd, false)
-            .map_err(|e| format!("CreateDesktopWindowTarget: {e}"))?
+#[cfg(windows)]
+fn apply_swca_acrylic(
+    window: &WebviewWindow,
+    enabled: bool,
+    is_dark: bool,
+) -> Result<(), String> {
+    use windows::Win32::Foundation::{BOOL, HWND};
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMSBT_NONE, DWMWA_SYSTEMBACKDROP_TYPE,
+        DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
     };
 
-    let brush = compositor
-        .CreateHostBackdropBrush()
-        .map_err(|e| format!("CreateHostBackdropBrush: {e}"))?;
+    const WCA_ACCENT_POLICY: u32 = 19;
+    const ACCENT_DISABLED: u32 = 0;
+    const ACCENT_ENABLE_ACRYLICBLURBEHIND: u32 = 4;
+    const ACCENT_FLAG_LUMINOSITY: u32 = 2;
 
-    let visual = compositor
-        .CreateSpriteVisual()
-        .map_err(|e| format!("CreateSpriteVisual: {e}"))?;
-    visual
-        .SetBrush(&brush)
-        .map_err(|e| format!("SetBrush: {e}"))?;
-    visual
-        .SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })
-        .map_err(|e| format!("SetRelativeSizeAdjustment: {e}"))?;
+    const DARK_ACRYLIC_ABGR: u32 = 0x9E_18_13_11;
+    const LIGHT_ACRYLIC_ABGR: u32 = 0xA8_F5_F1_ED;
 
-    target
-        .SetRoot(&visual)
-        .map_err(|e| format!("SetRoot: {e}"))?;
+    let raw_hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    let hwnd = HWND(raw_hwnd);
 
-    Ok(HostBackdropHandle {
-        _controller: controller,
-        _compositor: compositor,
-        _target: target,
-        _visual: visual,
-    })
+    unsafe {
+        let none_backdrop = DWMSBT_NONE;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            &none_backdrop as *const _ as *const _,
+            std::mem::size_of_val(&none_backdrop) as u32,
+        );
+
+        let host_false = BOOL::from(false);
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_HOSTBACKDROPBRUSH,
+            &host_false as *const BOOL as *const _,
+            std::mem::size_of::<BOOL>() as u32,
+        );
+
+        let corner = DWMWCP_ROUND;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &corner as *const _ as *const _,
+            std::mem::size_of_val(&corner) as u32,
+        );
+
+        let user32 = GetModuleHandleA(b"user32.dll\0".as_ptr());
+        if user32 == 0 {
+            return Err("user32.dll handle unavailable".to_string());
+        }
+        let proc_ptr = GetProcAddress(user32, b"SetWindowCompositionAttribute\0".as_ptr());
+        if proc_ptr.is_null() {
+            return Err("SetWindowCompositionAttribute export unavailable".to_string());
+        }
+        let set_wca: SetWindowCompositionAttributeFn = std::mem::transmute(proc_ptr);
+
+        let mut policy = if enabled {
+            AccentPolicy {
+                accent_state: ACCENT_ENABLE_ACRYLICBLURBEHIND,
+                accent_flags: ACCENT_FLAG_LUMINOSITY,
+                gradient_color: if is_dark {
+                    DARK_ACRYLIC_ABGR
+                } else {
+                    LIGHT_ACRYLIC_ABGR
+                },
+                animation_id: 0,
+            }
+        } else {
+            AccentPolicy {
+                accent_state: ACCENT_DISABLED,
+                accent_flags: 0,
+                gradient_color: 0,
+                animation_id: 0,
+            }
+        };
+
+        let mut data = WindowCompositionAttribData {
+            attrib: WCA_ACCENT_POLICY,
+            pv_data: (&mut policy as *mut AccentPolicy).cast(),
+            cb_data: std::mem::size_of::<AccentPolicy>(),
+        };
+
+        let ok = set_wca(raw_hwnd, &mut data);
+        if ok == 0 {
+            return Err("SetWindowCompositionAttribute returned 0".to_string());
+        }
+    }
+
+    Ok(())
 }

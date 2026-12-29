@@ -18,7 +18,7 @@ const SHELL_THEMES: &[&str] = &["noir", "glass"];
 const LEGACY_THEMES: &[&str] = &["noir", "glass", "aurora", "vapor", "paper"];
 const PRESSINGS: &[&str] = &[
     "auto", "black", "clear", "smoke", "marble", "splatter", "split", "core", "galaxy", "pinwheel",
-    "liquid", "dubplate", "ceramic", "frosted", "cdr",
+    "liquid", "dubplate", "ceramic", "frosted", "cdr", "kintsugi", "dichroic",
 ];
 const RENDER_QUALITY: &[&str] = &["auto", "eco", "full"];
 const GPU_PREFERENCES: &[&str] = &["auto", "dgpu", "igpu"];
@@ -563,7 +563,8 @@ fn normalize_ambient_mode(value: Option<&Value>) -> Option<String> {
 fn normalize_ambient_mode_string(value: &str) -> Option<String> {
     match value {
         "off" => Some("off".to_string()),
-        "kawarp" | "aurora" => Some("kawarp".to_string()),
+        "kawarp" => Some("kawarp".to_string()),
+        "aurora" => Some("aurora".to_string()),
         "caustics" | "caustic" => Some("caustics".to_string()),
         "shafts" => Some("shafts".to_string()),
         "beam" => Some("beam".to_string()),

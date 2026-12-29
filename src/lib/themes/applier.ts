@@ -14,7 +14,7 @@ export type LegacyThemeId = ThemeId | "aurora" | "vapor" | "paper";
  * - "shafts": Volumetric diagonal listening-room light shafts + micro-dust
  * - "beam": Classic album-art spot/wash glow
  */
-export type AmbientModeId = "off" | "kawarp" | "caustics" | "shafts" | "beam";
+export type AmbientModeId = "off" | "kawarp" | "caustics" | "shafts" | "beam" | "aurora";
 
 export const ART_AMBIENT_MODE: AmbientModeId = "kawarp";
 export const THEME_IDS: ThemeId[] = ["noir", "glass"];
@@ -30,6 +30,7 @@ export const AMBIENT_MODE_IDS: AmbientModeId[] = [
   "caustics",
   "shafts",
   "beam",
+  "aurora",
 ];
 
 export const AMBIENT_MODE_LABELS: Record<AmbientModeId, string> = {
@@ -38,6 +39,7 @@ export const AMBIENT_MODE_LABELS: Record<AmbientModeId, string> = {
   caustics: "Optical Caustics",
   shafts: "Light Shafts",
   beam: "Studio Beam",
+  aurora: "Aurora Ribbon",
 };
 
 export const AMBIENT_MODE_NOTES: Record<AmbientModeId, string> = {
@@ -46,6 +48,7 @@ export const AMBIENT_MODE_NOTES: Record<AmbientModeId, string> = {
   caustics: "Refracted water-light webs",
   shafts: "Volumetric studio beams",
   beam: "Soft album-art spot glow",
+  aurora: "Sweeping northern-light curtains",
 };
 
 const LEGACY_THEME_IDS: LegacyThemeId[] = [
@@ -94,7 +97,8 @@ export function isAmbientModeId(value: unknown): value is AmbientModeId {
 
 export function normalizeAmbientMode(value: unknown): AmbientModeId {
   if (value === "off") return "off";
-  if (value === "kawarp" || value === "aurora") return "kawarp";
+  if (value === "kawarp") return "kawarp";
+  if (value === "aurora") return "aurora";
   if (value === "caustics" || value === "caustic") return "caustics";
   if (value === "shafts") return "shafts";
   if (value === "beam") return "beam";

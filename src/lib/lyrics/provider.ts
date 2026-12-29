@@ -450,8 +450,23 @@ export async function fetchLyricsForTrack(
           return parsed;
         }
       }
+      // Rust backend already queried LyricsPlus, BetterLyrics, and LRCLIB natively
+      // without CORS restrictions; avoid spamming browser CORS/401 mirrors on miss.
+      const lrclibOnly = await fetchFromLrcLib(norm, options?.signal);
+      if (lrclibOnly) {
+        rememberCached(norm.trackKey, lrclibOnly);
+        return lrclibOnly;
+      }
+      const notFoundDesktop: LyricsDocument = {
+        kind: "not_found",
+        provider: "lrclib",
+        lines: [],
+        trackKey: norm.trackKey,
+      };
+      rememberCached(norm.trackKey, notFoundDesktop);
+      return notFoundDesktop;
     } catch (error) {
-      console.warn("[Lyrics] Backend fetch failed, falling back to web:", error);
+      console.warn("[Lyrics] Backend fetch failed, falling back to LRCLIB:", error);
     }
   }
 

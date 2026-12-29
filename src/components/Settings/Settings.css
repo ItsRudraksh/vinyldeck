@@ -2634,3 +2634,17 @@
     );
   box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.55);
 }
+
+
+/* v5 Collector PBR Swatches: Kintsugi 24k Gold Marble & Dichroic Prism Crystal */
+.settings-pressing-swatch--kintsugi {
+  background:
+    linear-gradient(128deg, transparent 42%, #f7cf68 46%, #d49b28 49%, transparent 53%),
+    linear-gradient(38deg, transparent 58%, #f5c95c 61%, transparent 64%),
+    radial-gradient(circle at 35% 30%, #2c2d34, #0f1014 78%);
+}
+
+.settings-pressing-swatch--dichroic {
+  background:
+    conic-gradient(from 45deg, #2be3c6, #5c7cff, #f25ce8, #ffd166, #2be3c6);
+}

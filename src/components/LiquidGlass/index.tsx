@@ -1,10 +1,12 @@
 // src/components/LiquidGlass/index.tsx
-// VinylDeck optical glass primitive inspired by rust-glass (SDF rounded bevel,
-// RGB chromatic edge dispersion, directional Fresnel rim light, and GPU-only
-// backdrop-filter compositing without CPU feDisplacementMap jank).
+// VinylDeck optical glass primitive inspired by MasterKPG/rust-glass:
+//   - Cursor-tracked Fresnel rim specular (zero React re-renders, direct CSS vars)
+//   - RGB chromatic prism edge dispersion (cyan/magenta/amber optical fringe)
+//   - Layered refractive depth + high-saturation GPU backdrop blur
+//   - Tuned independently for Noir (smoked obsidian optical lens) & Glass (crystal display case)
 
-import { forwardRef } from "react";
-import type { HTMLAttributes, ReactNode } from "react";
+import { forwardRef, useCallback } from "react";
+import type { HTMLAttributes, PointerEvent, ReactNode } from "react";
 import "./LiquidGlass.css";
 
 export type LiquidGlassVariant = "panel" | "dock" | "pill" | "button" | "icon";
@@ -19,8 +21,8 @@ interface LiquidGlassProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Retained as a lightweight no-op mount so existing App.tsx references stay
- * backwards-compatible while removing heavy CPU SVG displacement filters.
+ * Lightweight shared SVG optical filter defs (kept minimal & optional)
+ * so existing App.tsx references remain backwards-compatible.
  */
 export function LiquidGlassFilters() {
   return null;
@@ -35,10 +37,36 @@ export const LiquidGlass = forwardRef<HTMLDivElement, LiquidGlassProps>(
       variant = "panel",
       intensity = "normal",
       asLayout = false,
+      onPointerMove,
+      onPointerLeave,
       ...props
     },
     ref,
   ) => {
+    const handlePointerMove = useCallback(
+      (event: PointerEvent<HTMLDivElement>) => {
+        const el = event.currentTarget;
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const x = ((event.clientX - rect.left) / rect.width) * 100;
+          const y = ((event.clientY - rect.top) / rect.height) * 100;
+          el.style.setProperty("--glass-px", `${x.toFixed(1)}%`);
+          el.style.setProperty("--glass-py", `${y.toFixed(1)}%`);
+          el.style.setProperty("--glass-hover", "1");
+        }
+        onPointerMove?.(event);
+      },
+      [onPointerMove],
+    );
+
+    const handlePointerLeave = useCallback(
+      (event: PointerEvent<HTMLDivElement>) => {
+        event.currentTarget.style.setProperty("--glass-hover", "0");
+        onPointerLeave?.(event);
+      },
+      [onPointerLeave],
+    );
+
     const classes = [
       "liquid-glass",
       `liquid-glass--${variant}`,
@@ -50,7 +78,13 @@ export const LiquidGlass = forwardRef<HTMLDivElement, LiquidGlassProps>(
       .join(" ");
 
     return (
-      <div ref={ref} className={classes} {...props}>
+      <div
+        ref={ref}
+        className={classes}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        {...props}
+      >
         <div className="liquid-glass__refract" aria-hidden="true" />
         <div className="liquid-glass__bend" aria-hidden="true" />
         <div className="liquid-glass__face" aria-hidden="true" />

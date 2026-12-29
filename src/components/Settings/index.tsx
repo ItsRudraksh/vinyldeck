@@ -78,6 +78,8 @@ const VINYL_PRESSING_LABELS: Record<VinylPressing, string> = {
   ceramic: "Stoneware Ceramic",
   frosted: "Frosted Glass",
   cdr: "Holographic CD-R",
+  kintsugi: "Kintsugi Gold",
+  dichroic: "Dichroic Crystal",
 };
 
 const VINYL_PRESSING_SWATCH_LABELS: Record<VinylPressing, string> = {
@@ -96,6 +98,8 @@ const VINYL_PRESSING_SWATCH_LABELS: Record<VinylPressing, string> = {
   ceramic: "Ceramic",
   frosted: "Frosted",
   cdr: "CD-R",
+  kintsugi: "Kintsugi",
+  dichroic: "Dichroic",
 };
 
 const AMBIENT_MODE_NOTES: Record<AmbientModeId, string> = {
@@ -104,6 +108,7 @@ const AMBIENT_MODE_NOTES: Record<AmbientModeId, string> = {
   caustics: "Refractive prism webs",
   shafts: "Volumetric studio rays",
   beam: "Feathered light wash",
+  aurora: "Iridescent aurora curtains",
 };
 
 const GPU_PREFERENCE_LABELS: Record<GpuPreference, string> = {

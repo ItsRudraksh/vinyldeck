@@ -896,7 +896,103 @@ export function LyricsStage({
                   }
                   onClick={(event) => handleLineClick(activeKineticLine, event)}
                 >
-                  {renderLineContent(activeKineticLine, activeKineticIdx, true, true)}
+                  {(() => {
+                    if (activeKineticLine.isInterlude) {
+                      return renderLineContent(activeKineticLine, activeKineticIdx, true, true);
+                    }
+                    const displayText =
+                      useRomanizedWords && activeKineticLine.romanized
+                        ? activeKineticLine.romanized
+                        : activeKineticLine.text;
+                    if (hasComplexLigatureScript(displayText)) {
+                      return renderLineContent(activeKineticLine, activeKineticIdx, true, true);
+                    }
+                    const rawWords = displayText.trim().split(/\s+/).filter(Boolean);
+                    if (rawWords.length <= 1) {
+                      return renderLineContent(activeKineticLine, activeKineticIdx, true, true);
+                    }
+                    // Pick the most prominent emphasis word (longest word >= 4 chars, preferring later cadence)
+                    let emphasisIdx = -1;
+                    let bestScore = 0;
+                    rawWords.forEach((w, i) => {
+                      const cleanLen = w.replace(/[^a-zA-Z0-9]/g, "").length;
+                      const score = cleanLen + (i === rawWords.length - 1 ? 1.4 : 0);
+                      if (cleanLen >= 4 && score >= bestScore) {
+                        bestScore = score;
+                        emphasisIdx = i;
+                      }
+                    });
+                    const wordsData =
+                      activeKineticLine.words && activeKineticLine.words.length > 0
+                        ? activeKineticLine.words
+                        : synthesizedWordsMap.get(activeKineticIdx);
+                    const tokens = wordsData && wordsData.length === rawWords.length
+                      ? wordsData.map((w) => w.text)
+                      : rawWords;
+
+                    return (
+                      <span className="lyrics-kinetic__choreo">
+                        {tokens.map((wordText, wIdx) => {
+                          const isEmphasis = wIdx === emphasisIdx;
+                          const isWideAccent = !isEmphasis && wIdx === 0 && tokens.length >= 4;
+                          const wordClass = [
+                            "lyrics-kinetic__word",
+                            isEmphasis ? "lyrics-kinetic__word--editorial" : "",
+                            isWideAccent ? "lyrics-kinetic__word--wide" : "",
+                            wordsData ? "lyrics-word" : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" ");
+                          return (
+                            <motion.span
+                              key={`${activeKineticLine.id}-kw-${wIdx}`}
+                              ref={(el) => {
+                                const key = `${activeKineticIdx}:${wIdx}`;
+                                if (el) wordRefs.current.set(key, el);
+                                else wordRefs.current.delete(key);
+                              }}
+                              className={wordClass}
+                              initial={
+                                expressiveMotion
+                                  ? {
+                                      opacity: 0,
+                                      y: isEmphasis ? 38 : 26,
+                                      rotateX: -32,
+                                      scale: isEmphasis ? 0.84 : 0.92,
+                                    }
+                                  : false
+                              }
+                              animate={{
+                                opacity: 1,
+                                y: 0,
+                                rotateX: 0,
+                                scale: 1,
+                              }}
+                              transition={
+                                expressiveMotion
+                                  ? {
+                                      type: "spring",
+                                      stiffness: isEmphasis ? 310 : 360,
+                                      damping: isEmphasis ? 22 : 26,
+                                      delay: Math.min(wIdx * 0.036, 0.34),
+                                    }
+                                  : { duration: 0 }
+                              }
+                            >
+                              {wordText}
+                            </motion.span>
+                          );
+                        })}
+                        {showTranslated &&
+                          !isSameAsTargetLang &&
+                          activeKineticLine.translations?.[targetLang] && (
+                            <span className="lyrics-kinetic__translation">
+                              {activeKineticLine.translations[targetLang]}
+                            </span>
+                          )}
+                      </span>
+                    );
+                  })()}
                 </motion.button>
               )}
             </AnimatePresence>

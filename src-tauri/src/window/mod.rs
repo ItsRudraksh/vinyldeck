@@ -107,6 +107,10 @@ fn show_fullscreen(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn is_dark_theme(settings: &PersistedSettings) -> bool {
+    settings.theme != "glass"
+}
+
 async fn show_mini(app: &AppHandle) -> Result<(), String> {
     let mini = match app.get_webview_window(MINI_LABEL) {
         Some(window) => window,
@@ -129,9 +133,12 @@ async fn show_mini(app: &AppHandle) -> Result<(), String> {
 
             if uses_acrylic(&settings) {
                 let backdrop_state = app.state::<BackdropState>();
-                if let Err(error) =
-                    backdrop::sync_persistent_acrylic(&window, &backdrop_state, true)
-                {
+                if let Err(error) = backdrop::sync_persistent_acrylic(
+                    &window,
+                    &backdrop_state,
+                    true,
+                    is_dark_theme(&settings),
+                ) {
                     eprintln!("[VinylDeck window] could not enable persistent Acrylic: {error}");
                 }
             }
@@ -172,11 +179,16 @@ pub(crate) fn sync_mini_preferences(
             eprintln!("[VinylDeck window] could not update Mini shadow: {error}");
         }
     }
-    if uses_acrylic(next) != uses_acrylic(previous) {
+    if uses_acrylic(next) != uses_acrylic(previous)
+        || (uses_acrylic(next) && is_dark_theme(next) != is_dark_theme(previous))
+    {
         let backdrop_state = app.state::<BackdropState>();
-        if let Err(error) =
-            backdrop::sync_persistent_acrylic(window, &backdrop_state, uses_acrylic(next))
-        {
+        if let Err(error) = backdrop::sync_persistent_acrylic(
+            window,
+            &backdrop_state,
+            uses_acrylic(next),
+            is_dark_theme(next),
+        ) {
             eprintln!("[VinylDeck window] could not update Mini acrylic: {error}");
         }
     }

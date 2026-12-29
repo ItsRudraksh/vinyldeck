@@ -757,7 +757,7 @@ export function MainView() {
         data-lyrics-mode={effectiveShowLyrics ? lyricsLayout : "off"}
         data-lyrics-side={settings.lyricsSide}
         data-split-mode={
-          effectiveShowLyrics && lyricsLayout === "split"
+          effectiveShowLyrics && (lyricsLayout === "split" || lyricsLayout === "kinetic")
             ? isStackedSplit
               ? "stacked"
               : "side-by-side"
@@ -875,12 +875,12 @@ export function MainView() {
           </motion.div>
         </motion.div>
 
-        {/* Split View lyrics column — glides smoothly in/out beside the vinyl */}
+        {/* Split View / Kinetic Poster lyrics column — glides smoothly in/out beside the vinyl */}
         <AnimatePresence initial={false}>
-          {effectiveShowLyrics && lyricsLayout === "split" && (
+          {effectiveShowLyrics && (lyricsLayout === "split" || lyricsLayout === "kinetic") && (
             <motion.div
-              key="split-lyrics"
-              className="main-stage__lyrics main-stage__lyrics--split"
+              key={lyricsLayout === "kinetic" ? "kinetic-lyrics" : "split-lyrics"}
+              className={`main-stage__lyrics main-stage__lyrics--${lyricsLayout}`}
               initial={{ opacity: 0, x: settings.lyricsSide === "left" ? -14 : 14, scale: 0.985 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: settings.lyricsSide === "left" ? -14 : 14, scale: 0.985 }}

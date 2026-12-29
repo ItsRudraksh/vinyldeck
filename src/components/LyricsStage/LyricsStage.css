@@ -1111,3 +1111,73 @@
 [data-theme="glass"] .lyrics-kinetic__hero {
   text-shadow: 0 8px 28px rgba(0, 111, 214, 0.14);
 }
+
+
+/* ── v5 Kinetic Typography Choreography (Multi-Font 3D Motion Lockups) ── */
+.lyrics-kinetic__hero-wrap {
+  perspective: 900px;
+}
+
+.lyrics-kinetic__choreo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  column-gap: 0.28em;
+  row-gap: 0.14em;
+  transform-style: preserve-3d;
+}
+
+.lyrics-kinetic__word {
+  display: inline-block;
+  transform-origin: 50% 85%;
+  will-change: transform, opacity;
+  transition: color 220ms ease, text-shadow 220ms ease, transform 220ms ease;
+}
+
+.lyrics-kinetic__word--editorial {
+  font-family: "Fraunces", "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.18em;
+  letter-spacing: -0.02em;
+  color: color-mix(in srgb, var(--text) 82%, var(--ui-accent) 18%);
+  text-shadow:
+    -1.5px 0 0 rgba(95, 215, 255, calc(0.18 + var(--vocal-energy, 0) * 0.38)),
+    1.5px 0 0 rgba(255, 115, 195, calc(0.16 + var(--vocal-energy, 0) * 0.34)),
+    0 8px 34px color-mix(in srgb, var(--ui-accent) 34%, transparent);
+}
+
+.lyrics-kinetic__word--wide {
+  font-family: "Syne", "Roboto Flex", var(--font-display, sans-serif);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.88em;
+  opacity: 0.92;
+}
+
+.lyrics-kinetic__word.lyrics-word[data-state="active"] {
+  transform: scale(calc(1.03 + var(--vocal-energy, 0) * 0.05));
+  text-shadow:
+    -2px 0 0 rgba(90, 220, 255, calc(0.24 + var(--vocal-energy, 0) * 0.45)),
+    2px 0 0 rgba(255, 120, 200, calc(0.22 + var(--vocal-energy, 0) * 0.40)),
+    0 10px 38px color-mix(in srgb, var(--ui-accent) 44%, transparent);
+}
+
+.lyrics-kinetic__translation {
+  flex-basis: 100%;
+  margin-top: 0.65rem;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 0.42em;
+  font-weight: 450;
+  letter-spacing: 0.01em;
+  opacity: 0.72;
+}
+
+[data-theme="glass"] .lyrics-kinetic__word--editorial {
+  color: color-mix(in srgb, var(--text) 76%, var(--ui-accent) 24%);
+  text-shadow:
+    -1px 0 0 rgba(0, 140, 235, 0.22),
+    1px 0 0 rgba(225, 65, 145, 0.18);
+}

@@ -31,7 +31,9 @@ export type VinylPressingType =
   | "dubplate"
   | "ceramic"
   | "frosted"
-  | "cdr";
+  | "cdr"
+  | "kintsugi"
+  | "dichroic";
 
 export type VinylPressingRecipe =
   | "opaque-solid"
@@ -48,7 +50,9 @@ export type VinylPressingRecipe =
   | "brushed-dubplate"
   | "stoneware-ceramic"
   | "frosted-glass"
-  | "holographic-cdr";
+  | "holographic-cdr"
+  | "kintsugi-marble"
+  | "dichroic-crystal";
 
 export type VinylPressingMode =
   | "auto"
@@ -65,7 +69,9 @@ export type VinylPressingMode =
   | "dubplate"
   | "ceramic"
   | "frosted"
-  | "cdr";
+  | "cdr"
+  | "kintsugi"
+  | "dichroic";
 
 export interface VinylShaderMaterial {
   recipeId: number;
@@ -116,6 +122,8 @@ const RECIPE_INFO = {
   "stoneware-ceramic": { type: "ceramic", label: "Stoneware Ceramic", shaderId: 11 },
   "frosted-glass": { type: "frosted", label: "Frosted Glass", shaderId: 12 },
   "holographic-cdr": { type: "cdr", label: "Holographic CD-R", shaderId: 13 },
+  "kintsugi-marble": { type: "kintsugi", label: "Kintsugi Gold", shaderId: 14 },
+  "dichroic-crystal": { type: "dichroic", label: "Dichroic Crystal", shaderId: 15 },
 } as const satisfies Record<
   VinylPressingRecipe,
   { type: VinylPressingType; label: string; shaderId: number }
@@ -136,6 +144,8 @@ const MODE_RECIPE = {
   ceramic: "stoneware-ceramic",
   frosted: "frosted-glass",
   cdr: "holographic-cdr",
+  kintsugi: "kintsugi-marble",
+  dichroic: "dichroic-crystal",
 } as const satisfies Record<Exclude<VinylPressingMode, "auto">, VinylPressingRecipe>;
 
 type RecipePool = readonly [VinylPressingRecipe, number][];

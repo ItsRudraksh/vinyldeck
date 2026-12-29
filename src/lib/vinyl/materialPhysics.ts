@@ -12,7 +12,9 @@ export type DiscMaterialClass =
   | "dubplate"
   | "ceramic"
   | "frosted"
-  | "cdr";
+  | "cdr"
+  | "kintsugi"
+  | "dichroic";
 
 export interface DiscPbrParams {
   metalness: number;
@@ -231,6 +233,58 @@ const HOLOGRAPHIC_CDR: PhysicalDiscProfile = {
   },
 };
 
+const KINTSUGI_MARBLE: PhysicalDiscProfile = {
+  materialClass: "kintsugi",
+  materialTag: "Kintsugi 24k Gold Marble · 980g",
+  massKg: 0.98,
+  spinUpLerp: 0.022,
+  coastDownLerp: 0.008,
+  skipImpulseScale: 0.42,
+  wobbleScale: 0.16,
+  wobbleHz: 0.32,
+  fluidSlosh: 0,
+  shaderMaterialId: 7,
+  pbr: {
+    metalness: 0.42,
+    roughness: 0.36,
+    clearcoat: 0.96,
+    clearcoatRoughness: 0.07,
+    ior: 1.65,
+    anisotropy: 0.48,
+    iridescence: 0.08,
+    dispersion: 0.04,
+    translucency: 0.12,
+    subsurfaceDepth: 0.038,
+    grooveDepth: 0.56,
+  },
+};
+
+const DICHROIC_CRYSTAL: PhysicalDiscProfile = {
+  materialClass: "dichroic",
+  materialTag: "Dichroic Prism Crystal · 440g",
+  massKg: 0.44,
+  spinUpLerp: 0.036,
+  coastDownLerp: 0.011,
+  skipImpulseScale: 0.64,
+  wobbleScale: 0.20,
+  wobbleHz: 0.45,
+  fluidSlosh: 0,
+  shaderMaterialId: 8,
+  pbr: {
+    metalness: 0.24,
+    roughness: 0.14,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    ior: 1.68,
+    anisotropy: 0.62,
+    iridescence: 1.0,
+    dispersion: 0.94,
+    translucency: 0.78,
+    subsurfaceDepth: 0.035,
+    grooveDepth: 0.44,
+  },
+};
+
 export function getPhysicalDiscProfile(recipe: VinylPressingRecipe): PhysicalDiscProfile {
   switch (recipe) {
     case "marble-blend":
@@ -246,6 +300,10 @@ export function getPhysicalDiscProfile(recipe: VinylPressingRecipe): PhysicalDis
       return FROSTED_GLASS;
     case "holographic-cdr":
       return HOLOGRAPHIC_CDR;
+    case "kintsugi-marble":
+      return KINTSUGI_MARBLE;
+    case "dichroic-crystal":
+      return DICHROIC_CRYSTAL;
     case "smoke-clear":
     case "color-in-color":
       return {

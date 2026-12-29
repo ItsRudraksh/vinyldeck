@@ -54,8 +54,14 @@ export function bakeVinylTexture(
     case "galaxy":
       bakeGalaxy(ctx, pressing, size);
       break;
+    case "pinwheel":
+      bakePinwheel(ctx, pressing, size);
+      break;
     case "audiophile-black":
       bakeAudiophileBlack(ctx, pressing, size);
+      break;
+    default:
+      bakeOpaqueSolid(ctx, pressing, size);
       break;
   }
 
@@ -324,6 +330,53 @@ function bakeGalaxy(
       0.24,
     );
   }
+}
+
+function bakePinwheel(
+  ctx: CanvasRenderingContext2D,
+  pressing: VinylPressing,
+  size: number,
+): void {
+  const { primary, secondary, accent, deep, highlight, edge } = pressing.colors;
+  const image = ctx.createImageData(size, size);
+  const data = image.data;
+  const center = size / 2;
+  const phase = seed(pressing, 180) * Math.PI * 2;
+  const blades = 6;
+
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = (x - center) / center;
+      const dy = (y - center) / center;
+      const r = Math.sqrt(dx * dx + dy * dy);
+      const index = (y * size + x) * 4;
+      if (r > 1) {
+        data[index + 3] = 0;
+        continue;
+      }
+      const twist = r * 0.65;
+      const noise = (fbm(dx * 3.8, dy * 3.8, pressing.seedHash ^ 0x51a7, 3) - 0.5) * 0.16;
+      const angle = Math.atan2(dy, dx) + phase + twist + noise;
+      const sector = ((angle / (Math.PI * 2)) * blades) % 1;
+      const wrapped = sector < 0 ? sector + 1 : sector;
+
+      const blendA = smoothstep(0.36, 0.52, wrapped);
+      const blendB = smoothstep(0.86, 1.0, wrapped);
+      let color = mixColors(primary, secondary, blendA);
+      color = mixColors(color, primary, blendB);
+      const seamGlow =
+        Math.exp(-Math.pow((wrapped - 0.44) * 11, 2)) +
+        Math.exp(-Math.pow((wrapped - 0.93) * 11, 2));
+      color = mixColors(color, accent, clamp(seamGlow * 0.62, 0, 0.72));
+      color = mixColors(color, highlight, smoothstep(0.42, 0.18, r) * 0.22);
+      color = mixColors(color, deep, smoothstep(0.76, 1, r) * 0.30);
+
+      writeColor(data, index, color, 246);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  addRadialPressStreaks(ctx, pressing, size, highlight, accent, 8);
+  addRimPass(ctx, size, edge, 0.24);
 }
 
 function bakeAudiophileBlack(

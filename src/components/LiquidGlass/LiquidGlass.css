@@ -1,27 +1,33 @@
 /* ============================================================
-   Liquid Glass primitive — rust-glass optical pass
-   Pure GPU-composited SDF-style bevels, RGB chromatic rim
-   dispersion, directional Fresnel highlight, and backdrop blur.
-   Zero CPU SVG feDisplacementMap rasterization overhead.
+   Liquid Glass primitive — rust-glass v5 optical pass
+   Unmistakable refractive glass bevels, RGB chromatic rim
+   dispersion, live cursor-tracked Fresnel specular highlight,
+   and thick GPU-composited backdrop blur for Noir & Glass.
    ============================================================ */
 
 .liquid-glass {
   --liquid-radius: var(--surface-radius, 24px);
-  --liquid-refract-opacity: var(--glass-refract-opacity, 0.56);
-  --liquid-bend-opacity: var(--glass-bend-opacity, 0.42);
-  --liquid-face-opacity: var(--glass-face-opacity, 0.32);
-  --liquid-edge-opacity: var(--glass-edge-opacity, 0.88);
-  --liquid-specular-opacity: var(--glass-specular-opacity, 0.44);
+  --liquid-refract-opacity: var(--glass-refract-opacity, 0.78);
+  --liquid-bend-opacity: var(--glass-bend-opacity, 0.62);
+  --liquid-face-opacity: var(--glass-face-opacity, 0.42);
+  --liquid-edge-opacity: var(--glass-edge-opacity, 0.96);
+  --liquid-specular-opacity: var(--glass-specular-opacity, 0.68);
+  --glass-px: 24%;
+  --glass-py: 12%;
+  --glass-hover: 0;
 
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid var(--surface-border);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: var(--liquid-radius);
   background: var(--surface-bg);
-  -webkit-backdrop-filter: var(--surface-backdrop);
-  backdrop-filter: var(--surface-backdrop);
-  box-shadow: var(--surface-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(1.85) contrast(1.08);
+  backdrop-filter: blur(28px) saturate(1.85) contrast(1.08);
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.38),
+    0 2px 10px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
   transform: translateZ(0);
 }
 
@@ -35,19 +41,19 @@
 }
 
 .liquid-glass--subtle {
-  --liquid-refract-opacity: calc(var(--glass-refract-opacity, 0.56) * 0.55);
-  --liquid-bend-opacity: calc(var(--glass-bend-opacity, 0.42) * 0.55);
-  --liquid-face-opacity: calc(var(--glass-face-opacity, 0.32) * 0.72);
-  --liquid-edge-opacity: calc(var(--glass-edge-opacity, 0.88) * 0.7);
-  --liquid-specular-opacity: calc(var(--glass-specular-opacity, 0.44) * 0.58);
+  --liquid-refract-opacity: 0.48;
+  --liquid-bend-opacity: 0.36;
+  --liquid-face-opacity: 0.26;
+  --liquid-edge-opacity: 0.76;
+  --liquid-specular-opacity: 0.46;
 }
 
 .liquid-glass--strong {
-  --liquid-refract-opacity: calc(var(--glass-refract-opacity, 0.56) * 1.2);
-  --liquid-bend-opacity: calc(var(--glass-bend-opacity, 0.42) * 1.18);
-  --liquid-face-opacity: calc(var(--glass-face-opacity, 0.32) * 0.96);
-  --liquid-edge-opacity: calc(var(--glass-edge-opacity, 0.88) * 1.15);
-  --liquid-specular-opacity: calc(var(--glass-specular-opacity, 0.44) * 1.2);
+  --liquid-refract-opacity: 0.92;
+  --liquid-bend-opacity: 0.78;
+  --liquid-face-opacity: 0.5;
+  --liquid-edge-opacity: 1;
+  --liquid-specular-opacity: 0.85;
 }
 
 .liquid-glass__refract,
@@ -60,35 +66,45 @@
   pointer-events: none;
 }
 
-/* Chromatic dispersion prism rim (cyan top-left / warm amber-violet bottom-right) */
+/* Chromatic dispersion prism rim (cyan / violet / warm amber optical refraction) */
 .liquid-glass__refract {
   z-index: 0;
   inset: 0;
   background:
-    radial-gradient(circle at 12% 8%, rgba(120, 220, 255, 0.24), transparent 36%),
-    radial-gradient(circle at 88% 92%, rgba(255, 160, 220, 0.2), transparent 40%),
+    radial-gradient(circle at 8% 6%, rgba(110, 225, 255, 0.36), transparent 42%),
+    radial-gradient(circle at 92% 94%, rgba(255, 145, 215, 0.32), transparent 44%),
     conic-gradient(
       from 215deg at 50% 50%,
-      rgba(130, 210, 255, 0.14) 0deg,
-      transparent 75deg,
-      rgba(255, 180, 140, 0.12) 170deg,
-      transparent 255deg,
-      rgba(180, 150, 255, 0.14) 320deg,
-      rgba(130, 210, 255, 0.14) 360deg
+      rgba(120, 220, 255, 0.22) 0deg,
+      transparent 72deg,
+      rgba(255, 185, 130, 0.20) 168deg,
+      transparent 245deg,
+      rgba(185, 145, 255, 0.22) 318deg,
+      rgba(120, 220, 255, 0.22) 360deg
     );
   opacity: var(--liquid-refract-opacity);
   mix-blend-mode: screen;
 }
 
-/* Inner refractive lens bloom */
+/* Live cursor-tracked Fresnel lens caustic */
 .liquid-glass__bend {
   z-index: 1;
   inset: 0;
   background:
-    radial-gradient(circle at 18% 6%, rgba(255, 255, 255, 0.44), transparent 28%),
-    radial-gradient(circle at 84% 94%, color-mix(in srgb, var(--ui-accent) 22%, transparent), transparent 44%);
-  opacity: var(--liquid-bend-opacity);
+    radial-gradient(
+      240px circle at var(--glass-px) var(--glass-py),
+      rgba(255, 255, 255, 0.36),
+      rgba(145, 215, 255, 0.14) 38%,
+      transparent 72%
+    ),
+    radial-gradient(
+      circle at 86% 92%,
+      color-mix(in srgb, var(--ui-accent) 28%, transparent),
+      transparent 48%
+    );
+  opacity: calc(var(--liquid-bend-opacity) * (0.55 + var(--glass-hover) * 0.45));
   mix-blend-mode: screen;
+  transition: opacity 220ms ease;
 }
 
 /* Optical face Fresnel gradient */
@@ -96,35 +112,49 @@
   z-index: 2;
   inset: 0;
   background:
-    linear-gradient(135deg,
-      rgba(255, 255, 255, calc(var(--liquid-face-opacity) * 0.92)) 0%,
-      rgba(255, 255, 255, calc(var(--liquid-face-opacity) * 0.22)) 42%,
-      color-mix(in srgb, var(--ui-accent) 8%, transparent) 100%),
-    radial-gradient(circle at 50% -18%, rgba(255, 255, 255, 0.48), transparent 50%);
+    linear-gradient(
+      138deg,
+      rgba(255, 255, 255, calc(var(--liquid-face-opacity) * 0.72)) 0%,
+      rgba(255, 255, 255, calc(var(--liquid-face-opacity) * 0.16)) 38%,
+      transparent 66%,
+      color-mix(in srgb, var(--ui-accent) 14%, transparent) 100%
+    ),
+    radial-gradient(circle at 50% -14%, rgba(255, 255, 255, 0.42), transparent 52%);
 }
 
-/* SDF rounded bevel + RGB dispersion rim shadow */
+/* Crisp SDF-style rounded optical bevel + RGB dispersion rim shadow */
 .liquid-glass__edge {
   z-index: 3;
   inset: 0;
   box-shadow:
-    inset 1.5px 1.5px 1px rgba(255, 255, 255, calc(var(--liquid-edge-opacity) * 0.92)),
-    inset -1.5px -1.5px 1px rgba(135, 196, 255, calc(var(--liquid-edge-opacity) * 0.4)),
-    inset 0.5px -1px 0 rgba(255, 155, 210, calc(var(--liquid-edge-opacity) * 0.26)),
-    inset 0 0 0 1px rgba(255, 255, 255, calc(var(--liquid-edge-opacity) * 0.3)),
-    inset 0 12px 26px rgba(255, 255, 255, 0.16),
-    inset 0 -16px 32px color-mix(in srgb, var(--ui-accent) 11%, transparent);
+    inset 1.5px 1.5px 1.5px rgba(255, 255, 255, calc(var(--liquid-edge-opacity) * 0.88)),
+    inset -1.5px -1.5px 1.5px rgba(115, 205, 255, calc(var(--liquid-edge-opacity) * 0.56)),
+    inset 1px -1.5px 1px rgba(255, 145, 215, calc(var(--liquid-edge-opacity) * 0.42)),
+    inset 0 0 0 1px rgba(255, 255, 255, calc(var(--liquid-edge-opacity) * 0.34)),
+    inset 0 14px 28px rgba(255, 255, 255, 0.14),
+    inset 0 -18px 34px color-mix(in srgb, var(--ui-accent) 14%, transparent);
 }
 
-/* Crisp directional rim specular */
+/* Directional optical sheen + interactive rim glint */
 .liquid-glass__specular {
   z-index: 4;
   inset: 0;
   background:
-    linear-gradient(112deg, transparent 0 26%, rgba(255, 255, 255, 0.68) 38%, rgba(255, 255, 255, 0.12) 45%, transparent 58% 100%),
-    radial-gradient(circle at 16% 8%, rgba(255, 255, 255, 0.72), transparent 20%);
-  opacity: var(--liquid-specular-opacity);
+    linear-gradient(
+      115deg,
+      transparent 0 24%,
+      rgba(255, 255, 255, 0.52) 36%,
+      rgba(255, 255, 255, 0.10) 44%,
+      transparent 58% 100%
+    ),
+    radial-gradient(
+      140px circle at var(--glass-px) var(--glass-py),
+      rgba(255, 255, 255, 0.56),
+      transparent 68%
+    );
+  opacity: calc(var(--liquid-specular-opacity) * (0.48 + var(--glass-hover) * 0.52));
   mix-blend-mode: screen;
+  transition: opacity 200ms ease;
 }
 
 .liquid-glass__content {
@@ -136,54 +166,72 @@
   display: contents;
 }
 
-/* Noir: matte lacquer / smoked obsidian glass */
+/* Noir: smoked obsidian optical lens (translucent depth + crisp prism bevel) */
 [data-theme="noir"] .liquid-glass {
-  --liquid-refract-opacity: 0.16;
-  --liquid-bend-opacity: 0;
-  --liquid-face-opacity: 0.07;
-  --liquid-edge-opacity: 0.22;
-  --liquid-specular-opacity: 0.12;
-  background: var(--surface-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(1.15) contrast(1.04);
-  backdrop-filter: blur(20px) saturate(1.15) contrast(1.04);
-}
-
-[data-theme="noir"] .liquid-glass__bend {
-  display: none;
+  --liquid-refract-opacity: 0.58;
+  --liquid-bend-opacity: 0.54;
+  --liquid-face-opacity: 0.24;
+  --liquid-edge-opacity: 0.86;
+  --liquid-specular-opacity: 0.56;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(
+    145deg,
+    rgba(24, 24, 30, 0.54) 0%,
+    rgba(10, 10, 14, 0.66) 100%
+  );
+  -webkit-backdrop-filter: blur(28px) saturate(1.65) contrast(1.08);
+  backdrop-filter: blur(28px) saturate(1.65) contrast(1.08);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 [data-theme="noir"] .liquid-glass__face {
   background:
-    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.06), transparent 46%),
-    linear-gradient(180deg, rgba(22, 22, 24, 0.62), rgba(4, 4, 6, 0.82));
+    radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.14), transparent 52%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.22) 100%);
 }
 
 [data-theme="noir"] .liquid-glass__edge {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    inset 1px 0 0 rgba(140, 200, 255, 0.06),
-    inset -1px 0 0 rgba(255, 160, 200, 0.05),
-    inset 0 -18px 42px rgba(0, 0, 0, 0.56),
-    0 0 0 1px rgba(255, 255, 255, 0.04);
+    inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.34),
+    inset -1.5px -1.5px 1px rgba(120, 210, 255, 0.32),
+    inset 1px -1px 0.5px rgba(255, 140, 215, 0.24),
+    inset 0 -20px 40px rgba(0, 0, 0, 0.44),
+    0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
-[data-theme="noir"] .liquid-glass__specular {
-  background:
-    linear-gradient(118deg, transparent 0 46%, rgba(255, 255, 255, 0.16) 50%, transparent 56% 100%),
-    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.12), transparent 36%);
-  opacity: 0.18;
-}
-
-/* Glass: optical refractive display case */
+/* Glass: crystal refractive display case */
 [data-theme="glass"] .liquid-glass {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.08));
-  -webkit-backdrop-filter: blur(var(--glass-blur, 28px)) saturate(1.95) contrast(1.12) brightness(1.03);
-  backdrop-filter: blur(var(--glass-blur, 28px)) saturate(1.95) contrast(1.12) brightness(1.03);
+  --liquid-refract-opacity: 0.72;
+  --liquid-bend-opacity: 0.62;
+  --liquid-face-opacity: 0.46;
+  --liquid-edge-opacity: 0.96;
+  --liquid-specular-opacity: 0.72;
+  border-color: rgba(255, 255, 255, 0.65);
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(248, 246, 242, 0.28) 55%,
+    rgba(255, 255, 255, 0.42) 100%
+  );
+  -webkit-backdrop-filter: blur(30px) saturate(2.1) contrast(1.12) brightness(1.04);
+  backdrop-filter: blur(30px) saturate(2.1) contrast(1.12) brightness(1.04);
+  box-shadow:
+    0 20px 52px rgba(32, 26, 20, 0.14),
+    0 2px 10px rgba(32, 26, 20, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-[data-theme="glass"] .liquid-glass:hover {
-  --liquid-specular-opacity: calc(var(--glass-specular-opacity, 0.54) * 1.18);
-  --liquid-refract-opacity: calc(var(--glass-refract-opacity, 0.64) * 1.12);
+[data-theme="glass"] .liquid-glass__edge {
+  box-shadow:
+    inset 1.5px 1.5px 1.5px rgba(255, 255, 255, 0.95),
+    inset -1.5px -1.5px 1.5px rgba(70, 170, 255, 0.46),
+    inset 1px -1.5px 1px rgba(255, 115, 195, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.52),
+    inset 0 14px 28px rgba(255, 255, 255, 0.34),
+    inset 0 -16px 32px color-mix(in srgb, var(--ui-accent) 14%, transparent);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

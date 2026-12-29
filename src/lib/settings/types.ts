@@ -42,6 +42,8 @@ export const VINYL_PRESSINGS = [
   "ceramic",
   "frosted",
   "cdr",
+  "kintsugi",
+  "dichroic",
   "clear",
   "smoke",
   "splatter",

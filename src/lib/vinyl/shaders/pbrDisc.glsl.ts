@@ -375,35 +375,44 @@ void main() {
     roughness = 0.20 + brush * 0.14;
     N = normalize(N + B * ((brush - 0.5) * 0.09));
   }
-  // Material 4: Matte Stoneware Ceramic (rough diffuse + Worley iron-oxide flecks)
+  // Material 4: Artisan Stoneware Ceramic (hand-thrown wheel rings + kiln-fired glaze rim + iron flecks)
   else if (uMaterialClass == 4) {
-    float clayNoise = fbm(rotP * 6.5 + uSeed * 7.0);
-    float fleckCell = worley(rotP * 26.0 + uSeed * 11.0);
-    float ironFleck = 1.0 - smoothstep(0.05, 0.16, fleckCell);
-    vec3 clayBase = mix(uPrimary * 0.78 + vec3(0.18), uSecondary * 0.72 + vec3(0.22), clayNoise);
-    vec3 ironColor = vec3(0.16, 0.11, 0.08);
-    albedo = mix(clayBase, ironColor, ironFleck * 0.65);
-    roughness = 0.84;
-    clearcoat = 0.10;
-    float grain = (vnoise(rotP * 110.0) - 0.5) * 0.08;
-    N = normalize(N + vec3(grain, -grain, 0.0));
+    float clayNoise = fbm(rotP * 5.8 + uSeed * 7.0);
+    float wheelRings = 0.5 + 0.5 * sin(r * 72.0 + clayNoise * 4.5);
+    float fleckCell = worley(rotP * 28.0 + uSeed * 11.0);
+    float ironFleck = 1.0 - smoothstep(0.04, 0.14, fleckCell);
+    vec3 warmClay = mix(vec3(0.76, 0.68, 0.58), uPrimary * 0.65 + vec3(0.32, 0.27, 0.22), 0.55);
+    vec3 glazeCol = mix(uSecondary * 0.65 + vec3(0.18, 0.22, 0.24), uAccent * 0.72 + vec3(0.16), 0.45);
+    float glazeDrip = smoothstep(0.68, 0.88, r + (fbm(rotP * 4.5 + uSeed * 3.0) - 0.5) * 0.18);
+    vec3 clayBase = mix(warmClay, warmClay * 0.86, wheelRings * 0.35 + clayNoise * 0.22);
+    clayBase = mix(clayBase, glazeCol, glazeDrip * 0.78);
+    vec3 ironColor = vec3(0.15, 0.10, 0.07);
+    albedo = mix(clayBase, ironColor, ironFleck * (0.72 - glazeDrip * 0.45));
+    roughness = mix(0.86, 0.16, glazeDrip);
+    clearcoat = mix(0.08, 0.92, glazeDrip);
+    float grain = (vnoise(rotP * 115.0) - 0.5) * 0.10 + (wheelRings - 0.5) * 0.06;
+    N = normalize(N + vec3(grain, -grain * 0.8, 0.0) + B * ((wheelRings - 0.5) * 0.09));
   }
-  // Material 5: Frosted Optical Glass (Beer-Lambert rim absorption + RGB chromatic dispersion)
+  // Material 5: Etched Frosted Optical Glass (crystal micro-facets + bright Beer-Lambert rim + prism halo)
   else if (uMaterialClass == 5) {
-    float edgeThickness = pow(smoothstep(0.32, 0.98, r), 1.8);
-    vec3 beerLambert = exp(- (vec3(1.0) - clamp(uPrimary, 0.12, 0.95)) * (0.65 + edgeThickness * 2.1));
-    float frost = fbm(rotP * 18.0 + uSeed * 5.0);
-    // Chromatic rim dispersion (R bends more than B)
-    float dispAngle = atan(p.y, p.x) + uMouse.x * 2.2;
+    float edgeThickness = pow(smoothstep(0.32, 0.98, r), 1.55);
+    vec3 glassTint = mix(vec3(0.72, 0.86, 0.96), clamp(uPrimary * 0.75 + vec3(0.32), 0.25, 1.0), 0.55);
+    vec3 beerLambert = mix(glassTint * 0.78, glassTint * 1.12, edgeThickness);
+    float frost = fbm(rotP * 22.0 + uSeed * 5.0);
+    float sparkle = pow(hash21(floor(rotP * 165.0)), 14.0);
+    float dispAngle = atan(p.y, p.x) + uMouse.x * 2.8 + uTime * 0.15;
     vec3 chromaRim = vec3(
       0.5 + 0.5 * sin(dispAngle * 2.0),
       0.5 + 0.5 * sin(dispAngle * 2.0 + 2.09),
       0.5 + 0.5 * sin(dispAngle * 2.0 + 4.18)
     );
-    albedo = mix(beerLambert * 0.85, uHighlight, frost * 0.25) + chromaRim * edgeThickness * uDispersion * 0.22;
-    roughness = 0.26 + frost * 0.12;
-    clearcoat = 0.92;
-    alpha *= mix(0.68, 0.95, edgeThickness * 0.75 + frost * 0.25);
+    albedo = mix(beerLambert, vec3(0.95, 0.98, 1.0), frost * 0.34 + edgeThickness * 0.25);
+    extraEmission = chromaRim * (0.14 + edgeThickness * 0.42) * uDispersion + vec3(sparkle * 0.55);
+    roughness = 0.22 + frost * 0.14;
+    clearcoat = 0.96;
+    float frostBump = (vnoise(rotP * 90.0) - 0.5) * 0.07;
+    N = normalize(N + vec3(frostBump, -frostBump, 0.0));
+    alpha *= mix(0.64, 0.96, edgeThickness * 0.78 + frost * 0.22);
   }
   // Material 6: Holographic CD-R Diffraction (physical grating d = 1600nm, m = 1..3)
   else if (uMaterialClass == 6) {
@@ -424,6 +433,55 @@ void main() {
     metalness = 0.90;
     roughness = 0.12;
     clearcoat = 1.0;
+  }
+  // Material 7: Kintsugi 24k Gold-Vein Marble (honed dark stone + molten metallic gold fracture seams)
+  else if (uMaterialClass == 7) {
+    vec2 kUv = rotP * 2.8 + vec2(uSeed * 6.1, uSeed * 3.7);
+    vec2 warp = vec2(fbm(kUv * 1.4), fbm(kUv * 1.4 + vec2(4.3, 2.1))) * 0.42;
+    vec2 kp = kUv + warp;
+    vec2 kn = floor(kp);
+    vec2 kf = fract(kp);
+    float d1 = 8.0;
+    float d2 = 8.0;
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        vec2 g = vec2(float(i), float(j));
+        vec2 o = hash22(kn + g);
+        vec2 rv = g + o - kf;
+        float d = dot(rv, rv);
+        if (d < d1) { d2 = d1; d1 = d; }
+        else if (d < d2) { d2 = d; }
+      }
+    }
+    float edgeDist = sqrt(d2) - sqrt(d1);
+    float goldSeam = 1.0 - smoothstep(0.018, 0.068, edgeDist);
+    float goldCore = 1.0 - smoothstep(0.008, 0.032, edgeDist);
+
+    float stoneTex = fbm(kUv * 2.2);
+    vec3 stoneMat = mix(uDeep * 0.48 + vec3(0.06, 0.06, 0.07), uPrimary * 0.36 + vec3(0.14, 0.14, 0.16), stoneTex);
+    vec3 gold24k = vec3(1.0, 0.80, 0.34);
+
+    albedo = mix(stoneMat, gold24k, goldSeam);
+    metalness = mix(0.04, 0.98, goldSeam);
+    roughness = mix(0.52, 0.13, goldSeam);
+    clearcoat = mix(0.32, 1.0, goldSeam);
+    extraEmission = gold24k * goldCore * (0.14 + uBeatOnset * 0.16);
+    float seamBump = (goldSeam - 0.5) * 0.09;
+    N = normalize(N + vec3(seamBump, -seamBump * 0.7, 0.0));
+  }
+  // Material 8: Dichroic Prism Crystal (thin-film angle-shifting interference glass)
+  else if (uMaterialClass == 8) {
+    float angleShift = atan(p.y, p.x) * 0.45 + dot(V, L1) * 2.2 + r * 2.4 + uMouse.x * 1.8 - uMouse.y * 1.2;
+    float film = fract(angleShift * 0.38 + fbm(rotP * 2.6 + uSeed * 4.0) * 0.25);
+    vec3 filmColor = spectralZucconi(clamp(film, 0.05, 0.95));
+    vec3 crystalBase = mix(uPrimary * 0.45 + vec3(0.18, 0.22, 0.28), filmColor, 0.72);
+    float rim = pow(smoothstep(0.35, 0.98, r), 1.6);
+    albedo = mix(crystalBase, vec3(0.96, 0.98, 1.0), rim * 0.24);
+    extraEmission = filmColor * (0.30 + rim * 0.36 + uAir * 0.24);
+    metalness = 0.28;
+    roughness = 0.12;
+    clearcoat = 1.0;
+    alpha *= mix(0.76, 0.98, rim * 0.7 + 0.3);
   }
 
   // ── Lighting Integration (Cook-Torrance GGX + Anisotropic + Clearcoat) ──
