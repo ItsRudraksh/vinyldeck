@@ -1,6 +1,6 @@
-# Development Guide
+# Development Guide (v2.4.0)
 
-This guide is for contributors working on VinylDeck locally.
+Contributor setup, verification gates, and architecture rules for working on VinylDeck locally.
 
 ## Setup
 
@@ -9,7 +9,7 @@ npm install
 npm run tauri dev
 ```
 
-Use browser mode for visual work that does not need Windows media integration:
+Use browser mode for visual work that does not need Windows SMTC or WASAPI loopback:
 
 ```powershell
 npm run dev
@@ -19,8 +19,8 @@ npm run dev
 
 | Runtime | Playback source |
 | --- | --- |
-| Browser/Vite | `MockSource` |
-| Tauri dev/build | `TauriSource` over Rust SMTC |
+| Browser / Vite | `MockSource` |
+| Tauri dev / build | `TauriSource` over Rust SMTC + WASAPI loopback |
 | Tauri with `VITE_FORCE_MOCK_SOURCE=true` | `MockSource` |
 
 Set mock mode in PowerShell:
@@ -30,9 +30,9 @@ $env:VITE_FORCE_MOCK_SOURCE='true'
 npm run tauri dev
 ```
 
-## Verification
+## Verification Gates
 
-Run the smallest useful check for the files you touched, then run the broader gate before committing integration work.
+Run the smallest useful check for the files you touched, then run the full gate before committing:
 
 ```powershell
 npm run build
@@ -43,10 +43,10 @@ npm run test:rust
 git diff --check
 ```
 
-For debug bundle smoke checks:
+For Windows installer builds (`msi` + `nsis`):
 
 ```powershell
-npm run tauri build -- --debug
+npm run tauri build
 ```
 
 ## Important Paths
@@ -54,40 +54,42 @@ npm run tauri build -- --debug
 | Path | Purpose |
 | --- | --- |
 | `src/App.tsx` | App boot, settings hydration, playback source setup, render-mode routing |
-| `src/views/` | Main and mini player views |
-| `src/components/` | Visual and interaction components |
-| `src/lib/playback/` | Playback contracts, store, mock source, Tauri source |
-| `src/lib/settings/` | Frontend settings adapter/cache |
-| `src/lib/window/` | Frontend window adapter |
-| `src-tauri/src/media/` | SMTC model, artwork handling, commands, poller |
-| `src-tauri/src/settings/` | Rust-owned settings validation and persistence |
-| `tauri-plugin-autostart` | Native Start With Windows registration |
-| `src/lib/vinyl/` | Oklab artwork palette extraction and deterministic vinyl pressing engine |
-| `src/hooks/useRenderQuality.ts` | Effective render quality resolution (`auto`, `eco`, `full`) and `data-quality` / `data-visibility` attributes |
-| `src-tauri/src/window/` | Window-mode service and Mini monitor placement persistence (`placement.rs`) |
-| `src-tauri/src/tray.rs` | Tray menu and close/quit lifecycle |
-| `.agents/memory/` | Internal project memory for future agent sessions |
+| `src/views/` | `MainView` and `MiniView` |
+| `src/components/VinylRecord/` | `VinylPbrCanvas.tsx` (WebGL2 PBR), CSS fallback (`pressings.css`) |
+| `src/components/AmbientLayer/` | `AmbientShaderCanvas.tsx` (WebGL2 GPU ambient + 450 ms crossfade) |
+| `src/components/LyricsStage/` | Feathered karaoke sweep, 3-dot interludes, spring scroll |
+| `src/lib/vinyl/` | `artworkPalette.ts` (Oklab quantizer), `pressingEngine.ts` (16 crafts + `getPairedAmbientMode`), `materialPhysics.ts`, `shaders/pbrDisc.glsl.ts` |
+| `src/lib/audio/audioReactor.ts` | 60 Hz WASAPI FFT Channel consumer |
+| `src/lib/gpu/index.ts` | DXGI GPU profile query |
+| `src/lib/lyrics/` | Parsers (LyricsPlus, KuGou KRC, TTML, LRC), `timingSynthesizer.ts`, `romanize.ts`, `provider.ts` |
+| `src/lib/playback/` | Playback contracts, Zustand store, `MockSource`, `TauriSource` |
+| `src/lib/settings/` | Frontend settings types & backend adapter |
+| `src/hooks/useRenderQuality.ts` | Effective render quality (`auto`, `eco`, `full`) and `data-quality` attributes |
+| `src-tauri/src/audio/mod.rs` | 60 Hz Windows WASAPI loopback FFT thread |
+| `src-tauri/src/gpu.rs` | DXGI GPU adapter profiling & WebView2 GPU policy |
+| `src-tauri/src/lyrics/mod.rs` | Rust lyrics fetch cascade, BYOK AI / GTX enrichment, on-disk LRU cache |
+| `src-tauri/src/media/` | SMTC model, artwork guard, commands, 500 ms poller |
+| `src-tauri/src/settings/mod.rs` | Rust-owned settings v2 validation and persistence |
+| `src-tauri/src/window/` | Window modes, Win11 `backdrop.rs`, Mini `placement.rs` |
+| `src-tauri/src/tray.rs` | System tray menu and close/quit lifecycle |
+| `docs/AGENT_HANDOFF.md` | Fast technical onboarding blueprint for AI agents |
+| `.agents/memory/` | Internal project memory for future sessions |
 
 ## Architecture Rules
 
-- Keep React platform-neutral. Components consume `PlaybackState`, not Windows APIs.
-- In Tauri, Rust commands/events are authoritative for shared playback and settings state.
-- Keep browser `MockSource` useful for visual development.
-- Use transform/opacity-first animation paths.
-- Current exposed shells are Noir and Glass.
-- CSS vinyl is the active renderer.
-- Do not restore the vinyl center spindle hole.
-- Preserve directional track text: next enters from left; previous enters from right.
-- Mini mode is a separate resizable, transparent-capable Tauri WebView. Keep Mini between `160` and `600` logical pixels per axis, with monitor placement saved in `mini-placement.json`. Keep Standard, Acrylic, and Widget surfaces, `miniLocked`, and `miniSnap` scoped to Mini and the window service without making main or fullscreen transparent.
+- Keep React platform-neutral. Components consume `PlaybackState`, `audioReactor`, and settings snapshots rather than calling Windows APIs directly.
+- In Tauri, Rust commands/events are authoritative for playback, settings, lyrics cache, WASAPI audio, and window lifecycle.
+- Active exposed shells are `noir` and `glass`. Legacy `aurora`, `vapor`, and `paper` exist only as migration inputs.
+- WebGL2 PBR (`VinylPbrCanvas.tsx` + `pbrDisc.glsl.ts`) is the active vinyl renderer with CSS fallback under Eco/no-WebGL. Keep all polar noise inputs periodic (no raw `atan` seams).
+- **Zero beat-synced zoom/thump**: Never add looming scale/zoom pulses or bass width-stretching to vinyl, lyrics, or ambient backgrounds.
+- Do not restore the vinyl center spindle hole (`.vinyl-hole`).
+- Never modify `landing/` unless explicitly requested.
+- Mini mode stays a separate resizable (`160`–`600` px) frameless WebView with placement saved in `mini-placement.json`.
 
-## Documentation Rules
+## Release Checklist
 
-- Public-facing docs should read like product docs, not session logs.
-- Internal progress, approvals, and stale work notes belong in `.agents/memory/`.
-- `README.md` should orient users and contributors quickly.
-- `docs/API.md` and `docs/ARCHITECTURE.md` can use implementation detail.
-- `docs/RELEASE_V1.md` and `CHANGELOG.md` hold release/history facts.
-
-## Distribution Notes
-
-Installer-grade validation is separate from local development. The `0.1.0` MSI and NSIS installers were built and smoke-tested on 2026-06-14. Before broader public distribution, recheck WebView2 bootstrap behavior, settings location, bundle identifier naming, player compatibility, and code signing.
+1. Sync version across all 6 files: `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lyrics/mod.rs` user-agent, and `src/components/Settings/index.tsx` About version.
+2. Update `CHANGELOG.md`, `README.md`, `docs/AGENT_HANDOFF.md`, and `.agents/memory/state.md`.
+3. Run verification gates (`npm run build`, `npm run test:frontend`, Rust checks).
+4. Merge cleanly to `main`, create annotated tag (`git tag -a vX.Y.Z -m "VinylDeck vX.Y.Z"`), and push `main` + tag.
+5. Build local Windows installers (`npm run tauri build`) and attach the matching `X.Y.Z` `.msi` and `.exe` bundles to the GitHub Release.

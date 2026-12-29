@@ -1,5 +1,20 @@
 # VinylDeck: Architectural Decisions Record
 
+## v2.4.0 Architectural Locks (2026-12-30 — ACTIVE)
+
+The following decisions supersede the historical 2026-06-08 (`fast-average-color`) and 2026-06-14 (`CSS-only vinyl`) records below:
+
+| Date | Area | Decision | Reason |
+| --- | --- | --- | --- |
+| 2026-12-30 | Vinyl Renderer | **WebGL2 PBR (`VinylPbrCanvas.tsx` + `pbrDisc.glsl.ts`) active with CSS fallback** | Delivers 16 tactile physical crafts (anisotropic grooves, dichroic interference, liquid-filled, kintsugi gold, stoneware ceramic, frosted glass, CD-R) at 60 fps while preserving Eco/no-WebGL fallback. |
+| 2026-12-30 | Color Extraction | **Salient Oklab Quantizer (`artworkPalette.ts`) + OKLCH warm-amber dark-yellow shift** | Eliminates skin-tone bias, border artifacts, and olive-muddy dark yellows across all album art styles; replaces `fast-average-color`. |
+| 2026-12-30 | Ambient Pairing | **`ambientMode: "auto"` curated craft-to-shader pairing with 450 ms GPU crossfades** | Users experience all 5 GPU shaders (`kawarp`, `caustics`, `shafts`, `beam`, `aurora`) automatically matched to each vinyl craft without manual switching. |
+| 2026-12-30 | Audio Motion | **Calm WASAPI FFT reactivity — zero beat-synced zoom/thump** | Rapidly expanding circular silhouettes trigger looming reflex/vestibular fatigue; audio drives smooth atmospheric sheen and vocal presence only. |
+| 2026-12-30 | Polar Shader Continuity | **Periodic `sin`/`cos` polar noise on all radial PBR crafts** | Prevents 9-o'clock `atan(p.y, p.x)` branch-cut seams on Dichroic Crystal, Brushed Dubplate, and Holographic CD-R. |
+| 2026-12-30 | Scope Boundary | **Never edit `landing/` unless explicitly asked** | Marketing site deploys independently on Netlify; keep desktop app work cleanly isolated. |
+
+---
+
 ## DECISION: Ambient Color Extraction — LOCKED (2026-06-08, FINAL)
 
 **Approach: fast-average-color `simple` algorithm + HSL boost**

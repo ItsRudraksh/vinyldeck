@@ -1,18 +1,34 @@
+# Changelog
+
+All notable changes to VinylDeck are documented in this file.
+
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-30
+
 ### Added
-- Right-click Main or Fullscreen to copy an original 1080 × 1080 pressing card to the clipboard.
-- Mini Surface modes in **Settings -> Display** with Standard, Acrylic, and Widget options (`miniTransparentMode`, `miniWidget`). Widget disables window shadow and overrides Acrylic.
-- Mini position lock (`miniLocked`), independent X and Y work-area edge snapping (`miniSnap`), and a Mini right-click context menu to cycle surface, lock or unlock, toggle snap, or return to Main Window.
-- Saved Mini monitor placement in `mini-placement.json` with monitor name, size, and relative work-area fractions.
-- Auto plus 9 manual vinyl pressing overrides (`black`, `clear`, `smoke`, `marble`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`) and render quality selection (`auto`, `eco`, `full`).
-- Kinetic Motion toggle (`lyricMotion`) in **Settings -> Lyrics** with automatic calm fallback for reduced motion and Eco render quality.
+- **WebGL2 PBR Vinyl Renderer & 16 Physical Crafts**: Replaced the legacy CSS-only disc with a procedural WebGL2 physically based vinyl shader (`VinylPbrCanvas.tsx`, `pbrDisc.glsl.ts`) supporting `Auto` plus 16 selectable crafts: **Classic Black**, **Veined Marble**, **Liquid-Filled**, **Brushed Dubplate**, **Stoneware Ceramic**, **Frosted Glass**, **Holographic CD-R**, **Kintsugi Gold**, **Dichroic Crystal**, **Clear**, **Smoke**, **Splatter**, **Split**, **Core**, **Galaxy**, and **Pinwheel**. All 16 crafts are now eligible in `Auto` mode.
+- **Procedural GPU Ambient Shaders & Curated Auto-Pairing**: Added WebGL2 full-bleed atmospheric shaders (`AmbientShaderCanvas.tsx`) with 7 modes — **Auto** (default), **Kawarp** (domain-warped fluid), **Caustics** (multi-octave wave-interference refraction), **Shafts** (volumetric studio rays with fine dust motes), **Beam** (feathered light wash), **Aurora** (iridescent full-bleed curtains), and **Off** — paired automatically to each vinyl craft via `getPairedAmbientMode()` with smooth 450 ms GPU crossfades and dedicated Noir + high-key Glass palettes.
+- **Real-Time WASAPI Loopback Audio Reactivity**: Added a 60 Hz Windows WASAPI loopback FFT engine (`src-tauri/src/audio/mod.rs`) streaming 32-byte little-endian `AudioTelemetryFrame` packets (Sub-Bass, Bass, Vocals, Air, RMS, Spectral Flux, Beat Onset, Vocal Onset) over a Tauri `Channel` into `src/lib/audio/audioReactor.ts` (`audioReactive` setting).
+- **DXGI GPU Adapter Profiling**: Added `src-tauri/src/gpu.rs` (`cmd_gpu_profile`) and the `gpuPreference` setting (`auto` / `dgpu` / `igpu`) so hybrid laptops can inspect adapters and control WebView2 GPU selection.
+- **KuGou KRC Lyrics & Prosodic Timing Synthesizer**: Added KuGou KRC word/syllable-timed lyrics to the Rust fetch cascade (`cmd_lyrics_fetch`) and `src/lib/lyrics/timingSynthesizer.ts` to synthesize smooth word-level sweep timing when only line-synced lyrics are available.
+- **Optional BYOK AI Literary Translation**: Added optional stanza-aware AI lyric translation (**Gemini 2.5 Flash** or **OpenAI GPT-4o Mini**) in `src-tauri/src/lyrics/mod.rs` and **Settings -> Lyrics**, falling back automatically to free zero-key GTX translation.
+- **Windows 11 Persistent Frosted Acrylic & Mini Window Placement**: Added dynamic `SetWindowCompositionAttribute` acrylic (`src-tauri/src/window/backdrop.rs`), resizable `160`–`600` px Mini player (`miniWidget`, `miniTransparentMode`, `miniLocked`, `miniSnap`), monitor-relative placement persistence in `mini-placement.json` (`src-tauri/src/window/placement.rs`), and a Mini right-click context menu.
+- **1080 × 1080 Pressing Card Export**: Right-click Main or Fullscreen to copy an original 1080 × 1080 PNG pressing card (`src/lib/pressingCard.ts`) to the clipboard without including copyrighted artwork, lyrics, or desktop pixels.
+- **Expanded Keyboard Shortcuts**: Added `V` (cycle vinyl pressing), `Shift+V` (toggle `Auto` ↔ last manual pressing), `Shift+A` (cycle ambient mode), `K` (cycle lyrics layout), and Mini-mode `B` (cycle surface), `L` (lock/unlock), and `G` (toggle edge snap).
+- **Render Quality & Kinetic Motion Controls**: Added `renderQuality` (`auto`, `eco`, `full`) via `useRenderQuality` and `lyricMotion` with automatic calm fallback under Eco quality or Windows reduced motion.
 
 ### Changed
-- Mini player now resizes from `160` to `600` logical pixels per axis with compact, stacked, horizontal, and widget layouts.
-- Album-art color extraction now uses the built-in Oklab pixel quantizer in `src/lib/vinyl/artworkPalette.ts` instead of `fast-average-color`.
-- Serialized settings updates and lyrics cache saves and clears. Tray refreshes no longer clone artwork.
-- Split Main, Mini and the on-demand card renderer into separate chunks.
+- **Salient Oklab Album-Art Palette Extraction**: Replaced `fast-average-color` with a built-in Oklab quantizer (`src/lib/vinyl/artworkPalette.ts`) featuring border cropping, center vignette weighting, YCbCr skin-tone attenuation, 30° excited-hue clustering, 0.8% neon accent gating, and warm-amber hue-shifting for darkened yellows so gold/yellow covers never muddy into olive-green.
+- **Calm, Non-Looming Audio Motion**: Removed all on-beat zoom/thump scaling and bass width-stretching from lyrics (`useLyricsSync.ts`, `LyricsStage.css`), Kawarp ambient shaders (`AmbientShaderCanvas.tsx`), and PBR disc key-light flashes (`pbrDisc.glsl.ts`) in favor of smooth vocal-driven sheen and atmospheric flow.
+- **Feathered Kinetic Word Sweep & Minimalist Settings**: Refined active-word karaoke sweep feathering, Gurmukhi/Hindi/Hangul/Kana offline romanization accuracy (`src/lib/lyrics/romanize.ts`), and reorganized the Settings modal.
+- **Serialized Persistence & Code Splitting**: Serialized settings updates and on-disk lyrics cache writes, eliminated tray artwork cloning per refresh, and split Main, Mini, and pressing-card rendering into separate chunks.
+
+### Fixed
+- **Polar `atan` 9-o'clock Seam**: Eliminated the radial branch-cut seam on **Dichroic Crystal**, **Brushed Dubplate**, and **Holographic CD-R** PBR shaders by replacing raw `atan()` noise inputs with periodic `sin`/`cos` phase functions.
+- **Frosted Glass & Kintsugi Color Fidelity**: Prevented warm album covers from cooling into icy blue on Frosted Glass and boosted Kintsugi stone chroma so dark covers retain rich lacquer tone.
+- **Organic Underwater Caustics & Full-Bleed Aurora**: Replaced polygonal Voronoi caustics with multi-octave wave interference, expanded Noir Aurora to full-bleed framing, and refined Light Shafts dust particles.
+- **Version Sync**: Aligned `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lyrics/mod.rs`, and the Settings About panel to `2.4.0`.
 
 ## [2.3.2] - 2026-11-24
 
@@ -33,110 +49,22 @@
 - **Subtle Depth-of-Field Blur on Distant Split-View Lyrics**: Lines at `data-distance="2..4"` soften gently (`0.8px`–`1.8px`) so the active line pops cleanly, clearing immediately on hover, manual scroll, or `prefers-reduced-motion`.
 
 ### Fixed
-- **Active-Line Karaoke Wrapping & Word Overlap**: Removed timestamp-reordering in `finalizeWords()` so overlapping background vocals (e.g., `(Drop it)`, `(What's happenin'?)`) always stay in exact reading order, and unified inactive/active word-span rendering in `LyricsStage` so line wrapping, spacing, and background-vocal sizing never shift on activation.
-- **Settings Modal Readability & Contrast (Glass & Noir)**: Upgraded `.settings-overlay__scrim`, frosted Glass panel opacity, card fill, and dark-ink contrast so background lyrics never bleed through settings controls, and unwrapped card notes (`LIQUID DISPLAY CASE`) to prevent ellipsis truncation.
-- **Translation Language Dropdown Overflow**: Fixed flex sizing (`flex: 1 1 0%` on label copy, fixed `156px` trigger width) so `<SettingsSelect>` sits cleanly inside its card border.
+- **Zero-Shift Karaoke Line Activation**: Mounted consistent word spans on both active and inactive lines (with `.lyrics-word__fill` mounted exclusively on the active line) and preserved exact source reading order in `finalizeWords()` for overlapping background vocals, eliminating horizontal reflow jumps on line transitions.
+- **Unified System Tray & SMTC**: Wired `src-tauri/src/tray.rs` directly to `media::commands::smtc_*` and live `MediaState`, removing the legacy `MockMediaAuthority` and `cmd_media_*` commands so tray Play/Pause/Previous/Next and tooltips always reflect the live Windows media session.
 
-### Changed & Cleaned Up
-- **Unified System Tray with Live SMTC**: System Tray Play/Pause/Next/Previous actions and tooltip now route directly through live Windows SMTC (`smtc_toggle_play_pause`, `smtc_next`, `smtc_previous`) and shared `MediaState` snapshots.
-- **Dead-Code Removal**: Removed legacy `cmd_media_*` mock IPC commands, `MockMediaAuthority` (`src-tauri/src/media/mock.rs`), unused `VaporGrid` mounts in `MainView.tsx` / `MiniView.tsx`, and obsolete `src/lib/lyrics/offsets.ts`.
-
-# Changelog
-
-## Unreleased (v2.2)
+## [2.2.0] - 2026-11-20
 
 ### Added
+- **Free Zero-Key Romanization & Translation (`Rom` / `Tr`)**: Instant offline romanization for Korean Hangul, Japanese Kana, Punjabi Gurmukhi, and Hindi Devanagari, native Apple Music TTML syllable-timed transliterations, and bounded-concurrency per-line Rust enrichment (`cmd_lyrics_enrich`) with 12 translation target languages.
+- **Lyrics Customization & Auto-Romanize**: Dedicated `LYRICS` settings tab with Split View side (`Right`/`Left`), 4 font styles (`Display`, `Clean Sans`, `Editorial`, `Studio Mono`), 4 font sizes (`sm`–`xl`), and opt-in `Auto-Romanize`.
 
-- **Native Apple Music TTML `<iTunesMetadata>` Transliteration & Translation Parsing**: `parseTtmlLyrics` now extracts official syllable-timed `<transliterations>` (`romanizedTimedWords`) and `<translations>` from TTML `<head>` matched by `itunes:key`, giving Japanese Kanji and other foreign tracks instant, syllable-accurate romaji karaoke sweep with zero external enrichment calls.
-- **Lyrics Typography & Layout QoL (`Settings -> LYRICS`)**: Added Rust-persisted **Font Style** (`Display / Sora`, `Clean Sans / Inter`, `Editorial / Libre Caslon`, `Studio Mono / JetBrains Mono`), **Text Size** (`Small`, `Medium`, `Large`, `Extra Large`), and **Split View Side** (`Lyrics Right` or `Lyrics Left`).
-- **Auto-Romanize Foreign Scripts**: Added `lyricsAutoRomanize` (enabled by default) to automatically switch non-Latin songs (Japanese, Korean, Punjabi, Hindi, Chinese, Russian, etc.) to in-place romanized lyrics while keeping per-track `Rom` (`R`) toggle support. Translation (`Tr` / `Shift+T`) remains strictly manual and never auto-translates.
-
-### Changed
-
-- **Larger Responsive Idle Turntable**: Upgraded `MainView` turntable scaling to respond smoothly to viewport height/width (Pure Idle up to `1.56x`, Split Idle up to `1.34x`, Strip Idle up to `1.24x`) so the record fills fullscreen idle rooms generously without clipping on smaller windows.
-- **Optical Center-Axis Lyrics Alignment**: Tuned Split View spacers and focal target (`44%` optical axis) so active lyrics align naturally beside the turntable instead of starting below it.
-- **Uniform Settings Dialog Frame**: Locked `.settings-panel` to one consistent width and height across all 6 tabs (`LOOK`, `VINYL`, `LYRICS`, `DISPLAY`, `OTHER`, `ABOUT`) with smooth internal scrolling so switching to `LYRICS` never jumps the dialog height or clips controls.
-
-### Fixed
-
-- **Fixed Japanese Single-Line Romaji Paragraph Dump**: Added `isSaneRomanization` length-ratio guard, native TTML `<iTunesMetadata>` extraction, and bumped lyrics/enrichment cache keys to `v3`.
-- **Fixed Noir vs. Glass Theme Swatch Shape Discrepancy**: Updated `.theme-picker__shell--glass` in `src/styles/global.css` and `.settings-shell-card--glass .settings-shell-card__disc` in `src/components/Settings/Settings.css` to `border-radius: 50%` so both Noir and Glass swatches are identical full circles.
-
-## v2.1.1
+## [0.1.1] - 2026-06-20
 
 ### Added
+- Native Windows Acrylic transparency mode for Mini player (`miniTransparentMode`).
+- Resizable Mini player bounds and release build fixes.
 
-- **Instant Offline Multi-Script Romanizer (`src/lib/lyrics/romanize.ts`)**: Zero-dependency, instant romanization for Korean Hangul (Revised Romanization), Japanese Hiragana & Katakana (Modified Hepburn), Punjabi Gurmukhi, and Hindi Devanagari, plus proportional karaoke word alignment so romanized lyrics retain 60fps word-by-word sweep.
-- **3-Dot Instrumental Gap Interludes (`• • •`)**: Automatically displays 3 sequentially glowing progress dots during intro silences (`>= 1.2s`) and inter-line musical breaks (`>= 3.0s`) in both Split View and Compact Strip, driven at 60fps inside `useLyricsSync`.
-- **Dedicated `LYRICS` Settings Tab**: Moved all Realtime Lyrics preferences (`Show Lyrics`, `Stage Layout`, `Romanized Lyrics`, `Translated Lyrics`, and `Translation Language`) out of `DISPLAY` into a dedicated `LYRICS` section (`LOOK | VINYL | LYRICS | DISPLAY | OTHER | ABOUT`).
-
-### Changed
-
-- **Romanization Replaces Primary Lyrics**: Enabling `Rom` (`R`) on non-Latin tracks now replaces the main lyric lines in-place (keeping word-by-word karaoke sweep intact), while `Tr` (`Shift+T`) stays cleanly stacked underneath as a translation subtitle.
-- **Per-Line Bounded-Concurrency Enrichment**: Switched Rust `cmd_lyrics_enrich` and the browser fallback from multi-line chunking to per-line bounded-concurrency requests (`MAX_CONCURRENT_ENRICH = 5`) with automatic chorus deduplication, guaranteeing exact 1:1 line alignment across Kanji, Chinese, Arabic, Cyrillic, and other scripts.
-- **Tucked Background Vocal Hierarchy**: Refined background vocals (`isBackground` / TTML `ttm:role="x-bg"`) to crisp, smaller non-italic typography tucked tightly beneath their lead vocal line.
-- **Slimmed Right-Click Context Menu**: Focused the custom context menu on essential actions (`Play/Pause`, `Previous`, `Next`, `Show/Hide Lyrics`, `Art Ambient`, `Fullscreen`, `Mini Player`, `Settings`, `Quit`), keeping detailed lyrics controls in the utility strip, shortcuts, and `Settings -> LYRICS`.
-
-### Fixed
-
-- **Eliminated Per-Word Karaoke Flickering**: Replaced single-layer `color: transparent` + `-webkit-background-clip: text` + `filter: drop-shadow` transitions with a 2-layer word structure (always-rasterized `.lyrics-word__base` + alpha-masked `.lyrics-word__fill`), eliminating single-frame disappearing words in WebView2/Chromium.
-- **Fixed Multi-Line Romanization Paragraph Dump**: Eliminated the bug where Google Translate `gtx` (`dt=rm`) collapsed newlines across chunks and placed an entire song's romanization onto line 0.
-- **Fixed Nested TTML Background Vocals**: Updated `parseTtmlLyrics` to recurse into `<span ttm:role="x-bg">` wrapper spans so nested timed background words preserve their `isBackground` flag.
-- **Fixed Lingering Focus Box on Clicked Lyric Lines**: Blurred lyric buttons on pointer clicks (`event.detail > 0`) while preserving `:focus-visible` outlines for keyboard Tab navigation.
-
-## v2.1
+## [0.1.0] - 2026-06-14
 
 ### Added
-
-- **Realtime Lyrics (Split View & Compact Strip)**: Word-by-word 60fps karaoke sweep (LyricsPlus & BetterLyrics TTML) with automatic line-synced (LRCLIB) and plain-text fallbacks, click-to-seek, and manual-scroll Recenter.
-- **Zero-Key Romanized & Translated Lyrics**: Native transliteration/translation extraction from LyricsPlus v2 JSON and Apple Music TTML plus a Rust `cmd_lyrics_enrich` backend command, smart non-Latin script and same-language suppression guards, `Rom` / `Tr` utility controls, `R` and `Shift+T` shortcuts, and a 12-language selector.
-- **Auto-Hide for Instrumental & No-Lyrics Tracks**: Automatically glides back to centered Pure Vinyl when a track has no vocals, while preserving the user's lyrics preference for the next vocal track and surfacing status via the top-right lyrics tooltip.
-- **Unified Stage & Lean-Back Choreography**: Collapsible idle chrome dock and GPU-scaled vinyl slot keep the vinyl and active lyric line locked on the exact `50vh` horizontal center axis across Pure Vinyl, Split View, and Compact Strip without interrupting spin angle; corner chrome fades cleanly on Lean-Back idle.
-
-### Changed
-
-- Replaced native `scrollTo` in Split View with a continuous damped-spring scroll integrator, exact `getBoundingClientRect()` centering, `50%` top/bottom spacers, `ResizeObserver` recentering, and staggered per-line focus transitions.
-- Upgraded Compact Strip line transitions to spring-choreographed `motion` animations.
-- Removed manual millisecond latency offset controls (`-500 / -100 / 0 ms / +100 / +500` and `[` / `]`) to keep the lyrics utility bar focused and clutter-free.
-- Unified all lyrics utility controls and Recenter button with VinylDeck's `<Tooltip>` and `<Kbd>` system across Noir and Glass themes.
-
-### Fixed
-
-- Eliminated the white left-edge gradient sliver on upcoming words.
-- Fixed active lyric lines drifting into the bottom fade mask in Split View and dead bottom space in Idle Compact Strip.
-- Fixed inline Apple Music TTML `x-roman` and `x-translation` spans leaking into primary lyric text during XML parsing.
-
-## 0.1.1 - 2026-07-03
-
-### Changed
-
-- Reframed public documentation so `README.md` and user-facing docs describe VinylDeck as a product instead of an internal progress report.
-- Moved implementation status language into maintainer and release documentation where it belongs.
-- Mini player is now shrink-resizable from `280x280` down to `140x140`, with proportional vinyl/control scaling and compact track text fade-out.
-
-### Added
-
-- Opt-in Start With Windows setting backed by Tauri autostart.
-- Resizable Mini player window with optional Mini Transparency backed by native Windows Acrylic.
-
-### Verified
-
-- Built release MSI and NSIS installers.
-- Installed MSI successfully on Windows.
-- Confirmed Control Panel entry and custom install location.
-
-## 0.1.0 - 2026-06-14
-
-### Added
-
-- Windows Tauri shell for VinylDeck.
-- Real SMTC media snapshots, artwork, capabilities, and in-app controls.
-- Cached SMTC polling bridge with semantic-change events and position resyncs.
-- Backend-owned settings authority with cross-window sync.
-- Main, fullscreen, and mini window modes.
-- Tray lifecycle and focused keyboard shortcuts.
-- Noir and Glass visual shells.
-- Album-art ambient color extraction.
-- CSS vinyl deck renderer with animated record, tonearm, progress, and controls.
-- Tooltips, keycap hints, context menu, directional track text, and in-place vinyl skip impulse.
-- Standard documentation set: README, architecture, API, development guide, user guide, troubleshooting, release notes, changelog, and `llms.txt`.
+- Initial Windows desktop release with Tauri v2, Rust SMTC media integration, Noir & Glass visual shells, Settings authority, system tray lifecycle, and MSI/NSIS installers.

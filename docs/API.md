@@ -1,87 +1,110 @@
-# Tauri API Reference
+# Tauri API Reference (v2.4.0)
 
-This is the internal command/event contract between the React app and the Tauri backend.
+Internal command, Channel, and event contract between the React frontend and the Tauri v2 Rust backend (`src-tauri/src/lib.rs`).
 
-## Playback Snapshot
+## Playback Snapshot & Events
 
 `MediaSnapshot` maps to the frontend `PlaybackState`.
 
-| Field            | Type             | Notes                                               |
-| ---------------- | ---------------- | --------------------------------------------------- |
-| `track`          | `string`         | Empty when no media or metadata missing             |
-| `artist`         | `string`         | Empty when unavailable                              |
-| `album`          | `string`         | Empty when unavailable                              |
+| Field | Type | Notes |
+| --- | --- | --- |
+| `track` | `string` | Empty when no media or metadata missing |
+| `artist` | `string` | Empty when unavailable |
+| `album` | `string` | Empty when unavailable |
 | `artworkDataUrl` | `string \| null` | PNG/JPEG data URL, bounded by backend artwork guard |
-| `duration`       | `number`         | Seconds; may be `0` when unknown                    |
-| `position`       | `number`         | Seconds                                             |
-| `isPlaying`      | `boolean`        | Current playback state                              |
-| `sourceName`     | `string`         | Friendly source label when known                    |
-| `sourceId`       | `string`         | Raw session/source identity                         |
-| `canSeek`        | `boolean`        | Enables seek UI and shortcut paths                  |
-| `canSkip`        | `boolean`        | Enables previous/next                               |
-| `canControl`     | `boolean`        | Enables play/pause/control surface                  |
+| `duration` | `number` | Seconds; may be `0` when unknown |
+| `position` | `number` | Seconds |
+| `isPlaying` | `boolean` | Current playback state |
+| `sourceName` | `string` | Friendly source label when known |
+| `sourceId` | `string` | Raw session/source identity |
+| `canSeek` | `boolean` | Enables seek UI and shortcut paths |
+| `canSkip` | `boolean` | Enables previous/next |
+| `canControl` | `boolean` | Enables play/pause/control surface |
 
-## Playback Events
-
-| Event                 | Payload         | Meaning                                                                        |
-| --------------------- | --------------- | ------------------------------------------------------------------------------ |
-| `media-state-changed` | `MediaSnapshot` | Current media changed, controls changed, position resync, or clean empty state |
+| Event | Payload | Meaning |
+| --- | --- | --- |
+| `media-state-changed` | `MediaSnapshot` | Semantic media change, capability change, periodic position resync, or clean empty state |
 
 ## SMTC Commands
 
-These commands are used by `TauriSource` in desktop mode.
+Used by `TauriSource` in desktop mode (and shared with `src-tauri/src/tray.rs` via `media::commands`).
 
-| Command                      | Args              | Return                  |
-| ---------------------------- | ----------------- | ----------------------- |
-| `cmd_smtc_snapshot`          | none              | `MediaSnapshot \| null` |
-| `cmd_smtc_play`              | none              | `MediaSnapshot \| null` |
-| `cmd_smtc_pause`             | none              | `MediaSnapshot \| null` |
-| `cmd_smtc_toggle_play_pause` | none              | `MediaSnapshot \| null` |
-| `cmd_smtc_next`              | none              | `MediaSnapshot \| null` |
-| `cmd_smtc_previous`          | none              | `MediaSnapshot \| null` |
-| `cmd_smtc_seek`              | `seconds: number` | `MediaSnapshot \| null` |
+| Command | Args | Return |
+| --- | --- | --- |
+| `cmd_smtc_snapshot` | none | `MediaSnapshot \| null` |
+| `cmd_smtc_play` | none | `MediaSnapshot \| null` |
+| `cmd_smtc_pause` | none | `MediaSnapshot \| null` |
+| `cmd_smtc_toggle_play_pause` | none | `MediaSnapshot \| null` |
+| `cmd_smtc_next` | none | `MediaSnapshot \| null` |
+| `cmd_smtc_previous` | none | `MediaSnapshot \| null` |
+| `cmd_smtc_seek` | `seconds: number` | `MediaSnapshot \| null` |
 
-Command responses are not the UI source of truth. The frontend sends intent, then accepts poller events as canonical state.
+Command responses are not the UI source of truth. The frontend sends intent and treats `media-state-changed` poller events as canonical state.
 
-## Tray Media Control Path
+## Audio Reactivity Commands (WASAPI Loopback FFT)
 
-Both the in-app controls and the system tray menu invoke the SMTC helpers in `src-tauri/src/media/commands.rs` (`smtc_toggle_play_pause`, `smtc_previous`, `smtc_next`) and read live state from `MediaState`.
-
-## Lyrics Commands
-
-These commands run CORS-free HTTP fetches with persistent on-disk LRU caching inside `src-tauri/src/lyrics/mod.rs`.
+Defined in `src-tauri/src/audio/mod.rs` and consumed by `src/lib/audio/audioReactor.ts`.
 
 | Command | Args | Return | Meaning |
 | --- | --- | --- | --- |
-| `cmd_lyrics_fetch` | `query: { track, artist, album, duration, bypassCache }` | `RawLyricsResponse \| null` | Resolves word/syllable or line-synced lyrics across LyricsPlus, BetterLyrics TTML, and LRCLIB |
-| `cmd_lyrics_enrich` | `query: { trackKey, lines, targetLang }` | `LyricsEnrichResponse \| null` | Per-line bounded-concurrency (`5` workers, chorus-deduplicated) romanization and translation enrichment returning `{ sourceLang, romanizedLines, translatedLines }` |
-| `cmd_lyrics_clear_cache` | none | `void` | Clears the persistent on-disk JSON LRU lyrics cache in `app_data_dir()/lyrics_cache_v1.json` |
+| `cmd_audio_subscribe` | `onFrame: Channel<InvokeResponseBody>` | `Result<(), String>` | Starts (or rebinds) the 60 Hz Windows WASAPI loopback FFT capture thread |
+| `cmd_audio_unsubscribe` | none | `Result<(), String>` | Stops loopback capture and releases the channel |
 
-## Settings Commands And Events
+Each Channel message is a raw 32-byte little-endian `AudioTelemetryFrame` (`8 × f32`):
+- `[0]` `sub_bass` (20–60 Hz)
+- `[1]` `bass` (60–250 Hz)
+- `[2]` `vocals` (250–2000 Hz)
+- `[3]` `air` (2000–16000 Hz)
+- `[4]` `rms` (overall loudness `0..1`)
+- `[5]` `flux` (half-wave rectified spectral flux `0..1`)
+- `[6]` `beat_onset` (`0` or `1` pulse, 120 ms refractory)
+- `[7]` `vocal_onset` (`0` or `1` pulse in 250–4000 Hz band, 95 ms refractory)
 
-| Command/Event           | Args/Payload       | Meaning                              |
-| ----------------------- | ------------------ | ------------------------------------ |
-| `cmd_settings_snapshot` | none               | Load sanitized persisted settings    |
-| `cmd_settings_update`   | partial settings   | Validate, persist, and emit settings |
-| `cmd_settings_reset`    | none               | Reset to defaults                    |
-| `settings-changed`      | persisted settings | Backend-approved settings snapshot   |
+## GPU Profiling Command
 
-Current persisted settings fields include `theme`, `ambientMode`, `artAmbient`, `vinylWobble`, `filmGrain`, `leanBackMode`, `cursorHide`, `idleTimeoutSeconds`, `alwaysOnTop`, `keyboardShortcutsEnabled`, `quitToTray`, `startWithWindows`, `windowMode`, `miniTransparentMode`, `miniWidget`, `miniLocked`, `miniSnap`, `vinylPressing` (`"auto" | "black" | "clear" | "smoke" | "marble" | "splatter" | "split" | "core" | "galaxy" | "pinwheel"`), `renderQuality` (`"auto" | "eco" | "full"`), `lyricMotion`, `lyricsEnabled`, `lyricsLayout` (`"split" | "strip"`), `lyricsRomanized`, `lyricsAutoRomanize`, `lyricsTranslated`, `lyricsTargetLang` (`"en" | "es" | "fr" | "de" | "hi" | "pa" | "ja" | "ko" | "zh" | "pt" | "ar" | "ru"`), `lyricsFontFamily` (`"display" | "sans" | "serif" | "mono"`), `lyricsFontSize` (`"sm" | "md" | "lg" | "xl"`), and `lyricsSide` (`"right" | "left"`).
+Defined in `src-tauri/src/gpu.rs` and consumed by `src/lib/gpu/index.ts`.
 
-Mini surface selection derives from `miniWidget` and `miniTransparentMode`. Standard is both false. Acrylic enables `miniTransparentMode` with `miniWidget` false and applies Windows Acrylic to the Mini window. Widget enables `miniWidget`, disables window shadow, and overrides Acrylic. Main and fullscreen ignore these fields.
+| Command | Args | Return | Meaning |
+| --- | --- | --- | --- |
+| `cmd_gpu_profile` | none | `GpuProfile` | Returns DXGI adapter inventory (`hasDiscreteGpu`, `discreteGpuName`, `integratedGpuName`, `activePolicy`, `webviewDgpuForced`, `adapters`) |
 
-The active shell choices are `noir` and `glass`. Legacy theme values `aurora`, `vapor`, and `paper` are migrated into the current shell/ambient model rather than exposed as live choices.
+## Lyrics Commands
 
-## Window And Lifecycle Commands
+Defined in `src-tauri/src/lyrics/mod.rs` with CORS-free HTTP fetching and atomic on-disk LRU caching (`app_data_dir()/lyrics_cache_v1.json`).
 
-| Command                       | Args                                     | Meaning                    |
-| ----------------------------- | ---------------------------------------- | -------------------------- |
-| `cmd_set_window_mode`         | `mode: "main" \| "fullscreen" \| "mini"` | Switch render/window mode  |
-| `cmd_set_always_on_top`       | `enabled: boolean`                       | Apply native always-on-top |
-| `cmd_get_current_window_mode` | none                                     | Return current render mode |
-| `cmd_quit` | none | Explicit process quit |
+| Command | Args | Return | Meaning |
+| --- | --- | --- | --- |
+| `cmd_lyrics_fetch` | `query: { track, artist, album, duration, bypassCache }` | `RawLyricsResponse \| null` | Multi-tier fetch across LyricsPlus, KuGou KRC, BetterLyrics TTML, and LRCLIB |
+| `cmd_lyrics_enrich` | `query: { trackKey, lines, targetLang, aiProvider?, aiApiKey? }` | `LyricsEnrichResponse \| null` | Stanza-aware BYOK AI literary translation (Gemini 2.5 Flash / OpenAI GPT-4o Mini) when configured, or bounded-concurrency (`5` workers, chorus-deduplicated) free GTX romanization & translation |
+| `cmd_lyrics_clear_cache` | none | `void` | Clears `lyrics_cache_v1.json` and in-memory LRU caches |
 
-Close button behavior is handled by Rust window events and hides app windows to tray.
-When `quitToTray` is `false`, closing main/mini requests explicit app quit instead.
-When `startWithWindows` changes, the backend syncs the desired state to the Tauri autostart plugin.
-Mini mode creates a separate transparent-capable, frameless, always-on-top WebView window. It starts at `280x280`, resizes between `160` and `600` logical pixels per axis, and saves monitor name, size, and relative work-area fractions in `mini-placement.json`. Edge snapping applies independently on each axis when `miniSnap` is enabled and `miniLocked` is false. Returning to main or fullscreen destroys the Mini window.
+## Settings Commands & Events
+
+Defined in `src-tauri/src/settings/mod.rs` (persisted in `settings.json`, schema `version: 2`).
+
+| Command / Event | Args / Payload | Meaning |
+| --- | --- | --- |
+| `cmd_settings_snapshot` | none | Load sanitized persisted settings |
+| `cmd_settings_update` | partial settings patch | Validate, persist, sync side effects (autostart, Mini lock/backdrop), and emit snapshot |
+| `cmd_settings_reset` | none | Reset to defaults |
+| `settings-changed` | `PersistedSettings` | Backend-approved settings snapshot broadcast to all windows |
+
+Persisted fields (`src/lib/settings/types.ts`):
+- **Appearance & Ambient**: `theme` (`"noir" | "glass"`), `ambientMode` (`"auto" | "off" | "kawarp" | "caustics" | "shafts" | "beam" | "aurora"`), `artAmbient` (legacy derived boolean), `filmGrain`.
+- **Vinyl & Performance**: `vinylPressing` (`"auto"` + 16 crafts: `"black" | "marble" | "liquid" | "dubplate" | "ceramic" | "frosted" | "cdr" | "kintsugi" | "dichroic" | "clear" | "smoke" | "splatter" | "split" | "core" | "galaxy" | "pinwheel"`), `vinylWobble`, `renderQuality` (`"auto" | "eco" | "full"`), `gpuPreference` (`"auto" | "dgpu" | "igpu"`), `audioReactive`.
+- **Lyrics**: `lyricsEnabled`, `lyricMotion`, `lyricsLayout` (`"split" | "strip"`), `lyricsRomanized`, `lyricsAutoRomanize`, `lyricsTranslated`, `lyricsTargetLang` (`"en" | "es" | "fr" | "de" | "hi" | "pa" | "ja" | "ko" | "zh" | "pt" | "ar" | "ru"`), `lyricsFontFamily` (`"display" | "sans" | "serif" | "mono"`), `lyricsFontSize` (`"sm" | "md" | "lg" | "xl"`), `lyricsSide` (`"right" | "left"`).
+- **Window & System**: `windowMode` (`"main" | "fullscreen" | "mini"`), `alwaysOnTop`, `leanBackMode`, `cursorHide`, `idleTimeoutSeconds`, `miniTransparentMode`, `miniWidget`, `miniLocked`, `miniSnap`, `keyboardShortcutsEnabled`, `quitToTray`, `startWithWindows`.
+
+Legacy theme values (`aurora`, `vapor`, `paper`) migrate automatically into `noir` / `glass` + `ambientMode`.
+
+## Window & Lifecycle Commands
+
+Defined in `src-tauri/src/window/mod.rs` and `src-tauri/src/app_lifecycle.rs`.
+
+| Command | Args | Meaning |
+| --- | --- | --- |
+| `cmd_set_window_mode` | `mode: "main" \| "fullscreen" \| "mini"` | Switch render/window mode and manage Mini WebView lifecycle |
+| `cmd_set_always_on_top` | `enabled: boolean` | Apply native always-on-top |
+| `cmd_quit` | none | Destroy windows cleanly and exit process |
+
+Close requests hide to tray when `quitToTray` is `true` and exit when `false`. `startWithWindows` syncs directly with `tauri-plugin-autostart`. Mini placement persists monitor name, logical size (`160`–`600` px per axis), and work-area fractions in `mini-placement.json`.

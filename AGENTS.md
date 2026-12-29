@@ -1,26 +1,34 @@
 # Agent Instructions: VinylDeck
 
 ## Operating Mode
-- Use caveman full mode by default.
-- Read this file first, then rebuild context from `.agents/memory/`.
-- Do not read the whole repo unless task demands it; use `rg` and `fd`.
-- For visual work, consult `.agents/memory/stitch-ui-designs.txt`, `.agents/memory/top_20_designs.md`, and relevant `.agents/memory/reviews/` files before assuming design.
+- Read this file first, then read `docs/AGENT_HANDOFF.md` and `.agents/memory/state.md` to get up to speed immediately without scanning the whole repo.
+- Use `rg` and `fd` for targeted lookups rather than reading unrelated directories.
+- Never touch `landing/` unless the user explicitly asks to change the marketing site.
 
-## Source Of Truth
-- Current product state: `.agents/memory/state.md`
-- Architecture locks: `.agents/memory/decisions.md`
-- Roadmap: `.agents/memory/roadmap.md`
-- Vision and stack: `.agents/memory/context.md`
-- Visual rules: `.agents/memory/design-guidelines.md`
-- Motion rules: `.agents/memory/animation-physics.md`
-- UI review index: `.agents/memory/ui-review-map.md`
-- User-facing docs: `README.md`, `docs/`, `CHANGELOG.md`, `llms.txt`
-- Deprecated: `raw/`, chat exports, root prompt files, root task lists, and `task.md`
+## Source Of Truth (v2.4.0)
+- **Fast AI onboarding**: `docs/AGENT_HANDOFF.md` (subsystem map, shader uniforms, invariants, release checklist)
+- **Current product state**: `.agents/memory/state.md`
+- **Architecture locks**: `.agents/memory/decisions.md`
+- **Public & technical docs**: `README.md`, `CHANGELOG.md`, `llms.txt`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/USER_GUIDE.md`, `docs/DEVELOPMENT.md`, `docs/TROUBLESHOOTING.md`
+- **Deprecated**: `raw/`, `docs/RELEASE_V1.md`, chat exports, root prompt files, root task lists, and `task.md`
 
-## Package Manager
-- Use npm.
+## Fast Codebase Map
+| Subsystem | Primary Files |
+| --- | --- |
+| WebGL2 PBR Vinyl Shaders | `src/components/VinylRecord/VinylPbrCanvas.tsx`, `src/lib/vinyl/shaders/pbrDisc.glsl.ts`, `src/lib/vinyl/materialPhysics.ts` |
+| Oklab Palette & Pressing Recipes | `src/lib/vinyl/artworkPalette.ts`, `src/lib/vinyl/pressingEngine.ts`, `src/hooks/useColorExtraction.ts` |
+| GPU Ambient Shaders & Auto-Pairing | `src/components/AmbientLayer/AmbientShaderCanvas.tsx`, `src/components/AmbientLayer/index.tsx`, `src/lib/themes/applier.ts` |
+| WASAPI Loopback FFT | `src-tauri/src/audio/mod.rs`, `src/lib/audio/audioReactor.ts` |
+| DXGI GPU Profiling | `src-tauri/src/gpu.rs`, `src/lib/gpu/index.ts`, `src/hooks/useRenderQuality.ts` |
+| Realtime Lyrics & Romanization | `src-tauri/src/lyrics/mod.rs`, `src/lib/lyrics/parsers.ts`, `src/lib/lyrics/timingSynthesizer.ts`, `src/lib/lyrics/romanize.ts`, `src/components/LyricsStage/` |
+| Windows SMTC & Playback Store | `src-tauri/src/media/`, `src/lib/playback/tauriSource.ts`, `src/lib/playback/store.ts` |
+| Settings Authority | `src-tauri/src/settings/mod.rs`, `src/lib/settings/types.ts`, `src/components/Settings/index.tsx` |
+| Window, Acrylic & Mini Placement | `src-tauri/src/window/mod.rs`, `src-tauri/src/window/backdrop.rs`, `src-tauri/src/window/placement.rs`, `src-tauri/src/tray.rs` |
+| Keyboard Shortcuts | `src/hooks/useKeyboardShortcuts.ts` |
 
-```text
+## Package Manager & Commands
+Use `npm` (never `pnpm` or `yarn`):
+```powershell
 npm install
 npm run tauri dev
 npm run tauri build
@@ -31,28 +39,29 @@ npm run tauri build
 | --- | --- |
 | Frontend build | `npm run build` |
 | Frontend tests | `npm run test:frontend` |
-| Rust format check | `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` |
-| Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
+| Rust check | `npm run check:rust` |
+| Rust format check | `npm run fmt:rust` |
+| Rust clippy | `npm run clippy:rust` |
+| Rust tests | `npm run test:rust` |
 | Whitespace | `git diff --check` |
 
-## Current Locks
-- Active shells: Noir and Glass only.
-- Legacy Aurora/Vapor/Paper values migrate into current shells; do not describe them as live UI choices.
-- Active vinyl renderer: CSS only. Keep `ENABLE_WEBGL_VINYL=false` unless future proof says otherwise.
-- No vinyl center spindle hole; do not restore `.vinyl-hole`.
-- Settings and playback are Rust-owned authorities; WebViews act as readers/controllers.
-- Phase 11 installer/distribution work remains deferred.
+## Current Architectural Locks (v2.4.0)
+- **Active shells**: `noir` and `glass` only. Legacy `aurora`, `vapor`, and `paper` values migrate into Noir/Glass + `ambientMode`; do not re-expose them as shell choices.
+- **Active vinyl renderer**: WebGL2 PBR (`VinylPbrCanvas.tsx` + `pbrDisc.glsl.ts`) with CSS fallback in Eco/no-WebGL environments. `Auto` selects across all 16 physical crafts (`black`, `marble`, `liquid`, `dubplate`, `ceramic`, `frosted`, `cdr`, `kintsugi`, `dichroic`, `clear`, `smoke`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`).
+- **Curated ambient auto-pairing**: `ambientMode` defaults to `"auto"`, pairing each resolved vinyl craft to its matching GPU shader (`kawarp`, `caustics`, `shafts`, `beam`, `aurora`) via `getPairedAmbientMode()` with 450 ms GPU crossfades.
+- **Zero beat-synced zoom/thump**: Do NOT add beat-synced scale/zoom pumping, looming pulses, or bass width-stretching to the vinyl disc, lyrics, or ambient backgrounds. Audio reactivity must remain calm, atmospheric, and non-fatiguing.
+- **No vinyl center spindle hole**: Keep album artwork unobscured; do not restore `.vinyl-hole`.
+- **Rust-owned authorities**: Playback (SMTC), persisted settings (`settings.json` v2), lyrics cache (`lyrics_cache_v1.json`), Mini placement (`mini-placement.json`), WASAPI FFT, and window lifecycle are owned by Rust. WebViews act as readers/controllers.
+- **Version sync on release**: Keep `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lyrics/mod.rs` user-agent, and `src/components/Settings/index.tsx` About version identical before tagging.
+- **Windows PowerShell patches**: When giving PowerShell file patches to the user, always set `$ErrorActionPreference = "Stop"`, resolve paths with `Join-Path (Get-Location).Path $RelPath`, normalize CRLF to LF before `.Replace(...)`, and write UTF-8 without BOM (`New-Object System.Text.UTF8Encoding($false)`).
 
 ## Repo Hygiene
-- Keep `.agents/memory/` updated before finishing implementation sessions.
-- Keep root prompt/task/chat artifacts out of git.
-- `fresh_session_prompt.md` may exist locally, but must stay ignored and untracked.
-- Do not restore `raw/`; PRD history now lives through memory and docs.
-- Do not stage unrelated local scratch files.
+- Keep `.agents/memory/state.md`, `CHANGELOG.md`, and `docs/AGENT_HANDOFF.md` updated at the end of implementation milestones.
+- Never use `--force` or destructive scaffold flags in `C:\Coding\vinyldeck`.
+- Keep local scratch scripts (`apply-*.ps1`, `tree.txt`, `fresh_session_prompt.md`, chat exports) out of git.
 
 ## Commit Attribution
 AI commits MUST include:
-
 ```text
 Co-Authored-By: (the agent model's name and attribution byline)
 ```

@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <strong>A cinematic vinyl experience for everything playing on your Windows desktop.</strong>
+  <strong>A cinematic WebGL2 vinyl experience for everything playing on your Windows desktop.</strong>
 </p>
 
 <p align="center">
@@ -14,31 +14,31 @@
   ·
   <a href="./docs/DEVELOPMENT.md">Development</a>
   ·
+  <a href="./docs/AGENT_HANDOFF.md">Agent Handoff</a>
+  ·
   <a href="./CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-1f6feb">
-  <img alt="Tauri" src="https://img.shields.io/badge/shell-Tauri-24c8db">
-  <img alt="React" src="https://img.shields.io/badge/frontend-React-61dafb">
+  <img alt="Tauri" src="https://img.shields.io/badge/shell-Tauri%20v2-24c8db">
+  <img alt="React" src="https://img.shields.io/badge/frontend-React%2019-61dafb">
   <img alt="Rust" src="https://img.shields.io/badge/backend-Rust-b7410e">
 </p>
 
-VinylDeck turns the track already playing on your system into a living turntable. Album art becomes the record label, extracted colors bloom through the scene, the needle breathes with the music state, realtime word-by-word lyrics glide alongside the platter, and every control feels like part of a physical deck.
+VinylDeck turns the track already playing on your system into a living turntable. Album art becomes the record label, salient Oklab color extraction crafts a bespoke WebGL2 PBR vinyl pressing and pairs it with a matching GPU ambient shader, the needle breathes with playback state, and realtime word-by-word lyrics glide alongside the platter.
 
-Built with Tauri, Rust, React, and Windows media integration, VinylDeck is designed to feel native, lightweight, and quietly dramatic.
+Built with Tauri v2, Rust, React 19, WebGL2, and Windows SMTC + WASAPI loopback integration, VinylDeck is designed to feel native, lightweight, and quietly dramatic.
 
 ## Highlights
 
-- **Works with system media** - reads Windows media sessions from apps such as Spotify, browsers, and VLC.
-- **Cinematic vinyl rendering** - animated record motion, album-art label, physical tonearm, ambient bloom, film grain, Glass and Noir shells, auto or 9 manual vinyl pressings, and render quality modes.
-- **Realtime synced lyrics** - word-by-word karaoke sweep, 3-dot instrumental gap interludes, background vocals, damped-spring scrolling in Split View or Compact Strip, kinetic motion that respects reduced motion and Eco quality, click-to-seek, automatic hide on instrumentals, customizable font styles and sizes, left or right Split View side, Auto-Romanize for foreign scripts (with native Apple Music TTML syllable-timed romaji), and manual Translated subtitles in 12 languages.
-- **Native desktop feel** - main, fullscreen, and resizable mini-player modes (`160` to `600` per axis) with saved monitor placement, edge and corner snapping, position lock, Lean-Back idle choreography, and tray lifecycle.
-- **Mini surfaces** - choose Standard, Acrylic blur, or floating frameless Widget in Mini mode, with a right-click context menu for quick switching.
-- **Opt-in startup** - launch with Windows when you want VinylDeck ready as a quiet companion.
-- **Real media controls** - play, pause, previous, next, and seek flow through Windows SMTC when supported by the active source.
-- **Persistent settings** - visual, lyrics, and behavior preferences sync across app windows through the Rust backend.
-- **Keyboard-first polish** - focused shortcuts, keycap hints, custom tooltips, and a slim right-click command menu.
+- **Works with any Windows media app** — reads system media sessions via Windows SMTC from Spotify, browsers, VLC, and more.
+- **WebGL2 PBR vinyl & 16 physical crafts** — `Auto` analyzes album art in Oklab space and selects across all 16 crafts (Classic Black, Veined Marble, Liquid-Filled, Brushed Dubplate, Stoneware Ceramic, Frosted Glass, Holographic CD-R, Kintsugi Gold, Dichroic Crystal, Clear, Smoke, Splatter, Split, Core, Galaxy, Pinwheel), with manual override and Eco/Full quality modes.
+- **Curated GPU ambient shaders** — 7 modes (`Auto`, `Kawarp`, `Caustics`, `Shafts`, `Beam`, `Aurora`, `Off`) that automatically pair to each vinyl pressing with smooth 450 ms GPU crossfades across Noir and high-key Glass shells.
+- **Calm WASAPI audio reactivity** — 60 Hz Windows WASAPI loopback FFT drives subtle atmospheric sheen and vocal presence without jarring beat-zoom or thump.
+- **Realtime synced lyrics** — multi-tier fetch (LyricsPlus, KuGou KRC, BetterLyrics TTML, LRCLIB) with prosodic word-timing synthesis, feathered karaoke sweep, 3-dot instrumental gap interludes, background vocals, damped-spring scrolling (Split View or Compact Strip), click-to-seek, automatic hide on instrumentals, offline romanization (Hangul, Kana, Gurmukhi, Devanagari), and optional BYOK AI literary translation (Gemini 2.5 Flash / OpenAI GPT-4o Mini) or free GTX translation in 12 languages.
+- **Native Windows desktop feel** — Main, Fullscreen, and resizable Mini player (`160`–`600` px per axis) with Standard, Win11 frosted Acrylic, and frameless Widget surfaces, saved monitor placement, edge snapping, position lock, Lean-Back idle choreography, DXGI GPU preference, and tray lifecycle.
+- **Pressing card export** — right-click Main or Fullscreen to copy a 1080 × 1080 PNG pressing card to the clipboard.
 
 ## Preview
 
@@ -57,9 +57,9 @@ VinylDeck is a desktop-first visual player, not a streaming service. Start music
 
 ```mermaid
 flowchart LR
-  Music["Spotify / Browser / VLC"] --> Windows["Windows media session"]
-  Windows --> VinylDeck["VinylDeck"]
-  VinylDeck --> Scene["Animated vinyl deck + realtime lyrics"]
+  Music["Spotify / Browser / VLC"] --> Windows["Windows SMTC + WASAPI"]
+  Windows --> VinylDeck["VinylDeck (Rust + Tauri v2)"]
+  VinylDeck --> Scene["WebGL2 PBR vinyl + GPU ambient + realtime lyrics"]
 ```
 
 ## Quick Start
@@ -90,28 +90,33 @@ npm run dev
 | --- | --- |
 | Play / pause | `Space` |
 | Previous / next | `Left` / `Right` |
-| Toggle lyrics | `L` |
-| Switch lyrics layout (Split / Strip) | `Shift+L` |
+| Show / hide lyrics | `L` (Main) |
+| Switch lyrics layout (Split / Strip) | `Shift+L` or `K` |
 | Toggle romanized lyrics | `R` |
 | Toggle translated lyrics | `Shift+T` |
+| Cycle vinyl pressing | `V` |
+| Toggle Auto ↔ last manual pressing | `Shift+V` |
+| Toggle Art Ambient (`Auto` / `Off`) | `A` |
+| Cycle ambient shader mode | `Shift+A` |
+| Cycle shell (`Noir` / `Glass`) | `T` |
 | Fullscreen | `F` |
 | Mini player | `M` |
-| Cycle shell | `T` |
+| Mini surface / lock / snap | `B` / `L` / `G` (Mini) |
 | Settings | `S` |
-| Art Ambient | `A` |
+| Close settings / leave fullscreen | `Escape` |
 | Quit | `Ctrl+Q` |
 
-Shortcuts can be turned off in Settings. Escape remains available for closing Settings or leaving fullscreen.
+Shortcuts can be turned off in **Settings -> Other**. `Escape` remains available for closing Settings or leaving fullscreen.
 
 ## Documentation
 
-- [User Guide](./docs/USER_GUIDE.md) - controls, realtime lyrics, window modes, settings, and daily use.
-- [Development Guide](./docs/DEVELOPMENT.md) - setup, commands, verification, and contribution workflow.
-- [Architecture](./docs/ARCHITECTURE.md) - React visual engine, lyrics pipeline, Rust backend, SMTC flow, and state ownership.
-- [Tauri API Reference](./docs/API.md) - command and event contracts between frontend and backend.
-- [Troubleshooting](./docs/TROUBLESHOOTING.md) - common runtime, lyrics, and media-session issues.
-- [Release Notes](./docs/RELEASE_V1.md) - version notes and distribution checklist.
-- [Changelog](./CHANGELOG.md) - notable project changes.
+- [User Guide](./docs/USER_GUIDE.md) — controls, 16 vinyl crafts, 7 ambient modes, realtime lyrics, window modes, and settings.
+- [Development Guide](./docs/DEVELOPMENT.md) — setup, commands, verification gates, and contribution workflow.
+- [Architecture](./docs/ARCHITECTURE.md) — WebGL2 PBR engine, GPU ambient shaders, WASAPI FFT, lyrics pipeline, Rust backend, and state ownership.
+- [Tauri API Reference](./docs/API.md) — command, Channel, and event contracts between frontend and backend.
+- [Troubleshooting](./docs/TROUBLESHOOTING.md) — common runtime, GPU, audio, lyrics, and media-session issues.
+- [Agent Handoff](./docs/AGENT_HANDOFF.md) — fast technical onboarding blueprint for AI agents continuing development.
+- [Changelog](./CHANGELOG.md) — versioned release notes.
 
 ## Development Commands
 
@@ -121,6 +126,7 @@ Shortcuts can be turned off in Settings. Escape remains available for closing Se
 | `npm run build` | Type-check and build frontend |
 | `npm run test:frontend` | Run Vitest frontend tests |
 | `npm run tauri dev` | Start desktop app with Tauri |
+| `npm run tauri build` | Build Windows MSI and NSIS installers |
 | `npm run check:rust` | Check Rust backend |
 | `npm run fmt:rust` | Check Rust formatting |
 | `npm run clippy:rust` | Run Rust lint gate |
@@ -129,16 +135,15 @@ Shortcuts can be turned off in Settings. Escape remains available for closing Se
 ## Tech Stack
 
 - Tauri v2 desktop shell
-- Rust backend for Windows media, lyrics fetch/enrichment, settings, tray, and window lifecycle
-- React 19 + TypeScript visual engine
+- Rust backend for Windows SMTC, WASAPI loopback FFT, DXGI GPU profiling, Win11 acrylic, lyrics fetch/enrichment, settings, tray, and window lifecycle
+- React 19 + TypeScript + WebGL2 PBR & ambient shaders
 - Zustand v5 state cache
 - `motion/react` v12 animation
-- Built-in Oklab album-art color extraction
-- Pure CSS theme system with custom properties
+- Built-in salient Oklab album-art color extraction
 
 ## Project Status
 
-VinylDeck is actively developed for Windows. The current version is `2.3.2`. Ready-to-use installers are available on the GitHub Releases page.
+VinylDeck is actively developed for Windows. The current release is `2.4.0`. Ready-to-use MSI and NSIS installers are available on the [GitHub Releases](https://github.com/ItsRudraksh/vinyldeck/releases) page.
 
 ## License
 

@@ -1,142 +1,107 @@
-# User Guide
+# User Guide (v2.4.0)
 
-This guide covers using VinylDeck as a desktop companion for music already playing on Windows.
+This guide covers using VinylDeck as a desktop companion for music playing on Windows.
 
 ## Starting The App
 
-Run VinylDeck in desktop mode:
+Run VinylDeck in desktop mode (or launch the installed Windows app):
 
 ```powershell
 npm run tauri dev
 ```
 
-Start playback in a Windows media app such as Spotify, a browser, or VLC. VinylDeck listens to the active system media session and renders the current track as a vinyl deck.
+Start playback in any Windows media app such as Spotify, a browser, or VLC. VinylDeck listens to the active Windows media session (SMTC) and renders the track as a live WebGL2 PBR turntable.
 
-Browser development mode is available with mock playback:
+Browser-only development mode uses mock playback:
 
 ```powershell
 npm run dev
 ```
 
-## Main Player
+## Vinyl Crafts & Curated Ambient Shaders
 
-The main view combines:
+- **16 Physical Vinyl Crafts**: In **Auto** mode (default), VinylDeck extracts salient colors from the album cover in Oklab space and automatically picks across all 16 PBR crafts — **Classic Black**, **Veined Marble**, **Liquid-Filled**, **Brushed Dubplate**, **Stoneware Ceramic**, **Frosted Glass**, **Holographic CD-R**, **Kintsugi Gold**, **Dichroic Crystal**, **Clear**, **Smoke**, **Splatter**, **Split**, **Core**, **Galaxy**, and **Pinwheel**. Press `V` to cycle crafts manually or `Shift+V` to flip between `Auto` and your last manual craft.
+- **Curated GPU Ambient Modes**: Ambient defaults to **Auto**, which automatically pairs each vinyl craft with its matching GPU background shader and crossfades smoothly over 450 ms:
+  - **Liquid-Filled / Clear** → **Caustics** (organic wave-interference refraction)
+  - **Holographic CD-R / Dichroic Crystal / Galaxy** → **Aurora** (full-bleed iridescent curtains)
+  - **Classic Black / Brushed Dubplate / Smoke** → **Shafts** (volumetric studio rays & fine dust)
+  - **Veined Marble / Splatter / Split / Pinwheel / Frosted Glass** → **Kawarp** (domain-warped fluid)
+  - **Kintsugi Gold / Stoneware Ceramic / Core** → **Beam** (feathered light wash)
+  - Press `A` to toggle Ambient (`Auto` / `Off`) or `Shift+A` to cycle all 7 modes manually.
+- **Visual Shells**: Switch between **Noir** (OLED velvet room) and **Glass** (high-key liquid display case) with `T`.
+- **Audio Reactivity**: Real-time Windows WASAPI loopback audio gently modulates atmospheric sheen and vocal presence without jarring on-beat zoom or thump. Toggle anytime in **Settings -> Vinyl**.
 
-- animated vinyl record with album art
-- physical tonearm
-- realtime synced lyrics (Split View or Compact Strip)
-- track title, artist, and album
-- progress ring and seek support when the source allows it
-- play/pause, previous, and next controls
-- shell picker
-- source badge
+## Copy a Pressing Card
 
-Controls automatically disable when the active media source does not support that action. During Lean-Back idle, transport controls and corner chrome smoothly collapse and fade so the vinyl (and lyrics, when active) lock cleanly onto screen center.
-
-## Copy a pressing card
-
-Right-click Main or Fullscreen while a track is loaded and choose **Copy pressing card**. Paste the 1080 × 1080 PNG into an image editor or chat. The card includes the track, artist and an original drawing based on the current pressing. Album artwork, lyrics, audio and desktop pixels stay out of the image. VinylDeck only writes to the clipboard when you choose this action.
+Right-click Main or Fullscreen while a track is loaded and choose **Copy pressing card**. Paste the 1080 × 1080 PNG into an editor or chat. The card contains the track, artist, and an original graphic of your current pressing — album artwork, lyrics, audio, and desktop pixels stay out of the image.
 
 ## Realtime Lyrics
 
-VinylDeck streams word-by-word karaoke lyrics and line-synced lyrics in Main and Fullscreen modes:
+VinylDeck fetches word-by-word and line-synced lyrics across LyricsPlus, KuGou KRC, BetterLyrics TTML, and LRCLIB (synthesizing smooth word timing when only line-synced lyrics exist):
 
-- **Split View** (`L` / `Shift+L`): Places the vinyl alongside a damped-spring scrolling lyrics column (configurable to **Lyrics Right** or **Lyrics Left** in **Settings -> Lyrics**), aligned to the turntable's optical center axis.
-- **Compact Strip** (`Shift+L`): Keeps the vinyl centered with a calm 3-line focus window directly beneath the disc.
-- **Instrumental gap dots (`• • •`)**: During intro silences (`>= 1.2s`) and inter-line musical breaks (`>= 3.0s`), three glowing dots fill sequentially to pace the instrumental gap smoothly before vocals return.
-- **Background vocals**: Secondary and background vocal ad-libs tuck cleanly beneath their lead line in smaller, crisp typography.
-- **Click-to-seek**: Click any timed lyric line to jump straight to that moment when the active media source supports seeking.
-- **Manual scroll & Recenter**: Scrolling manually pauses auto-follow briefly and shows a Recenter button so you can read ahead and return smoothly.
-- **Auto-hide on instrumentals**: When a track is instrumental or has no lyrics available, the lyrics panel glides away back to Pure Vinyl without turning off your lyrics setting. Your next vocal track reopens lyrics automatically.
-- **Kinetic motion and reduced motion**: Turn **Kinetic Motion** on or off in **Settings -> Lyrics**. When it is off, when Windows reduced motion is enabled, or when Render Quality resolves to Eco, lyrics switch to calm motion and scroll directly to the active line.
-- **Romanized & Translated lyrics**: Toggle `Rom` (`R`) to **replace** non-Latin primary lyrics in-place with phonetic Latin script (instant offline support for Korean Hangul, Japanese Kana, Punjabi Gurmukhi, and Hindi Devanagari, plus per-line enrichment for Kanji, Chinese, Arabic, Cyrillic, and more—while preserving word-by-word karaoke sweep). Toggle `Tr` (`Shift+T`) to display translated subtitles stacked underneath in your chosen language (12 languages configurable in **Settings -> Lyrics**). Already-Latin tracks and tracks already in your target language automatically skip duplicates.
+- **Split View (`L` / `Shift+L` / `K`)**: Places the vinyl alongside a damped-spring scrolling lyrics column (**Lyrics Right** or **Lyrics Left** in **Settings -> Lyrics**), locked to the turntable's optical center axis during Lean-Back idle.
+- **Compact Strip (`Shift+L` / `K`)**: Keeps the vinyl centered with a calm 3-line focus window beneath the disc.
+- **Instrumental gap dots (`• • •`)**: Three glowing dots fill sequentially during intro silences and musical breaks.
+- **Background vocals & click-to-seek**: Backing vocals tuck beneath lead lines; click any timed line to seek when your media app supports seeking.
+- **Auto-hide on instrumentals**: Tracks with no vocals collapse smoothly back to Pure Vinyl without turning off your lyrics toggle.
+- **Romanized (`R`) & Translated (`Shift+T`)**: `Rom` replaces non-Latin scripts in-place while preserving karaoke sweep (instant offline support for Korean Hangul, Japanese Kana, Punjabi Gurmukhi, and Hindi Devanagari, plus backend enrichment for Kanji, Chinese, Arabic, Cyrillic, etc.). `Tr` stacks translated subtitles in 12 languages using free GTX translation or optional BYOK AI literary translation (**Gemini 2.5 Flash** or **OpenAI GPT-4o Mini**) in **Settings -> Lyrics**.
 
 ## Window Modes
 
 | Mode | What it does |
 | --- | --- |
 | Main | Standard VinylDeck desktop window |
-| Fullscreen | Immersive full-window player |
-| Mini | Resizable always-on-top player |
+| Fullscreen | Borderless immersive full-window player |
+| Mini | Resizable always-on-top player (`160`–`600` px per axis) |
 
 <p align="center">
   <img src="../app-screenshots/16-glass-fullscreen-track2-idle.png" width="400" alt="Fullscreen Mode" />
   <img src="../app-screenshots/01-mini-noir-playing-controls-visible.png" width="400" alt="Mini Player Mode" />
 </p>
 
-Mini starts as a `280x280` always-on-top player. You can resize each axis between `160` and `600` logical pixels. Wide windows switch to a horizontal layout, medium windows stack the track and controls below the disc, and small windows keep a compact floating layout.
+Choose a Mini surface in **Settings -> Display -> Mini Surface** (or press `B` in Mini):
 
-Choose a Mini surface in **Settings -> Display -> Mini Surface**.
+- **Standard**: Noir or Glass shell behind the vinyl and controls.
+- **Acrylic**: Native Windows 11 frosted Acrylic blur behind a transparent Mini background.
+- **Widget**: Floating frameless vinyl surface without window shadow or Acrylic.
 
-- **Standard** keeps the Noir or Glass shell behind the vinyl and controls.
-- **Acrylic** applies native Windows Acrylic blur behind a transparent Mini background.
-- **Widget** shows a floating frameless vinyl surface without window shadow or Acrylic.
-
-You can lock Mini in place with **Lock Mini** to stop dragging and resizing. **Snap to edges** docks Mini near monitor work-area edges or corners independently on each axis. Mini saves its monitor, size, and relative position in `mini-placement.json` and restores it within the available screen area.
-
-Closing app windows can keep VinylDeck in the tray when Quit To Tray is enabled. Use tray Quit or `Ctrl+Q` for explicit exit.
+Lock Mini position/size with **Lock Mini** (`L` in Mini) and dock to screen edges/corners with **Snap to edges** (`G` in Mini). Placement saves per monitor in `mini-placement.json`.
 
 ## Keyboard Shortcuts
 
-Shortcuts work while a VinylDeck window is focused.
+Shortcuts work while a VinylDeck window is focused (disable in **Settings -> Other**; `Escape` always remains active).
 
 | Action | Shortcut |
 | --- | --- |
 | Play / pause | `Space` |
-| Previous | `Left` |
-| Next | `Right` |
-| Show / hide lyrics | `L` |
-| Switch lyrics layout (Split / Strip) | `Shift+L` |
+| Previous / next | `Left` / `Right` |
+| Show / hide lyrics | `L` (Main) |
+| Switch lyrics layout (Split / Strip) | `Shift+L` or `K` |
 | Toggle romanized lyrics | `R` |
 | Toggle translated lyrics | `Shift+T` |
+| Cycle vinyl pressing | `V` |
+| Toggle Auto ↔ last manual pressing | `Shift+V` |
+| Toggle Art Ambient (`Auto` / `Off`) | `A` |
+| Cycle ambient shader mode | `Shift+A` |
+| Cycle shell (`Noir` / `Glass`) | `T` |
 | Fullscreen | `F` |
 | Mini player | `M` |
-| Cycle shell | `T` |
+| Mini surface / lock / snap | `B` / `L` / `G` (Mini) |
 | Settings | `S` |
-| Toggle Art Ambient | `A` |
 | Close settings / leave fullscreen | `Escape` |
 | Quit | `Ctrl+Q` |
 
-Disable shortcuts in Settings -> Other. Escape remains available for closing Settings and leaving fullscreen.
-
-Start With Windows is opt-in. When enabled, VinylDeck launches automatically after sign-in so it can sit ready while you start music normally.
-
-## Settings
-
-Settings persist across app windows.
-
-<p align="center">
-  <img src="../app-screenshots/13-glass-settings-about.png" width="600" alt="Settings Dialog" />
-</p>
+## Settings Overview
 
 | Section | Options |
 | --- | --- |
-| Look | Noir and Glass visual shells, Art Ambient |
-| Vinyl | Pressing (Auto, Classic Black, Clear, Smoke, Marble, Splatter, Split, Core, Galaxy, Pinwheel), Render Quality (Auto, Eco, Full), Vinyl Wobble, Film Grain |
-| Lyrics | Show Lyrics, Kinetic Motion, Stage Layout (Split View / Compact Strip), Lyrics Side (Right / Left), Font Style (Display / Clean Sans / Editorial / Studio Mono), Text Size (Small–Extra Large), Auto-Romanize Foreign Scripts, Romanized Lyrics, Translated Lyrics (manual only), Translation Language |
-| Display | Window mode (Main/Fullscreen/Mini), Always On Top, Lean-Back Mode, Cursor Hide, Idle Timeout, Mini Surface (Standard / Acrylic / Widget), Lock Mini, Snap to edges |
-| Other | Keyboard Shortcuts, Quit To Tray, Start With Windows |
-| About | App identity and build information |
-
-## Context Menu
-
-Right-click the main player to open the slim VinylDeck command menu with playback (`Play/Pause`, `Previous`, `Next`), `Show/Hide Lyrics`, `Art Ambient`, `Fullscreen`, `Mini Player`, `Settings`, and `Quit`. Detailed lyrics controls live on the lyrics utility strip, keyboard shortcuts, and **Settings -> Lyrics**.
-
-Right-click Mini mode to cycle between Standard, Acrylic, and Widget surfaces, lock or unlock position, enable or disable edge snapping, or return to the Main Window (`M`).
-
-## Visual Behavior
-
-- Noir and Glass are the current visual shells.
-- Art Ambient uses album colors to tint the atmosphere.
-- Track changes triggered inside VinylDeck animate directionally.
-- The record stays visually anchored and receives an in-place skip impulse, with continuous spin across Pure Vinyl, Split View, and Compact Strip transitions.
+| Look | Noir / Glass shells, Ambient mode (`Auto`, `Kawarp`, `Caustics`, `Shafts`, `Beam`, `Aurora`, `Off`), Film Grain |
+| Vinyl | Pressing (`Auto` + 16 crafts), Render Quality (`Auto`, `Eco`, `Full`), Audio Reactivity, Vinyl Wobble |
+| Lyrics | Show Lyrics, Kinetic Motion, Stage Layout, Lyrics Side, Font Style, Text Size, Auto-Romanize, Romanized, Translated, Translation Language, optional BYOK AI Translation |
+| Display | Window mode, Always On Top, Lean-Back Mode, Cursor Hide, Idle Timeout, Mini Surface, Lock Mini, Snap to edges |
+| Other | GPU Preference (`Auto` / `dGPU` / `iGPU`), Keyboard Shortcuts, Quit To Tray, Start With Windows |
+| About | App version (`2.4.0`), detected GPU profile, and build information |
 
 ## Troubleshooting
 
-See [Troubleshooting](./TROUBLESHOOTING.md) for media-session detection, realtime lyrics, disabled controls, WebView2, tray, and shortcut issues.
-
-
-### v2.3.0 Refinements
-- **Depth-of-Field Lyric Focus**: Distant lines in Split View gently soften so the active line stands out. Hover the lyrics column or scroll manually to sharpen all lines immediately.
-- **Cached Lyrics Reload**: Lyrics and language enrichments are cached locally on disk (up to 250 tracks) so previously played songs reload from local storage across app restarts.
-- **Unified System Tray Controls**: Right-clicking the tray icon drives your active Windows SMTC media session directly and shows track and artist status in the tray tooltip.
+See [Troubleshooting](./TROUBLESHOOTING.md) for media-session detection, GPU/WebGL2, WASAPI audio, lyrics cache, Mini surface, and shortcut issues.

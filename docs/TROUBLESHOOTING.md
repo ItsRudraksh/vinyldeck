@@ -1,90 +1,49 @@
-# Troubleshooting
+# Troubleshooting (v2.4.0)
 
 ## No Track Appears
 
-- Use desktop mode: `npm run tauri dev`.
-- Start playback in a media app after VinylDeck opens.
-- Try Spotify first because it exposes Windows media sessions reliably.
-- Check that the media app appears in Windows media controls.
-- Browser mode (`npm run dev`) always uses mock playback.
+- Use desktop mode (`npm run tauri dev` or the installed app). Browser mode (`npm run dev`) always uses `MockSource`.
+- Start playback in a media app (Spotify, Edge/Chrome, VLC) and verify it appears in Windows media controls.
+
+## GPU Selection, WebGL2 Fallback Or Frame Drops
+
+- On hybrid laptops (integrated + discrete GPU), open **Settings -> Other -> GPU Preference** (`Auto`, `Force Discrete GPU`, `Power Saver (iGPU)`) and restart VinylDeck. Check **Settings -> About** to see the active DXGI adapter profile.
+- If a low-power GPU struggles with WebGL2 PBR discs or GPU ambient shaders, set **Settings -> Vinyl -> Render Quality** to **Eco** (or set Ambient to **Off**) for instant lightweight fallback.
+
+## Audio Reactivity Is Quiet Or Inactive
+
+- Confirm **Audio Reactivity** is enabled in **Settings -> Vinyl**.
+- WASAPI loopback captures the Windows default audio output device. If you switched audio devices (e.g., speakers to Bluetooth headphones), toggle **Audio Reactivity** off/on or restart VinylDeck so the capture thread rebinds to the new endpoint.
+- Audio reactivity is intentionally calm (subtle sheen and atmospheric flow without jarring on-beat zoom/thump).
 
 ## Lyrics Hide Automatically On Some Tracks
 
-Expected for instrumental tracks or tracks with no indexed lyrics. VinylDeck glides back to centered Pure Vinyl without turning off your lyrics setting—the next vocal track will reopen lyrics automatically. Hover the top-right lyrics icon to see the current status or click to retry when no lyrics were found.
+Expected for instrumental tracks or tracks with no indexed lyrics. VinylDeck collapses smoothly back to Pure Vinyl without turning off your lyrics toggle; the next vocal track reopens lyrics automatically. Hover the top-right lyrics icon to inspect status or click **Retry**.
 
 ## Romanized Or Translated Lyrics Do Not Appear
 
-- **Romanized (`Rom` / `R`)**: Replaces primary lyrics in-place when the track contains non-Latin script characters (Korean Hangul, Japanese Kana/Kanji, Hindi Devanagari, Punjabi Gurmukhi, Chinese, Arabic, Cyrillic, etc.). Apple Music TTML tracks use native syllable-timed transliterations when embedded; Korean Hangul, Japanese Kana, Punjabi Gurmukhi, and Hindi Devanagari romanize instantly offline; other scripts resolve per-line via the backend. Auto-Romanize can be toggled in **Settings -> Lyrics** (translations remain strictly manual). Already-Latin tracks skip redundant romanization automatically.
-- **Translated (`Tr` / `Shift+T`)**: Displays translated subtitles beneath each line and skips duplicates automatically when the track is already in your chosen target language (configured in **Settings -> Lyrics -> Translation Language**).
-- **Offline / network rate-limit**: Primary realtime lyrics (and offline romanization) continue uninterrupted if network enrichment cannot be reached.
+- **Romanized (`R`)**: Replaces primary lyrics in-place for non-Latin scripts while preserving karaoke sweep. Korean Hangul, Japanese Kana, Punjabi Gurmukhi, and Hindi Devanagari romanize instantly offline; Apple Music TTML tracks use embedded syllable transliterations; Kanji, Chinese, Arabic, and Cyrillic enrich per-line via the backend. Already-Latin tracks skip redundant romanization.
+- **Translated (`Shift+T`)**: Stacks translated subtitles in your chosen **Translation Language** (12 languages). If BYOK AI translation (**Gemini 2.5 Flash** / **OpenAI GPT-4o Mini**) is configured and returns an error or quota limit, VinylDeck automatically falls back to free GTX translation.
 
-## Controls Are Disabled
+## Clearing The On-Disk Lyrics Cache
 
-VinylDeck follows the capabilities reported by Windows SMTC. Some sources support play/pause but not previous, next, or seek.
+VinylDeck persists up to 250 fetched lyric tracks and 250 enrichments in `%APPDATA%\com.vinyldeck.app\lyrics_cache_v1.json`. If upstream lyrics were fixed and you want a fresh fetch, click **Retry**, delete `lyrics_cache_v1.json`, or invoke `cmd_lyrics_clear_cache`.
 
-Try:
+## Controls Are Disabled Or Artwork Looks Stale
 
-- changing tracks inside the source app
-- switching to Spotify for comparison
-- restarting VinylDeck after media starts
+- VinylDeck mirrors capabilities reported by Windows SMTC; some players expose play/pause without seek or skip.
+- If metadata or artwork looks stale, verify Windows media controls show the current track, restart playback in the source app, or restart VinylDeck.
 
-## Progress Or Artwork Looks Stale
+## Mini Surface Does Not Blur, Drag, Or Snap
 
-VinylDeck caches artwork and reads timeline state through the Rust SMTC poller. If stale metadata appears:
-
-1. Confirm the source app itself shows the correct track in Windows media controls.
-2. Restart playback in the source app.
-3. Restart VinylDeck.
-4. For development debugging, inspect `src-tauri/src/media/poller.rs` and `src/lib/playback/tauriSource.ts`.
+- Acrylic blur requires **Settings -> Display -> Mini Surface -> Acrylic** on Windows 10/11 builds with transparency effects enabled. **Widget** mode intentionally disables Acrylic and window shadow.
+- If Mini will not drag or resize, unlock **Lock Mini** (`L` in Mini or via Mini right-click menu). Enable **Snap to edges** (`G` in Mini) to dock near screen edges/corners.
 
 ## App Closes To Tray Instead Of Exiting
 
-Quit To Tray is enabled. Turn it off in Settings -> Other if the close button should exit the app.
+**Quit To Tray** is enabled by default. Use tray **Quit**, press `Ctrl+Q`, or disable **Quit To Tray** in **Settings -> Other**.
 
-Explicit exit options:
+## WebView2 Or Unsigned Installer Warnings
 
-- tray Quit
-- `Ctrl+Q` when shortcuts are enabled
-- Settings -> Other -> disable Quit To Tray, then close the window
-
-## Keyboard Shortcuts Do Nothing
-
-Check Settings -> Other -> Keyboard Shortcuts.
-
-When shortcuts are disabled, VinylDeck still allows Escape for closing Settings or leaving fullscreen.
-
-## Mini Surface Does Not Blur Or Snap
-
-Acrylic blur applies only when **Settings -> Display -> Mini Surface** is set to **Acrylic**. Widget mode disables Acrylic and removes the window shadow. On systems or Windows builds where Acrylic is unavailable or disabled, Mini still works as a normal resizable player.
-
-If Mini will not drag or resize, turn off **Lock Mini** in **Settings -> Display** or unlock it from the Mini right-click menu. If Mini does not dock near screen edges or corners, enable **Snap to edges**.
-
-## Lyrics Motion Feels Calm Or Instant
-
-Check **Kinetic Motion** in **Settings -> Lyrics**. Lyrics also switch to calm motion when Windows reduced motion is enabled or when **Settings -> Vinyl -> Render Quality** resolves to **Eco**.
-
-## Browser Mode Shows Mock Tracks
-
-Expected. Browser mode cannot access Windows SMTC, so it uses `MockSource`.
-
-Use desktop mode for real media:
-
-```powershell
-npm run tauri dev
-```
-
-## WebView2 Issue
-
-VinylDeck needs Microsoft WebView2 on Windows. If the Tauri window does not open or shows a WebView-related failure, install or repair the WebView2 runtime from Microsoft, then restart the app.
-
-## Debug Bundle Warning
-
-Debug bundle builds may warn that the current bundle identifier ends with `.app`. This does not block local development, but identifier naming should be reviewed before a public packaged release.
-
-## Installer Shows Unknown Publisher
-
-Expected for unsigned local builds. Windows UAC shows `Publisher: Unknown` until VinylDeck is code-signed with a trusted certificate. This does not mean the local build is broken; it means Windows cannot verify a publisher identity.
-
-### Clearing the On-Disk Lyrics Cache (v2.3.0+)
-
-VinylDeck persists up to 250 fetched lyric tracks and enrichments in `%APPDATA%\com.vinyldeck.app\lyrics_cache_v1.json` (your Tauri `app_data_dir()`). If a song's upstream lyrics were corrected and you want to force a fresh fetch, either click **Retry** on an error state, delete `lyrics_cache_v1.json`, or invoke `cmd_lyrics_clear_cache`.
+- VinylDeck requires the Microsoft WebView2 Runtime on Windows.
+- Local unsigned installers display `Publisher: Unknown` in Windows UAC until code-signed with a trusted certificate.

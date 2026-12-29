@@ -1,0 +1,67 @@
+# VinylDeck AI Agent Handoff (v2.4.0)
+
+Fast technical onboarding blueprint so any AI agent can pick up VinylDeck immediately without scanning the repository from scratch.
+
+## 1. Current Baseline
+- **Latest Release**: `v2.4.0` (tagged on `main` as `v2.4.0`, Windows MSI + NSIS installers built locally via `npm run tauri build`).
+- **Active Shells**: `noir` (OLED velvet room) and `glass` (high-key liquid display case). Legacy `aurora`, `vapor`, and `paper` exist only as migration inputs in `src/lib/themes/applier.ts` and `src-tauri/src/settings/mod.rs`.
+- **Hard Scope Boundary**: **Never edit `landing/`** unless the user explicitly asks to modify the marketing website.
+
+## 2. Subsystem Architecture & Entry Points
+
+### A. Album-Art Color Extraction & Pressing Engine
+- **`src/lib/vinyl/artworkPalette.ts`**: Built-in `72×72` Oklab pixel quantizer (cached across up to 8 covers). Crops outer border artifacts, applies center vignette weighting, attenuates skin tones in YCbCr space (`77 <= Cb <= 127 && 133 <= Cr <= 173`, `0.38×` when low-chroma), clusters hues in a 30° circular excited-hue window, gates neon accents at `>= 0.8%` pixel coverage, and counts structural `hueFamilies` at `>= 2.5%`.
+- **`src/lib/vinyl/pressingEngine.ts`**: Maps extracted Oklab palettes + deterministic artist/album hash seed to one of **16 physical crafts** (all 16 eligible in `Auto`), plus `pigment()` warm-amber hue-shifting (`-12°` to `-18°` when darkening yellows in `75°–125°` OKLCH so dark gold never muddies into olive-green).
+- **`src/hooks/useColorExtraction.ts`**: Orchestrates palette extraction, pressing resolution, CSS custom property updates, and ambient palette binding.
+
+### B. WebGL2 PBR Vinyl Disc Renderer
+- **`src/components/VinylRecord/VinylPbrCanvas.tsx`** + **`src/lib/vinyl/shaders/pbrDisc.glsl.ts`**: Active WebGL2 PBR disc renderer (with CSS fallback in Eco/no-WebGL environments).
+- **16 Crafts (`uMaterialClass` / pressing IDs)**:
+  `black`, `marble`, `liquid`, `dubplate`, `ceramic`, `frosted`, `cdr`, `kintsugi`, `dichroic`, `clear`, `smoke`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`.
+- **Shader Invariants**:
+  - **No `atan` branch-cut seams**: Never feed raw `atan(p.y, p.x)` into non-periodic `vnoise()` or `fract()`. Use periodic `sin`/`cos` phase expressions (fixed on `dichroic`, `dubplate`, and `cdr` in v2.4.0).
+  - **No center spindle hole**: Never restore `.vinyl-hole`; center artwork must remain unobscured.
+  - **Warm-respecting Frosted Glass & vivid Kintsugi**: Frosted glass blends neutral glass with `uHighlight`/`uPrimary` (never hard-tinting warm covers icy blue); Kintsugi preserves stone chroma.
+  - **Zero beat-zoom / flash**: Key-light modulation uses calm `uVocals` presence rather than jarring `uBeatOnset` strobes.
+
+### C. Procedural GPU Ambient Shaders & Curated Auto-Pairing
+- **`src/components/AmbientLayer/AmbientShaderCanvas.tsx`** + **`src/components/AmbientLayer/index.tsx`**: Full-bleed WebGL2 ambient shader supporting `auto | off | kawarp | caustics | shafts | beam | aurora` with **450 ms GPU crossfades** (`uPrevMode`, `uModeMix`) and dedicated Noir + high-key Glass palettes.
+- **Curated Vinyl → Ambient Auto-Pairing (`getPairedAmbientMode()` in `src/lib/vinyl/pressingEngine.ts`)**:
+  - `liquid-filled`, `clear-tint` → `caustics` (multi-octave wave-interference refraction, not Voronoi)
+  - `holographic-cdr`, `dichroic-crystal`, `galaxy` → `aurora` (full-bleed iridescent curtains)
+  - `audiophile-black`, `brushed-dubplate`, `smoke-clear` → `shafts` (volumetric studio rays + `48×28` fine dust motes)
+  - `marble-blend`, `splatter`, `merge`, `pinwheel`, `frosted-glass` → `kawarp` (domain-warped fluid, zero bass zoom)
+  - `kintsugi-marble`, `stoneware-ceramic`, `opaque-solid`, `color-in-color` → `beam` (feathered light wash)
+
+### D. WASAPI Loopback FFT & DXGI GPU Profiling
+- **`src-tauri/src/audio/mod.rs`** → **`src/lib/audio/audioReactor.ts`**: 60 Hz Windows WASAPI loopback FFT streaming 32-byte little-endian `AudioTelemetryFrame` (`8 × f32`: `sub_bass`, `bass`, `vocals`, `air`, `rms`, `flux`, `beat_onset`, `vocal_onset`) over Tauri `Channel` via `cmd_audio_subscribe` / `cmd_audio_unsubscribe`.
+- **Hard Motion Rule**: **Never add on-beat zoom/thump scaling or bass `wdth` stretching** to vinyl, lyrics, or ambient backgrounds.
+- **`src-tauri/src/gpu.rs`** → **`src/lib/gpu/index.ts`**: DXGI adapter enumeration (`cmd_gpu_profile`) and `gpuPreference` (`auto | dgpu | igpu`) restart policy.
+
+### E. Realtime Lyrics, Timing Synthesis & Translation
+- **`src-tauri/src/lyrics/mod.rs`**: Rust CORS-free fetch cascade (**LyricsPlus** → **KuGou KRC** → **BetterLyrics TTML** → **LRCLIB**) with atomic on-disk LRU cache (`app_data_dir()/lyrics_cache_v1.json`, 250 tracks + 250 enrichments).
+- **`src/lib/lyrics/parsers.ts`** + **`timingSynthesizer.ts`** + **`romanize.ts`**: Pure parsers, prosodic word-timing synthesis for line-synced tracks, instant offline romanization (Hangul, Kana, Gurmukhi, Devanagari).
+- **Enrichment (`cmd_lyrics_enrich`)**: Optional BYOK AI literary translation (**Gemini 2.5 Flash** or **OpenAI GPT-4o Mini**) with automatic free per-line GTX fallback (`5` concurrent workers, chorus-deduplicated).
+- **`src/components/LyricsStage/`** + **`src/hooks/useLyricsSync.ts`**: DOM-ref 60 fps karaoke sweep (`--word-progress`), 3-dot interludes, damped-spring scroll, calm motion fallback under `lyricMotion=false`, `prefers-reduced-motion`, or Eco quality.
+
+### F. Windows SMTC, Settings, Window & Tray Authorities
+- **`src-tauri/src/media/`**: 500 ms SMTC poller (`poller.rs`), bounded artwork decoder (`artwork.rs`), shared SMTC command helpers (`commands.rs`, `smtc.rs`) used by both UI and system tray (`tray.rs`).
+- **`src-tauri/src/settings/mod.rs`** ↔ **`src/lib/settings/types.ts`**: Rust-owned persisted settings v2 (`settings.json`). Any new setting MUST be added to both TypeScript and Rust (`PersistedSettings`, `SettingsPatch`, `default()`, `sanitize()`, `apply_patch()`).
+- **`src-tauri/src/window/`**: `mod.rs` (Main / Fullscreen / Mini), `backdrop.rs` (Win11 dynamic `SetWindowCompositionAttribute` acrylic), `placement.rs` (`mini-placement.json` monitor-relative bounds, `160`–`600` px clamp, `miniLocked`, `miniSnap`).
+
+## 3. Known Quirks & Verification Notes
+- **Pre-existing Vitest 4 fake-timer quirk**: `src/lib/playback/store.test.ts` (`ignores stale pending seek after timeout`) may time out in `afterEach` (`vi.useRealTimers()`) under Vitest 4; all other frontend test suites run cleanly.
+- **No CI release workflow**: Releases are built locally on Windows via `npm run tauri build` (`msi` + `nsis`) and published to GitHub Releases against annotated tags (`git tag -a vX.Y.Z -m "VinylDeck vX.Y.Z"`).
+- **Version Sync Checklist (6 files)** before every release tag:
+  1. `package.json`
+  2. `package-lock.json`
+  3. `src-tauri/Cargo.toml`
+  4. `src-tauri/tauri.conf.json`
+  5. `src-tauri/src/lyrics/mod.rs` (`VinylDeck/X.Y.Z` User-Agent)
+  6. `src/components/Settings/index.tsx` (`<span>VinylDeck X.Y.Z</span>`)
+
+## 4. PowerShell Patching Convention (Windows)
+When generating PowerShell commands for the user in `C:\Coding\vinyldeck`:
+- Always set `$ErrorActionPreference = "Stop"`.
+- Always resolve relative paths via `Join-Path (Get-Location).Path $RelPath` (because `[System.IO.File]::ReadAllText()` ignores PowerShell `cd`).
+- Normalize CRLF to LF before `.Replace(...)` and write UTF-8 without BOM (`New-Object System.Text.UTF8Encoding($false)`).

@@ -1,5 +1,21 @@
 # VinylDeck: Current State
 
+**Current Version:** `v2.4.0` (merged to `main`, tagged `v2.4.0`, Windows MSI + NSIS release published)
+**Fast Agent Onboarding:** Read `AGENTS.md` -> `docs/AGENT_HANDOFF.md` -> this section (everything below is historical archive).
+
+## v2.4.0 Release Baseline (2026-12-30)
+
+- **This section supersedes all older CSS-only vinyl, fast-average-color, 9-pressing, and v2.3.2 notes below.**
+- **Visual Engine (WebGL2 PBR + GPU Ambient)**: Active vinyl renderer is WebGL2 PBR (`VinylPbrCanvas.tsx`, `pbrDisc.glsl.ts`) with CSS fallback in Eco/no-WebGL. `Auto` selects across all 16 physical crafts (`black`, `marble`, `liquid`, `dubplate`, `ceramic`, `frosted`, `cdr`, `kintsugi`, `dichroic`, `clear`, `smoke`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`). Polar noise uses periodic `sin`/`cos` phases (eliminating the 9-o'clock `atan` seam on dichroic, dubplate, and CD-R).
+- **Color Extraction & Pressing Engine**: Built-in `72x72` Oklab quantizer (`artworkPalette.ts`) with border crop, center vignette, YCbCr skin attenuation, 30-degree excited hue clustering, 0.8% neon gate, and 2.5% structural `hueFamilies`. `pressingEngine.ts` rotates darkened yellows (`75-125 deg` OKLCH) `-12` to `-18 deg` toward warm amber so gold/yellow covers never turn olive.
+- **Curated Ambient Auto-Pairing**: `ambientMode` defaults to `"auto"`, pairing each resolved vinyl craft to its complementary GPU shader (`kawarp`, `caustics`, `shafts`, `beam`, `aurora`) via `getPairedAmbientMode()` with 450 ms GPU crossfades (`uPrevMode`/`uModeMix`), multi-octave wave-interference caustics, full-bleed Noir Aurora, and `48x28` fine Light Shafts dust motes.
+- **WASAPI Loopback FFT & Zero Beat-Zoom Rule**: `src-tauri/src/audio/mod.rs` streams 32-byte `AudioTelemetryFrame` packets at 60 Hz over Tauri `Channel` into `audioReactor.ts`. Hard UX lock: zero on-beat zoom/thump or bass width-stretching on lyrics, disc, or ambient backgrounds.
+- **Lyrics & Translation**: Multi-tier Rust cascade (`LyricsPlus`, `KuGou KRC`, `BetterLyrics TTML`, `LRCLIB`) with `timingSynthesizer.ts`, feathered kinetic sweep, instant offline romanization (Hangul, Kana, Gurmukhi, Devanagari), and optional BYOK AI literary translation (Gemini 2.5 Flash / OpenAI GPT-4o Mini) with automatic GTX fallback.
+- **Windows Native Polish**: Win11 dynamic `SetWindowCompositionAttribute` acrylic (`backdrop.rs`), DXGI GPU profiling (`gpu.rs`, `gpuPreference`), `160-600px` Mini player (`mini-placement.json`), `1080x1080` pressing card clipboard copy, and `V` / `Shift+V` / `Shift+A` / `K` / Mini `B`/`L`/`G` shortcuts.
+- **Version Sync**: All 6 version locations (`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lyrics/mod.rs`, `src/components/Settings/index.tsx`) synced to `2.4.0`. Never touch `landing/` unless asked.
+
+---
+
 **Current Phase:** Phase 1 (Windows Desktop MVP)
 **Current Stage:** V1 Windows distribution smoke validation passed; remaining public-release work is signing/WebView2/player-matrix polish
 
