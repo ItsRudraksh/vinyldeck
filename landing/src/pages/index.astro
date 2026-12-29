@@ -41,9 +41,9 @@ const videoSchema = {
   name: 'VinylDeck v2.4.0 — 16 WebGL2 PBR Vinyl Pressings & Ambient Shaders',
   description:
     'Live desktop capture of VinylDeck cycling physically based vinyl pressings, living GPU backgrounds, and synced lyrics on Windows 11.',
-  thumbnailUrl: `${RELEASE.siteUrl}/assets/flow/hero-poster-noir-16x9.webp`,
+  thumbnailUrl: `${RELEASE.siteUrl}/media/poster-16-crafts.webp`,
   uploadDate: RELEASE.datePublished,
-  contentUrl: `${RELEASE.siteUrl}/media/ambient-pressings.mp4`,
+  contentUrl: `${RELEASE.siteUrl}/media/clip-16-crafts.mp4`,
 };
 
 const pressingTabs: MediaTab[] = [
@@ -51,23 +51,17 @@ const pressingTabs: MediaTab[] = [
     id: 'crafts',
     code: '01',
     label: '16 PBR Crafts',
-    caption: 'Procedural WebGL2 vinyl crafts reacting to track palette and anisotropic studio lighting.',
-    poster: '/media/noir-split.webp',
-    sources: [
-      { src: '/media/clip-16-crafts.mp4', type: 'video/mp4' },
-      { src: '/media/ambient-pressings.mp4', type: 'video/mp4' },
-    ],
+    caption: 'Live v2.4.0 capture cycling procedural WebGL2 vinyl crafts on the same track.',
+    poster: '/media/poster-16-crafts.webp',
+    src: '/media/clip-16-crafts.mp4',
   },
   {
     id: 'autopair',
     code: '02',
     label: 'Auto-Pairing',
-    caption: 'Every track change automatically pairs a matching pressing material and living GPU shader.',
-    poster: '/assets/flow/hero-poster-noir-16x9.webp',
-    sources: [
-      { src: '/media/clip-auto-pair.mp4', type: 'video/mp4' },
-      { src: '/assets/flow/hero-loop-8s-16x9.mp4', type: 'video/mp4' },
-    ],
+    caption: 'Every track switch automatically pairs a matching pressing craft and living GPU shader.',
+    poster: '/media/poster-auto-pair.webp',
+    src: '/media/clip-auto-pair.mp4',
   },
 ];
 
@@ -77,22 +71,16 @@ const shaderTabs: MediaTab[] = [
     code: 'NOIR',
     label: '7 Living Shaders',
     caption: 'Kawarp Fluid, Optical Caustics, Light Shafts, Studio Beam, and Aurora Ribbon with 450 ms GPU crossfades.',
-    poster: '/assets/flow/bg-noir-velvet-16x9.webp',
-    sources: [
-      { src: '/media/clip-living-bg.mp4', type: 'video/mp4' },
-      { src: '/assets/flow/noir-ambient-loop-8s-16x9.mp4', type: 'video/mp4' },
-    ],
+    poster: '/media/poster-living-bg.webp',
+    src: '/media/clip-living-bg.mp4',
   },
   {
     id: 'glass-shell',
     code: 'GLASS',
     label: 'High-Key Glass Shell',
     caption: 'Daylight studio Glass shell with translucent modals and warm frosted vinyl contrast.',
-    poster: '/media/glass-split.webp',
-    sources: [
-      { src: '/media/clip-glass-shell.mp4', type: 'video/mp4' },
-      { src: '/assets/flow/glass-ambient-loop-8s-16x9.mp4', type: 'video/mp4' },
-    ],
+    poster: '/media/poster-glass-shell.webp',
+    src: '/media/clip-glass-shell.mp4',
   },
 ];
 
@@ -102,11 +90,8 @@ const lyricsTabs: MediaTab[] = [
     code: '01',
     label: 'Split & Kinetic',
     caption: 'Feathered word-level sweep, 3-dot instrumental interludes, and 7 typography styles.',
-    poster: '/media/noir-split.webp',
-    sources: [
-      { src: '/media/clip-lyrics-modes.mp4', type: 'video/mp4' },
-      { src: '/media/karaoke-noir.mp4', type: 'video/mp4' },
-    ],
+    poster: '/media/poster-lyrics-modes.webp',
+    src: '/media/clip-lyrics-modes.mp4',
   },
   {
     id: 'romanize',
@@ -114,7 +99,7 @@ const lyricsTabs: MediaTab[] = [
     label: 'Auto-Romanize',
     caption: 'Inline phonetics for Hindi, Punjabi, Japanese, Korean, Cyrillic, and Arabic tracks.',
     poster: '/media/japanese-split.webp',
-    sources: [{ src: '/media/multilingual-jp.mp4', type: 'video/mp4' }],
+    src: '/media/multilingual-jp.mp4',
   },
   {
     id: 'compact',
@@ -122,7 +107,7 @@ const lyricsTabs: MediaTab[] = [
     label: 'Compact Strip',
     caption: 'Single-band horizontal lyrics strip built to sit quietly below your turntable or work window.',
     poster: '/media/compact-strip.webp',
-    sources: [{ src: '/media/compact-strip.mp4', type: 'video/mp4' }],
+    src: '/media/compact-strip.mp4',
   },
 ];
 
@@ -132,19 +117,8 @@ const widgetTabs: MediaTab[] = [
     code: 'MINI',
     label: 'Acrylic & Frameless',
     caption: 'Native Windows 11 frosted Acrylic, frameless floating Widget, 160–600px live resize, Lock/Snap & System Tray restore.',
-    poster: '/assets/screenshots/01-mini-noir-playing-controls-visible.webp',
-    sources: [
-      { src: '/media/clip-mini-widget.mp4', type: 'video/mp4' },
-      { src: '/assets/flow/mini-mode-loop-8s-16x9.mp4', type: 'video/mp4' },
-    ],
-  },
-  {
-    id: 'fullscreen',
-    code: 'FULL',
-    label: 'Gallery Fullscreen',
-    caption: 'Clean edge-to-edge living room mode with auto-hiding transport controls.',
-    poster: '/assets/flow/fullscreen-gallery-poster-16x9.webp',
-    sources: [{ src: '/assets/flow/fullscreen-loop-8s-16x9.mp4', type: 'video/mp4' }],
+    poster: '/media/poster-mini-widget.webp',
+    src: '/media/clip-mini-widget.mp4',
   },
 ];
 ---

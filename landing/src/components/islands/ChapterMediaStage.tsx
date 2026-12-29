@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Pause, Play } from 'lucide-react';
 
 export interface MediaTab {
   id: string;
@@ -6,8 +7,7 @@ export interface MediaTab {
   code: string;
   caption: string;
   poster: string;
-  /** Ordered list of MP4/WebM sources; browser picks the first available */
-  sources: { src: string; type: string }[];
+  src: string;
 }
 
 interface Props {
@@ -17,6 +17,7 @@ interface Props {
 
 export default function ChapterMediaStage({ tabs, ariaLabel }: Props) {
   const [active, setActive] = useState(0);
+  const [pausedByUser, setPausedByUser] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const current = tabs[active] ?? tabs[0];
@@ -26,20 +27,44 @@ export default function ChapterMediaStage({ tabs, ariaLabel }: Props) {
     const wrap = wrapRef.current;
     if (!el || !wrap) return;
 
+    // Enforce muted attribute directly on the DOM node for reliable autoplay across browsers
+    el.defaultMuted = true;
+    el.muted = true;
+    el.playsInline = true;
+    el.load();
+
+    if (!pausedByUser) {
+      el.play().catch(() => {});
+    }
+
     const io = new IntersectionObserver(
       (entries) => {
         const visible = entries[0]?.isIntersecting;
-        if (visible) {
+        if (visible && !pausedByUser) {
+          el.muted = true;
           el.play().catch(() => {});
         } else {
           el.pause();
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.1 }
     );
     io.observe(wrap);
     return () => io.disconnect();
-  }, [active]);
+  }, [active, current.src, pausedByUser]);
+
+  const togglePlay = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.paused) {
+      setPausedByUser(false);
+      el.muted = true;
+      el.play().catch(() => {});
+    } else {
+      setPausedByUser(true);
+      el.pause();
+    }
+  };
 
   return (
     <div ref={wrapRef} className="chassis-well overflow-hidden rounded-[3px]">
@@ -57,7 +82,10 @@ export default function ChapterMediaStage({ tabs, ariaLabel }: Props) {
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setActive(idx)}
+                onClick={() => {
+                  setPausedByUser(false);
+                  setActive(idx);
+                }}
                 className={`font-mono-spec inline-flex min-h-[36px] items-center gap-1.5 rounded-[2px] border px-3 text-[11px] uppercase tracking-wider transition-colors ${
                   selected
                     ? 'border-[var(--ink-0)] bg-[var(--ink-0)] text-[var(--surface-0)]'
@@ -74,26 +102,32 @@ export default function ChapterMediaStage({ tabs, ariaLabel }: Props) {
 
       <div className="relative aspect-video w-full bg-[var(--stage-well)]">
         <video
-          key={current.id}
+          key={current.src}
           ref={videoRef}
+          src={current.src}
           poster={current.poster}
           muted
           loop
           playsInline
           autoPlay
-          preload="metadata"
+          preload="auto"
           className="h-full w-full object-cover"
+        />
+        <button
+          type="button"
+          onClick={togglePlay}
+          aria-label={pausedByUser ? 'Play capture' : 'Pause capture'}
+          className="font-mono-spec absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--line-1)] bg-[var(--surface-elevated)] px-2.5 text-[10px] uppercase tracking-wider text-[var(--ink-0)] backdrop-blur-md transition-colors hover:border-[var(--ink-0)]"
         >
-          {current.sources.map((s) => (
-            <source key={s.src} src={s.src} type={s.type} />
-          ))}
-        </video>
+          {pausedByUser ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+          <span>{pausedByUser ? 'Play' : 'Pause'}</span>
+        </button>
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-[var(--line-0)] bg-[var(--surface-1)] px-4 py-2.5">
         <p className="text-xs text-[var(--ink-1)]">{current.caption}</p>
         <span className="font-mono-spec shrink-0 text-[10px] uppercase tracking-wider text-[var(--ink-2)]">
-          REAL CAPTURE
+          v2.4.0 CAPTURE
         </span>
       </div>
     </div>

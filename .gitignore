@@ -75,3 +75,7 @@ bgs-1.md
 *.tsbuildinfo
 # Local Netlify folder
 .netlify
+
+# Astro generated types
+.astro/
+landing/.astro/

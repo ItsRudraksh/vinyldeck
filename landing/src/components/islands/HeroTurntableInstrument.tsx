@@ -422,7 +422,7 @@ export default function HeroTurntableInstrument() {
       <div className="relative mx-auto my-4 flex aspect-square w-full max-w-[390px] items-center justify-center sm:my-6">
         {/* Zero-CLS Static Poster Fallback behind WebGL2 Canvas */}
         <img
-          src="/assets/flow/feature-vinyl-macro-4x3.webp"
+          src="/media/poster-auto-pair.webp"
           alt="VinylDeck WebGL2 PBR turntable platter"
           width="390"
           height="390"
