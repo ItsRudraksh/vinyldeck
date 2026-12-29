@@ -125,7 +125,7 @@ impl Default for PersistedSettings {
         Self {
             version: VERSION,
             theme: "noir".to_string(),
-            ambient_mode: "kawarp".to_string(),
+            ambient_mode: "auto".to_string(),
             art_ambient: true,
             vinyl_wobble: true,
             film_grain: true,
@@ -406,7 +406,7 @@ fn apply_patch(current: &PersistedSettings, patch: SettingsPatch) -> PersistedSe
     {
         next.ambient_mode = mode;
     } else if let Some(value) = patch.art_ambient {
-        next.ambient_mode = if value { "kawarp" } else { "off" }.to_string();
+        next.ambient_mode = if value { "auto" } else { "off" }.to_string();
     }
     if let Some(value) = patch.vinyl_wobble {
         next.vinyl_wobble = value;
@@ -549,8 +549,8 @@ fn shell_from_legacy_theme(theme: &str) -> &'static str {
 
 fn ambient_from_legacy_theme(theme: &str, art_ambient: bool) -> &'static str {
     match theme {
-        "aurora" | "vapor" => "kawarp",
-        "noir" if art_ambient => "kawarp",
+        "aurora" | "vapor" => "auto",
+        "noir" if art_ambient => "auto",
         _ => "off",
     }
 }
@@ -562,6 +562,7 @@ fn normalize_ambient_mode(value: Option<&Value>) -> Option<String> {
 
 fn normalize_ambient_mode_string(value: &str) -> Option<String> {
     match value {
+        "auto" => Some("auto".to_string()),
         "off" => Some("off".to_string()),
         "kawarp" => Some("kawarp".to_string()),
         "aurora" => Some("aurora".to_string()),

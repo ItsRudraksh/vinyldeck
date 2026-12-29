@@ -1,29 +1,41 @@
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
+use flate2::read::ZlibDecoder;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::{Mutex, Semaphore};
 
 const LYRICSPLUS_MIRRORS: &[&str] = &[
-    "https://lyricsplus.prjktla.workers.dev",
     "https://lyricsplus.binimum.org",
     "https://lyricsplus.atomix.one",
+    "https://lyricsplus.prjktla.workers.dev",
 ];
 const BETTERLYRICS_ENDPOINT: &str = "https://lyrics-api.boidu.dev/getLyrics";
+const KUGOU_SEARCH_ENDPOINT: &str = "https://songsearch.kugou.com/song_search_v2";
+const KUGOU_CANDIDATES_ENDPOINT: &str = "https://lyrics.kugou.com/search";
+const KUGOU_DOWNLOAD_ENDPOINT: &str = "https://lyrics.kugou.com/download";
+const KUGOU_XOR_KEY: [u8; 16] = [
+    0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2, 0x6e,
+    0x69,
+];
 const LRCLIB_GET_ENDPOINT: &str = "https://lrclib.net/api/get";
 const LRCLIB_SEARCH_ENDPOINT: &str = "https://lrclib.net/api/search";
 const GTX_TRANSLATE_ENDPOINT: &str = "https://translate.googleapis.com/translate_a/single";
+const CLIENTS5_TRANSLATE_ENDPOINT: &str = "https://clients5.google.com/translate_a/t";
 
 const CACHE_FILE_NAME: &str = "lyrics_cache_v1.json";
 const CACHE_SCHEMA_VERSION: u32 = 1;
 const MAX_DISK_CACHE_ENTRIES: usize = 250;
 const MAX_NEGATIVE_CACHE_ENTRIES: usize = 64;
 const MAX_CONCURRENT_ENRICH: usize = 5;
+const STANZA_BATCH_SIZE: usize = 5;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,6 +66,10 @@ pub struct LyricsEnrichQuery {
     pub track_key: String,
     pub lines: Vec<String>,
     pub target_lang: String,
+    #[serde(default)]
+    pub ai_api_key: Option<String>,
+    #[serde(default)]
+    pub ai_provider: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -121,8 +137,8 @@ pub struct LyricsState {
 impl LyricsState {
     pub fn new() -> Self {
         let client = Client::builder()
-            .user_agent("VinylDeck/0.1.1 (https://github.com/ItsRudraksh/vinyldeck-2)")
-            .timeout(Duration::from_secs(6))
+            .user_agent("VinylDeck/2.4.0 (https://github.com/ItsRudraksh/vinyldeck)")
+            .timeout(Duration::from_secs(8))
             .build()
             .unwrap_or_else(|_| Client::new());
 
@@ -352,8 +368,26 @@ pub async fn cmd_lyrics_enrich(
         .unwrap_or("en")
         .to_string();
 
+    let ai_key = query
+        .ai_api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let ai_provider = query
+        .ai_provider
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("gemini");
+
+    let mode_tag = if ai_key.is_some() {
+        format!("v3-ai-{ai_provider}")
+    } else {
+        "v3-gtx".to_string()
+    };
+
     let key = format!(
-        "v2::{}::{}",
+        "{mode_tag}::{}::{}",
         query.track_key.trim().to_lowercase(),
         target_lang
     );
@@ -366,7 +400,22 @@ pub async fn cmd_lyrics_enrich(
         }
     }
 
-    let enriched = fetch_gtx_enrichment_per_line(&state.client, &query.lines, &target_lang).await;
+    let mut enriched = None;
+    if let Some(api_key) = ai_key {
+        enriched = fetch_ai_idiomatic_translation(
+            &state.client,
+            &query.lines,
+            &target_lang,
+            api_key,
+            ai_provider,
+        )
+        .await;
+    }
+
+    if enriched.is_none() {
+        enriched =
+            fetch_gtx_enrichment_stanza_batched(&state.client, &query.lines, &target_lang).await;
+    }
 
     if let Some(ref response) = enriched {
         {
@@ -414,6 +463,167 @@ pub async fn cmd_lyrics_clear_cache(state: State<'_, LyricsState>) -> Result<(),
     clear_lyrics_cache(&state).await
 }
 
+// ── AI Poetic Translation (Optional BYOK Gemini / OpenAI) ──
+
+#[derive(Debug, Deserialize)]
+struct AiLyricsJson {
+    #[serde(default)]
+    source_lang: String,
+    #[serde(default)]
+    translated: Vec<String>,
+    #[serde(default)]
+    romanized: Vec<String>,
+}
+
+async fn fetch_ai_idiomatic_translation(
+    client: &Client,
+    lines: &[String],
+    target_lang: &str,
+    api_key: &str,
+    provider: &str,
+) -> Option<LyricsEnrichResponse> {
+    let non_empty: Vec<(usize, String)> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some((i, trimmed.to_string()))
+            }
+        })
+        .collect();
+
+    if non_empty.is_empty() {
+        return None;
+    }
+
+    let numbered_input: Vec<String> = non_empty
+        .iter()
+        .enumerate()
+        .map(|(seq, (_, text))| format!("{seq}: {text}"))
+        .collect();
+    let expected_len = non_empty.len();
+
+    let system_prompt = format!(
+        "You are an expert literary song-lyric translator. Translate every numbered lyric line into natural, idiomatic {target_lang} preserving poetic meaning, slang, idioms, and emotional tone (never translate idioms literally). Also provide natural phonetic romanization for non-Latin lines (empty string if already Latin). Return strict JSON with keys: \"source_lang\" (ISO 639-1 code), \"translated\" (array of EXACTLY {expected_len} strings matching the input order), and \"romanized\" (array of EXACTLY {expected_len} strings)."
+    );
+    let user_prompt = numbered_input.join("\n");
+
+    let raw_json_text = if provider.eq_ignore_ascii_case("openai") {
+        let body = json!({
+            "model": "gpt-4o-mini",
+            "temperature": 0.25,
+            "response_format": { "type": "json_object" },
+            "messages": [
+                { "role": "system", "content": system_prompt },
+                { "role": "user", "content": user_prompt }
+            ]
+        });
+
+        let resp = client
+            .post("https://api.openai.com/v1/chat/completions")
+            .bearer_auth(api_key)
+            .json(&body)
+            .timeout(Duration::from_secs(16))
+            .send()
+            .await
+            .ok()?;
+
+        if !resp.status().is_success() {
+            return None;
+        }
+        let val: Value = resp.json().await.ok()?;
+        val.pointer("/choices/0/message/content")
+            .and_then(Value::as_str)?
+            .to_string()
+    } else {
+        let url = format!(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+        );
+        let body = json!({
+            "systemInstruction": {
+                "parts": [{ "text": system_prompt }]
+            },
+            "contents": [{
+                "role": "user",
+                "parts": [{ "text": user_prompt }]
+            }],
+            "generationConfig": {
+                "temperature": 0.25,
+                "responseMimeType": "application/json",
+                "thinkingConfig": { "thinkingBudget": 0 },
+                "responseSchema": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "source_lang": { "type": "STRING" },
+                        "translated": {
+                            "type": "ARRAY",
+                            "items": { "type": "STRING" }
+                        },
+                        "romanized": {
+                            "type": "ARRAY",
+                            "items": { "type": "STRING" }
+                        }
+                    },
+                    "required": ["source_lang", "translated"]
+                }
+            }
+        });
+
+        let resp = client
+            .post(&url)
+            .json(&body)
+            .timeout(Duration::from_secs(16))
+            .send()
+            .await
+            .ok()?;
+
+        if !resp.status().is_success() {
+            return None;
+        }
+        let val: Value = resp.json().await.ok()?;
+        val.pointer("/candidates/0/content/parts/0/text")
+            .and_then(Value::as_str)?
+            .to_string()
+    };
+
+    let parsed: AiLyricsJson = serde_json::from_str(raw_json_text.trim()).ok()?;
+    if parsed.translated.len() != expected_len {
+        return None;
+    }
+
+    let mut all_translated = vec![String::new(); lines.len()];
+    let mut all_romanized = vec![String::new(); lines.len()];
+
+    for (seq, (orig_idx, _)) in non_empty.iter().enumerate() {
+        if let Some(tr) = parsed.translated.get(seq) {
+            all_translated[*orig_idx] = tr.trim().to_string();
+        }
+        if let Some(rm) = parsed.romanized.get(seq) {
+            all_romanized[*orig_idx] = rm.trim().to_string();
+        }
+    }
+
+    let source_lang = parsed
+        .source_lang
+        .trim()
+        .to_lowercase()
+        .split(['-', '_'])
+        .next()
+        .unwrap_or("")
+        .to_string();
+
+    Some(LyricsEnrichResponse {
+        source_lang,
+        romanized_lines: all_romanized,
+        translated_lines: all_translated,
+    })
+}
+
+// ── Stanza-Batched Context-Aware Zero-Key Translation (GTX POST + clients5 fallback) ──
+
 fn parse_gtx_single_line(value: &Value) -> Option<(String, String, String)> {
     let segments = value.get(0)?.as_array()?;
     let mut translated_joined = String::new();
@@ -458,6 +668,154 @@ fn parse_gtx_single_line(value: &Value) -> Option<(String, String, String)> {
     Some((source_lang, romanized, translated))
 }
 
+fn parse_gtx_stanza_response(
+    value: &Value,
+    expected_lines: usize,
+    input_char_count: usize,
+) -> Option<(String, Vec<String>, Vec<String>)> {
+    let segments = value.get(0)?.as_array()?;
+    let mut translated_joined = String::new();
+    let mut romanized_joined = String::new();
+
+    for seg in segments {
+        let Some(tuple) = seg.as_array() else {
+            continue;
+        };
+        if let Some(tr) = tuple.first().and_then(Value::as_str) {
+            translated_joined.push_str(tr);
+        }
+        if let Some(rm) = tuple.get(3).and_then(Value::as_str) {
+            romanized_joined.push_str(rm);
+        }
+    }
+
+    let tr_lines: Vec<String> = translated_joined
+        .split('\n')
+        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+
+    if tr_lines.len() != expected_lines {
+        return None;
+    }
+
+    let total_tr_chars: usize = tr_lines.iter().map(|s| s.chars().count()).sum();
+    if input_char_count >= 12 && total_tr_chars * 10 < input_char_count * 3 {
+        return None;
+    }
+
+    let rm_raw: Vec<String> = romanized_joined
+        .split('\n')
+        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    let rm_lines = if rm_raw.len() == expected_lines {
+        rm_raw
+    } else {
+        vec![String::new(); expected_lines]
+    };
+
+    let source_lang = value
+        .get(2)
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_lowercase()
+        .split(['-', '_'])
+        .next()
+        .unwrap_or("")
+        .to_string();
+
+    Some((source_lang, rm_lines, tr_lines))
+}
+
+async fn fetch_stanza_gtx_post(
+    client: &Client,
+    stanza_lines: &[&str],
+    target_lang: &str,
+) -> Option<(String, Vec<String>, Vec<String>)> {
+    let joined = stanza_lines.join("\n");
+    let input_chars = joined.chars().count();
+
+    // Primary: Google GTX POST with stanza context
+    if let Ok(resp) = client
+        .post(GTX_TRANSLATE_ENDPOINT)
+        .query(&[
+            ("client", "gtx"),
+            ("sl", "auto"),
+            ("tl", target_lang),
+            ("dt", "t"),
+            ("dt", "rm"),
+        ])
+        .form(&[("q", joined.as_str())])
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            if let Ok(json) = resp.json::<Value>().await {
+                if let Some(parsed) =
+                    parse_gtx_stanza_response(&json, stanza_lines.len(), input_chars)
+                {
+                    return Some(parsed);
+                }
+            }
+        }
+    }
+
+    // Secondary: Chrome dictionary extension POST endpoint
+    if let Ok(resp) = client
+        .post(CLIENTS5_TRANSLATE_ENDPOINT)
+        .query(&[
+            ("client", "dict-chrome-ex"),
+            ("sl", "auto"),
+            ("tl", target_lang),
+        ])
+        .form(&[("q", joined.as_str())])
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            if let Ok(json) = resp.json::<Value>().await {
+                // clients5 returns either [["translated", "src"]] or ["translated"]
+                let extracted = json
+                    .as_array()
+                    .and_then(|arr| arr.first())
+                    .and_then(|first| {
+                        if let Some(s) = first.as_str() {
+                            Some((String::new(), s.to_string()))
+                        } else if let Some(inner) = first.as_array() {
+                            let tr = inner.first()?.as_str()?.to_string();
+                            let src = inner
+                                .get(1)
+                                .and_then(Value::as_str)
+                                .unwrap_or("")
+                                .to_lowercase();
+                            Some((src, tr))
+                        } else {
+                            None
+                        }
+                    });
+
+                if let Some((src, tr_joined)) = extracted {
+                    let tr_lines: Vec<String> = tr_joined
+                        .split('\n')
+                        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+                        .collect();
+                    if tr_lines.len() == stanza_lines.len() {
+                        let total_tr_chars: usize =
+                            tr_lines.iter().map(|s| s.chars().count()).sum();
+                        if input_chars < 12 || total_tr_chars * 10 >= input_chars * 3 {
+                            return Some((src, vec![String::new(); stanza_lines.len()], tr_lines));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
 async fn fetch_single_line_gtx(
     client: &Client,
     line: &str,
@@ -488,39 +846,78 @@ async fn fetch_single_line_gtx(
     parse_gtx_single_line(&json)
 }
 
-/// Fetches translation + romanization per unique line with bounded concurrency
-/// (MAX_CONCURRENT_ENRICH = 5). Querying one line per request guarantees exact
-/// 1:1 line alignment and eliminates GTX's newline-collapsing paragraph bug.
-async fn fetch_gtx_enrichment_per_line(
+/// Context-aware stanza-batched translation (groups of 5 lines via POST) with strict
+/// 1:1 line-count & truncation guards. Falls back to per-line GTX only for any stanza
+/// that fails or drifts in line count.
+async fn fetch_gtx_enrichment_stanza_batched(
     client: &Client,
     lines: &[String],
     target_lang: &str,
 ) -> Option<LyricsEnrichResponse> {
-    let mut unique_map: HashMap<String, Vec<usize>> = HashMap::new();
-    for (idx, raw) in lines.iter().enumerate() {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        unique_map.entry(trimmed.to_string()).or_default().push(idx);
-    }
+    let non_empty: Vec<(usize, String)> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, raw)| {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some((idx, trimmed.to_string()))
+            }
+        })
+        .collect();
 
-    if unique_map.is_empty() {
+    if non_empty.is_empty() {
         return None;
     }
 
-    let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_ENRICH));
-    let mut handles = Vec::with_capacity(unique_map.len());
+    let chunks: Vec<Vec<(usize, String)>> = non_empty
+        .chunks(STANZA_BATCH_SIZE)
+        .map(|slice| slice.to_vec())
+        .collect();
 
-    for (text, indices) in unique_map {
+    let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_ENRICH));
+    let mut handles = Vec::with_capacity(chunks.len());
+
+    for chunk in chunks {
         let client_clone = client.clone();
         let lang_clone = target_lang.to_string();
         let sem_clone = Arc::clone(&semaphore);
 
         handles.push(tokio::spawn(async move {
             let _permit = sem_clone.acquire_owned().await.ok()?;
-            let parsed = fetch_single_line_gtx(&client_clone, &text, &lang_clone).await?;
-            Some((indices, parsed))
+            let stanza_hit = {
+                let refs: Vec<&str> = chunk.iter().map(|(_, s)| s.as_str()).collect();
+                fetch_stanza_gtx_post(&client_clone, &refs, &lang_clone).await
+            };
+
+            if let Some((src, rms, trs)) = stanza_hit {
+                let mut rows = Vec::with_capacity(chunk.len());
+                for (i, (orig_idx, _)) in chunk.iter().enumerate() {
+                    rows.push((
+                        *orig_idx,
+                        src.clone(),
+                        rms.get(i).cloned().unwrap_or_default(),
+                        trs.get(i).cloned().unwrap_or_default(),
+                    ));
+                }
+                return Some(rows);
+            }
+
+            // Fallback per-line only for this stanza
+            let mut rows = Vec::with_capacity(chunk.len());
+            for (orig_idx, text) in chunk {
+                if let Some((src, rm, tr)) =
+                    fetch_single_line_gtx(&client_clone, &text, &lang_clone).await
+                {
+                    rows.push((orig_idx, src, rm, tr));
+                }
+            }
+            if rows.is_empty() {
+                None
+            } else {
+                Some(rows)
+            }
         }));
     }
 
@@ -530,14 +927,14 @@ async fn fetch_gtx_enrichment_per_line(
     let mut any_success = false;
 
     for handle in handles {
-        if let Ok(Some((indices, (src, rom, tr)))) = handle.await {
-            any_success = true;
-            if !src.is_empty() {
-                *lang_counts.entry(src).or_insert(0) += indices.len();
-            }
-            for idx in indices {
-                all_romanized[idx] = rom.clone();
-                all_translated[idx] = tr.clone();
+        if let Ok(Some(rows)) = handle.await {
+            for (idx, src, rm, tr) in rows {
+                any_success = true;
+                if !src.is_empty() {
+                    *lang_counts.entry(src).or_insert(0) += 1;
+                }
+                all_romanized[idx] = rm;
+                all_translated[idx] = tr;
             }
         }
     }
@@ -559,6 +956,184 @@ async fn fetch_gtx_enrichment_per_line(
     })
 }
 
+// ── Multi-Tier Synced Lyrics Cascade ──
+
+fn clean_search_title(raw: &str) -> String {
+    let mut s = raw.trim().to_string();
+    for marker in [
+        "(Official Video)",
+        "(Official Music Video)",
+        "(Official Audio)",
+        "(Lyric Video)",
+        "[Official Video]",
+        "[Official Audio]",
+        "[Lyric Video]",
+        "(Official)",
+    ] {
+        let lower_s = s.to_ascii_lowercase();
+        let lower_m = marker.to_ascii_lowercase();
+        if let Some(pos) = lower_s.find(&lower_m) {
+            if s.is_char_boundary(pos) && s.is_char_boundary(pos + marker.len()) {
+                s.replace_range(pos..pos + marker.len(), "");
+            }
+        }
+    }
+    let lower_s = s.to_ascii_lowercase();
+    if let Some(pos) = lower_s.find(" feat.").or_else(|| lower_s.find(" ft.")) {
+        if s.is_char_boundary(pos) {
+            s.truncate(pos);
+        }
+    }
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn decode_krc_bytes(raw: &[u8]) -> Option<String> {
+    if raw.len() <= 4 || &raw[..4] != b"krc1" {
+        return None;
+    }
+    let xored: Vec<u8> = raw[4..]
+        .iter()
+        .enumerate()
+        .map(|(i, b)| b ^ KUGOU_XOR_KEY[i % KUGOU_XOR_KEY.len()])
+        .collect();
+
+    let mut decoder = ZlibDecoder::new(&xored[..]);
+    let mut decoded = String::new();
+    decoder.read_to_string(&mut decoded).ok()?;
+    let trimmed = decoded.trim_start_matches('\u{feff}').trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+async fn fetch_kugou_krc(client: &Client, query: &LyricsQuery) -> Option<RawLyricsResponse> {
+    let clean_title = clean_search_title(&query.track);
+    let clean_artist = query.artist.trim();
+    let keyword = format!("{clean_title} {clean_artist}").trim().to_string();
+    if keyword.is_empty() {
+        return None;
+    }
+
+    // Step 1: Search KuGou catalog for song FileHash + Duration
+    let search_resp = client
+        .get(KUGOU_SEARCH_ENDPOINT)
+        .query(&[
+            ("keyword", keyword.as_str()),
+            ("page", "1"),
+            ("pagesize", "8"),
+        ])
+        .timeout(Duration::from_millis(3500))
+        .send()
+        .await
+        .ok()?;
+    if !search_resp.status().is_success() {
+        return None;
+    }
+
+    let search_json: Value = search_resp.json().await.ok()?;
+    let lists = search_json.pointer("/data/lists")?.as_array()?;
+    if lists.is_empty() {
+        return None;
+    }
+
+    let target_sec = query.duration as i64;
+    let best_song = lists
+        .iter()
+        .filter_map(|item| {
+            let hash = item.get("FileHash").and_then(Value::as_str)?;
+            if hash.trim().is_empty() {
+                return None;
+            }
+            let dur = item.get("Duration").and_then(Value::as_i64).unwrap_or(0);
+            let diff = if target_sec > 0 && dur > 0 {
+                (dur - target_sec).abs()
+            } else {
+                0
+            };
+            Some((hash.to_string(), dur, diff))
+        })
+        .min_by_key(|(_, _, diff)| *diff)?;
+
+    if target_sec > 0 && best_song.1 > 0 && best_song.2 > 14 {
+        return None;
+    }
+
+    let dur_ms = if best_song.1 > 0 {
+        best_song.1 * 1000
+    } else if query.duration > 0 {
+        (query.duration as i64) * 1000
+    } else {
+        0
+    };
+    let dur_ms_str = dur_ms.to_string();
+
+    // Step 2: Fetch KRC lyric candidates
+    let cand_resp = client
+        .get(KUGOU_CANDIDATES_ENDPOINT)
+        .query(&[
+            ("ver", "1"),
+            ("man", "yes"),
+            ("client", "mobi"),
+            ("keyword", clean_title.as_str()),
+            ("duration", dur_ms_str.as_str()),
+            ("hash", best_song.0.as_str()),
+        ])
+        .timeout(Duration::from_millis(3500))
+        .send()
+        .await
+        .ok()?;
+    if !cand_resp.status().is_success() {
+        return None;
+    }
+
+    let cand_json: Value = cand_resp.json().await.ok()?;
+    let candidates = cand_json.get("candidates")?.as_array()?;
+    let first_cand = candidates.iter().find_map(|c| {
+        let id = c.get("id").and_then(Value::as_str)?;
+        let accesskey = c.get("accesskey").and_then(Value::as_str)?;
+        if id.is_empty() || accesskey.is_empty() {
+            return None;
+        }
+        Some((id.to_string(), accesskey.to_string()))
+    })?;
+
+    // Step 3: Download base64-encoded XOR+zlib KRC payload
+    let dl_resp = client
+        .get(KUGOU_DOWNLOAD_ENDPOINT)
+        .query(&[
+            ("ver", "1"),
+            ("id", first_cand.0.as_str()),
+            ("accesskey", first_cand.1.as_str()),
+            ("fmt", "krc"),
+            ("charset", "utf8"),
+        ])
+        .timeout(Duration::from_millis(3500))
+        .send()
+        .await
+        .ok()?;
+    if !dl_resp.status().is_success() {
+        return None;
+    }
+
+    let dl_json: Value = dl_resp.json().await.ok()?;
+    let b64_content = dl_json.get("content").and_then(Value::as_str)?;
+    let raw_bytes = BASE64_STANDARD.decode(b64_content.trim()).ok()?;
+    let decoded = decode_krc_bytes(&raw_bytes)?;
+
+    if !decoded.contains('<') || !decoded.contains('>') {
+        return None;
+    }
+
+    Some(RawLyricsResponse {
+        provider: "kugou".to_string(),
+        format: "krc".to_string(),
+        payload: decoded,
+        plain_lyrics: None,
+        instrumental: false,
+    })
+}
+
 async fn resolve_cascade(client: &Client, query: &LyricsQuery) -> Option<RawLyricsResponse> {
     // Tier 1: LyricsPlus (word/syllable karaoke timings)
     let tier1 = fetch_lyricsplus(client, query).await;
@@ -576,7 +1151,12 @@ async fn resolve_cascade(client: &Client, query: &LyricsQuery) -> Option<RawLyri
         }
     }
 
-    // Tier 3: LRCLIB (line-synced LRC, plain lyrics, or instrumental)
+    // Tier 3: KuGou KRC (direct anonymous word/character-level karaoke timings)
+    if let Some(hit) = fetch_kugou_krc(client, query).await {
+        return Some(hit);
+    }
+
+    // Tier 4: LRCLIB (line-synced LRC, plain lyrics, or instrumental)
     if let Some(hit) = fetch_lrclib(client, query).await {
         if hit.format == "plain" {
             if let Some(timed_fallback) = tier1.or(tier2) {
@@ -717,6 +1297,60 @@ fn map_lrclib_record(record: LrcLibRecord) -> Option<RawLyricsResponse> {
     None
 }
 
+async fn search_lrclib_candidates(
+    client: &Client,
+    track: &str,
+    artist: &str,
+    target_duration: u32,
+) -> Option<RawLyricsResponse> {
+    let mut search_params: Vec<(&str, &str)> = vec![("track_name", track)];
+    if !artist.trim().is_empty() {
+        search_params.push(("artist_name", artist));
+    }
+
+    let resp = client
+        .get(LRCLIB_SEARCH_ENDPOINT)
+        .query(&search_params)
+        .timeout(Duration::from_secs(4))
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+
+    let mut records = resp.json::<Vec<LrcLibRecord>>().await.ok()?;
+    let target = target_duration as f64;
+    records.sort_by(|a, b| {
+        let a_synced = if a.synced_lyrics.is_some() { 0 } else { 1 };
+        let b_synced = if b.synced_lyrics.is_some() { 0 } else { 1 };
+        a_synced.cmp(&b_synced).then_with(|| {
+            if target_duration > 0 {
+                let da = (a.duration.unwrap_or(target) - target).abs();
+                let db = (b.duration.unwrap_or(target) - target).abs();
+                da.total_cmp(&db)
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+    });
+
+    for candidate in records {
+        if target_duration > 0 {
+            if let Some(dur) = candidate.duration {
+                if (dur - target).abs() > 14.0 {
+                    continue;
+                }
+            }
+        }
+        if let Some(mapped) = map_lrclib_record(candidate) {
+            return Some(mapped);
+        }
+    }
+
+    None
+}
+
 async fn fetch_lrclib(client: &Client, query: &LyricsQuery) -> Option<RawLyricsResponse> {
     let mut exact_params: Vec<(&str, String)> = vec![
         ("track_name", query.track.clone()),
@@ -745,48 +1379,30 @@ async fn fetch_lrclib(client: &Client, query: &LyricsQuery) -> Option<RawLyricsR
         }
     }
 
-    // Fallback to fuzzy LRCLIB search
-    let search_params = [
-        ("track_name", query.track.as_str()),
-        ("artist_name", query.artist.as_str()),
-    ];
-    let resp = client
-        .get(LRCLIB_SEARCH_ENDPOINT)
-        .query(&search_params)
-        .timeout(Duration::from_secs(4))
-        .send()
-        .await
-        .ok()?;
-    if !resp.status().is_success() {
-        return None;
+    // Fallback 1: fuzzy LRCLIB search with exact title + artist
+    if let Some(hit) =
+        search_lrclib_candidates(client, &query.track, &query.artist, query.duration).await
+    {
+        return Some(hit);
     }
 
-    let mut records = resp.json::<Vec<LrcLibRecord>>().await.ok()?;
-    let target = query.duration as f64;
-    records.sort_by(|a, b| {
-        let a_synced = if a.synced_lyrics.is_some() { 0 } else { 1 };
-        let b_synced = if b.synced_lyrics.is_some() { 0 } else { 1 };
-        a_synced.cmp(&b_synced).then_with(|| {
-            if query.duration > 0 {
-                let da = (a.duration.unwrap_or(target) - target).abs();
-                let db = (b.duration.unwrap_or(target) - target).abs();
-                da.total_cmp(&db)
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        })
-    });
-
-    for candidate in records {
-        if query.duration > 0 {
-            if let Some(dur) = candidate.duration {
-                if (dur - target).abs() > 12.0 {
-                    continue;
-                }
-            }
+    // Fallback 2: cleaned title (strip "(Official Video)", "feat.", etc.)
+    let cleaned = clean_search_title(&query.track);
+    if !cleaned.is_empty() && cleaned != query.track.trim() {
+        if let Some(hit) =
+            search_lrclib_candidates(client, &cleaned, &query.artist, query.duration).await
+        {
+            return Some(hit);
         }
-        if let Some(mapped) = map_lrclib_record(candidate) {
-            return Some(mapped);
+    }
+
+    // Fallback 3: mashup split ("Song A X Song B" -> search primary track)
+    if let Some((first_half, _)) = cleaned.split_once(" X ").or_else(|| cleaned.split_once(" x ")) {
+        let first = first_half.trim();
+        if first.len() >= 3 {
+            if let Some(hit) = search_lrclib_candidates(client, first, "", 0).await {
+                return Some(hit);
+            }
         }
     }
 
@@ -799,10 +1415,14 @@ mod tests {
     use std::collections::HashMap;
 
     use super::{
-        clear_lyrics_cache, evict_lru_tracks, parse_gtx_single_line, schedule_disk_persist,
-        CachedTrackEntry, LyricsState, PersistedLyricsCache, RawLyricsResponse, CACHE_FILE_NAME,
-        CACHE_SCHEMA_VERSION,
+        clear_lyrics_cache, decode_krc_bytes, evict_lru_tracks, parse_gtx_single_line,
+        parse_gtx_stanza_response, schedule_disk_persist, CachedTrackEntry, LyricsState,
+        PersistedLyricsCache, RawLyricsResponse, CACHE_FILE_NAME, CACHE_SCHEMA_VERSION,
+        KUGOU_XOR_KEY,
     };
+    use flate2::write::ZlibEncoder;
+    use flate2::Compression;
+    use std::io::Write;
 
     #[test]
     fn parses_gtx_single_line_translation_and_romanization() {
@@ -819,6 +1439,43 @@ mod tests {
         assert_eq!(src, "ja");
         assert_eq!(tr, "I'd rather die");
         assert_eq!(rom, "Shinu no ga ii wa");
+    }
+
+    #[test]
+    fn parses_gtx_stanza_batch_and_rejects_line_count_drift() {
+        let payload = json!([
+            [
+                ["Line one\n", "पहली लाइन\n", null, null, 10],
+                ["Line two", "दूसरी लाइन", null, null, 10],
+                [null, null, null, "Pahli line\nDoosri line"]
+            ],
+            null,
+            "hi"
+        ]);
+
+        let (src, rms, trs) =
+            parse_gtx_stanza_response(&payload, 2, 20).expect("should parse 2-line stanza");
+        assert_eq!(src, "hi");
+        assert_eq!(trs, vec!["Line one", "Line two"]);
+        assert_eq!(rms, vec!["Pahli line", "Doosri line"]);
+
+        assert!(parse_gtx_stanza_response(&payload, 3, 20).is_none());
+    }
+
+    #[test]
+    fn decodes_kugou_krc_xor_and_zlib_payload() {
+        let sample_krc = "[1000,2000]<0,500,0>Hel<500,500,0>lo";
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(sample_krc.as_bytes()).expect("compress");
+        let compressed = encoder.finish().expect("finish zlib");
+
+        let mut raw = Vec::from(&b"krc1"[..]);
+        for (i, b) in compressed.iter().enumerate() {
+            raw.push(b ^ KUGOU_XOR_KEY[i % KUGOU_XOR_KEY.len()]);
+        }
+
+        let decoded = decode_krc_bytes(&raw).expect("decode krc");
+        assert_eq!(decoded, sample_krc);
     }
 
     #[test]

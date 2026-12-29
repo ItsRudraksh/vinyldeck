@@ -2648,3 +2648,205 @@
   background:
     conic-gradient(from 45deg, #2be3c6, #5c7cff, #f25ce8, #ffd166, #2be3c6);
 }
+
+
+/* ============================================================
+   v6 Minimalist Settings + Advanced Toggle & BYOK AI Controls
+   ============================================================ */
+.settings-panel__sidebar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.settings-panel__sidebar-top {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-sidebar__footer {
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--ui-border) 55%, transparent);
+}
+
+.settings-advanced-pill {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: var(--mono-tracking);
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+  background: color-mix(in srgb, var(--ui-bg) 42%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 72%, transparent);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.settings-advanced-pill:hover {
+  color: var(--ui-text-primary);
+  border-color: color-mix(in srgb, var(--ui-accent) 44%, var(--ui-border));
+}
+
+.settings-advanced-pill--active {
+  color: var(--ui-text-primary);
+  background: color-mix(in srgb, var(--ui-accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--ui-accent) 55%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ui-accent) 18%, transparent);
+}
+
+.settings-advanced-pill__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ui-text-secondary) 55%, transparent);
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+
+.settings-advanced-pill--active .settings-advanced-pill__dot {
+  background: var(--ui-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ui-accent) 75%, transparent);
+}
+
+.settings-advanced-block {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px dashed color-mix(in srgb, var(--ui-border) 78%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-advanced-block__label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ui-accent);
+  margin: 0 0 4px;
+}
+
+.settings-lyrics-layout-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.settings-ai-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 68%, transparent);
+  background: color-mix(in srgb, var(--ui-bg) 42%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-select-row--borderless {
+  padding: 0;
+  border-bottom: none;
+}
+
+.settings-ai-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-ai-key-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ui-text-primary);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 78%, transparent);
+  border-radius: var(--radius-sm, 8px);
+  outline: none;
+  transition: border-color 180ms ease;
+}
+
+.settings-ai-key-input:focus {
+  border-color: var(--ui-accent);
+}
+
+.settings-inline-btn {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: var(--mono-tracking);
+  text-transform: uppercase;
+  color: var(--ui-text-primary);
+  background: color-mix(in srgb, var(--ui-bg) 65%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 80%, transparent);
+  border-radius: var(--radius-sm, 8px);
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.settings-inline-btn:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 14%, transparent);
+}
+
+.settings-inline-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.settings-about-compact {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--ui-border) 48%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: var(--mono-tracking);
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+}
+
+[data-theme="glass"] .settings-advanced-pill {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(24, 48, 74, 0.18);
+  color: rgba(14, 22, 32, 0.72);
+}
+
+[data-theme="glass"] .settings-advanced-pill--active {
+  background: rgba(0, 112, 217, 0.12);
+  border-color: rgba(0, 112, 217, 0.48);
+  color: rgba(14, 22, 32, 0.96);
+}
+
+[data-theme="glass"] .settings-ai-card {
+  background: rgba(255, 255, 255, 0.64);
+  border-color: rgba(24, 48, 74, 0.16);
+}
+
+[data-theme="glass"] .settings-ai-key-input,
+[data-theme="glass"] .settings-inline-btn {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(24, 48, 74, 0.22);
+  color: rgba(14, 22, 32, 0.94);
+}
+
+@media (max-width: 680px) {
+  .settings-lyrics-layout-grid--three {
+    grid-template-columns: 1fr;
+  }
+}

@@ -11,6 +11,7 @@ import {
   normalizeLangCode,
   normalizeTrackQuery,
   parseGtxSingleLineResponse,
+  parseKrcLyrics,
   parseLrcLyrics,
   parseLyricsPlusResponse,
   parseTtmlLyrics,
@@ -25,9 +26,9 @@ import type {
 } from "./types";
 
 const LYRICSPLUS_MIRRORS = [
-  "https://lyricsplus.prjktla.workers.dev",
   "https://lyricsplus.binimum.org",
   "https://lyricsplus.atomix.one",
+  "https://lyricsplus.prjktla.workers.dev",
 ] as const;
 
 const BETTERLYRICS_ENDPOINT = "https://lyrics-api.boidu.dev/getLyrics";
@@ -36,8 +37,8 @@ const LRCLIB_SEARCH_ENDPOINT = "https://lrclib.net/api/search";
 const GTX_TRANSLATE_ENDPOINT =
   "https://translate.googleapis.com/translate_a/single";
 
-const CACHE_STORAGE_KEY = "vinyldeck:lyrics-cache:v4";
-const ENRICH_STORAGE_KEY = "vinyldeck:lyrics-enrich:v3";
+const CACHE_STORAGE_KEY = "vinyldeck:lyrics-cache:v5";
+const ENRICH_STORAGE_KEY = "vinyldeck:lyrics-enrich:v4";
 const MAX_MEMORY_CACHE = 40;
 const MIRROR_TIMEOUT_MS = 3500;
 const LRCLIB_TIMEOUT_MS = 4000;
@@ -383,6 +384,10 @@ function parseBackendRawResponse(
     return parseTtmlLyrics(raw.payload, norm.trackKey, "betterlyrics");
   }
 
+  if (raw.format === "krc") {
+    return parseKrcLyrics(raw.payload, norm.trackKey, "kugou");
+  }
+
   if (raw.format === "lrc") {
     return parseLrcLyrics(raw.payload, norm.duration, norm.trackKey, "lrclib");
   }
@@ -617,6 +622,14 @@ export async function enrichLyricsForTrack(
 
   if (isTauri()) {
     try {
+      let aiApiKey = "";
+      let aiProvider = "gemini";
+      try {
+        aiApiKey = (window.localStorage.getItem("vinyldeck:ai-translate-key") ?? "").trim();
+        aiProvider = (window.localStorage.getItem("vinyldeck:ai-translate-provider") ?? "gemini").trim();
+      } catch {
+        // Ignore storage errors
+      }
       const backendResult = await invoke<LyricsEnrichmentResult | null>(
         "cmd_lyrics_enrich",
         {
@@ -624,6 +637,8 @@ export async function enrichLyricsForTrack(
             trackKey: doc.trackKey,
             lines: rawLines,
             targetLang: normalizedTarget,
+            aiApiKey: aiApiKey || undefined,
+            aiProvider: aiApiKey ? aiProvider : undefined,
           },
         },
       );
@@ -647,4 +662,25 @@ export async function enrichLyricsForTrack(
     rememberEnrichCached(cacheKey, result);
   }
   return result;
+}
+
+/**
+ * Clears both frontend memory/localStorage caches and the native Rust disk cache.
+ */
+export async function clearAllLyricsCaches(): Promise<void> {
+  memoryCache.clear();
+  enrichMemoryCache.clear();
+  try {
+    window.localStorage.removeItem(CACHE_STORAGE_KEY);
+    window.localStorage.removeItem(ENRICH_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  if (isTauri()) {
+    try {
+      await invoke("cmd_lyrics_clear_cache");
+    } catch (error) {
+      console.warn("[Lyrics] Failed to clear native lyrics cache:", error);
+    }
+  }
 }

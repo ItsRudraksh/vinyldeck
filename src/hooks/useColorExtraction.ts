@@ -35,7 +35,7 @@ export function extractArtworkPalette(artworkSrc: string): Promise<ArtworkPalett
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) return null;
     context.drawImage(image, 0, 0, PALETTE_SIZE, PALETTE_SIZE);
-    return extractPaletteFromPixels(context.getImageData(0, 0, PALETTE_SIZE, PALETTE_SIZE).data);
+    return extractPaletteFromPixels(context.getImageData(0, 0, PALETTE_SIZE, PALETTE_SIZE).data, PALETTE_SIZE, PALETTE_SIZE);
   }).catch(() => {
     if (paletteCache.get(artworkSrc) === pending) dropCachedPalette(artworkSrc);
     return null;

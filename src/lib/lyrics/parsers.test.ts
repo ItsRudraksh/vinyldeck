@@ -11,6 +11,7 @@ import {
   normalizeTrackQuery,
   parseGtxEnrichmentResponse,
   parseGtxSingleLineResponse,
+  parseKrcLyrics,
   parseLrcLyrics,
   parseLyricsPlusResponse,
   parseTtmlLyrics,
@@ -428,5 +429,23 @@ describe("binary-search active lyric solver and timestamp formatter", () => {
 
     const line1Bg = doc!.lines[1].words!.filter((w) => w.isBackground).map((w) => w.text.trim());
     expect(line1Bg).toEqual(["Nope"]);
+  });
+
+  it("parses KuGou KRC word-level karaoke timings", () => {
+    const krc = [
+      "[ar:Test Artist]",
+      "[ti:Test Song]",
+      "[1000,2400]<0,600,0>Hel<600,600,0>lo <1200,1200,0>world",
+      "[4000,1800]<0,900,0>Keep <900,900,0>spinning",
+    ].join("\n");
+    const doc = parseKrcLyrics(krc, "test::krc", "kugou");
+    expect(doc).not.toBeNull();
+    expect(doc?.kind).toBe("word");
+    expect(doc?.provider).toBe("kugou");
+    expect(doc?.lines.length).toBe(2);
+    expect(doc?.lines[0].text).toBe("Hello world");
+    expect(doc?.lines[0].words?.length).toBe(3);
+    expect(doc?.lines[0].words?.[0].startMs).toBe(1000);
+    expect(doc?.lines[0].words?.[2].endMs).toBe(3400);
   });
 });

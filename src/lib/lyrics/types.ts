@@ -116,6 +116,8 @@ export type LyricsKind =
 export type LyricsProvider =
   | "lyricsplus"
   | "betterlyrics"
+  | "kugou"
+  | "netease"
   | "lrclib"
   | "demo";
 

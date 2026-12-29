@@ -63,7 +63,7 @@ export type GpuPreference = (typeof GPU_PREFERENCES)[number];
 export interface PersistedSettings {
   version: 2;
   theme: ThemeId;
-  /** Procedural GPU atmospheric background mode: off | kawarp | caustics | shafts | beam. */
+  /** Procedural GPU atmospheric background mode: auto | off | kawarp | caustics | shafts | beam | aurora. */
   ambientMode: AmbientModeId;
   /** Legacy compatibility flag. Derived from ambientMode and kept for old callers/tests. */
   artAmbient: boolean;
@@ -102,7 +102,7 @@ export interface PersistedSettings {
 export const DEFAULT_SETTINGS: PersistedSettings = {
   version: 2,
   theme: "noir",
-  ambientMode: "kawarp",
+  ambientMode: "auto",
   artAmbient: true,
   vinylWobble: true,
   filmGrain: true,

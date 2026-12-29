@@ -11,6 +11,7 @@ import {
 } from "../../lib/themes/applier";
 import type { AmbientModeId, ThemeId } from "../../lib/themes/applier";
 import { fetchGpuProfile, type GpuProfile } from "../../lib/gpu";
+import { clearAllLyricsCaches } from "../../lib/lyrics/provider";
 import {
   LYRICS_FONT_FAMILIES,
   LYRICS_FONT_FAMILY_META,
@@ -34,15 +35,12 @@ interface SettingsProps {
   onClose: () => void;
 }
 
-const SETTINGS_TABS = [
-  "LOOK",
-  "VINYL",
-  "LYRICS",
-  "DISPLAY",
-  "OTHER",
-  "ABOUT",
-] as const;
+const SETTINGS_TABS = ["LOOK", "VINYL", "LYRICS", "APP"] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
+
+const ADVANCED_STORAGE_KEY = "vinyldeck:settings-advanced";
+const AI_KEY_STORAGE = "vinyldeck:ai-translate-key";
+const AI_PROVIDER_STORAGE = "vinyldeck:ai-translate-provider";
 
 const SHELL_CARD_META: Record<
   ThemeId,
@@ -103,9 +101,10 @@ const VINYL_PRESSING_SWATCH_LABELS: Record<VinylPressing, string> = {
 };
 
 const AMBIENT_MODE_NOTES: Record<AmbientModeId, string> = {
+  auto: "Matches each vinyl craft",
   off: "Pure matte room",
   kawarp: "Domain-warped fluid",
-  caustics: "Refractive prism webs",
+  caustics: "Sunlit prism webs",
   shafts: "Volumetric studio rays",
   beam: "Feathered light wash",
   aurora: "Iridescent aurora curtains",
@@ -131,9 +130,38 @@ const MINI_SURFACE_OPTIONS: Array<{ value: MiniSurfaceMode; label: string }> = [
   { value: "widget", label: "Widget" },
 ];
 
+const AI_PROVIDER_OPTIONS = [
+  { value: "gemini", label: "Gemini 2.5 Flash" },
+  { value: "openai", label: "OpenAI GPT-4o Mini" },
+];
+
+function readInitialAdvanced(): boolean {
+  try {
+    return window.localStorage.getItem(ADVANCED_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function Settings({ open, onClose }: SettingsProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("LOOK");
+  const [advancedOpen, setAdvancedOpen] = useState<boolean>(readInitialAdvanced);
   const [gpuProfile, setGpuProfile] = useState<GpuProfile | null>(null);
+  const [aiProvider, setAiProvider] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem(AI_PROVIDER_STORAGE) || "gemini";
+    } catch {
+      return "gemini";
+    }
+  });
+  const [aiKey, setAiKey] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem(AI_KEY_STORAGE) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [cacheStatus, setCacheStatus] = useState<"idle" | "clearing" | "cleared">("idle");
   const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -146,6 +174,7 @@ export function Settings({ open, onClose }: SettingsProps) {
       active = false;
     };
   }, [open]);
+
   const settings = useVinylDeckStore(selectSettings);
   const currentTheme = useVinylDeckStore((s) => s.theme);
   const ambientMode = useVinylDeckStore((s) => s.ambientMode);
@@ -158,6 +187,48 @@ export function Settings({ open, onClose }: SettingsProps) {
       contentRef.current.scrollTop = 0;
     }
   }, [activeTab, open]);
+
+  function toggleAdvanced() {
+    setAdvancedOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(ADVANCED_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }
+
+  function handleAiProviderChange(nextProvider: string) {
+    setAiProvider(nextProvider);
+    try {
+      window.localStorage.setItem(AI_PROVIDER_STORAGE, nextProvider);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function handleAiKeyChange(nextKey: string) {
+    setAiKey(nextKey);
+    try {
+      const trimmed = nextKey.trim();
+      if (trimmed) {
+        window.localStorage.setItem(AI_KEY_STORAGE, trimmed);
+      } else {
+        window.localStorage.removeItem(AI_KEY_STORAGE);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  async function handleClearLyricsCache() {
+    setCacheStatus("clearing");
+    await clearAllLyricsCaches();
+    setCacheStatus("cleared");
+    window.setTimeout(() => setCacheStatus("idle"), 2000);
+  }
 
   function applyCommittedSettings(nextSettings: typeof settings) {
     hydrateSettings(nextSettings);
@@ -244,7 +315,7 @@ export function Settings({ open, onClose }: SettingsProps) {
           <SettingsParticles />
 
           <motion.section
-            className={`settings-panel settings-panel--${activeTab.toLowerCase()}`}
+            className={`settings-panel settings-panel--${activeTab.toLowerCase()}${advancedOpen ? " settings-panel--advanced" : ""}`}
             initial={{ opacity: 0, scale: 0.95, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 8 }}
@@ -252,34 +323,53 @@ export function Settings({ open, onClose }: SettingsProps) {
           >
             <div className="settings-panel__edge-light" aria-hidden="true" />
             <div className="settings-panel__sidebar">
-              <p className="settings-panel__eyebrow">Preferences</p>
-              <nav className="settings-nav" aria-label="Settings sections">
-                {SETTINGS_TABS.map((tab) => {
-                  const active = tab === activeTab;
+              <div className="settings-panel__sidebar-top">
+                <p className="settings-panel__eyebrow">Preferences</p>
+                <nav className="settings-nav" aria-label="Settings sections">
+                  {SETTINGS_TABS.map((tab) => {
+                    const active = tab === activeTab;
 
-                  return (
-                    <button
-                      key={tab}
-                      type="button"
-                      className={`settings-nav__item${active ? " settings-nav__item--active" : ""}`}
-                      aria-current={active ? "page" : undefined}
-                      onClick={() => setActiveTab(tab)}
-                    >
-                      <span className="settings-nav__rail" aria-hidden="true" />
-                      <span>{tab}</span>
-                    </button>
-                  );
-                })}
-              </nav>
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        className={`settings-nav__item${active ? " settings-nav__item--active" : ""}`}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setActiveTab(tab)}
+                      >
+                        <span className="settings-nav__rail" aria-hidden="true" />
+                        <span>{tab}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+
+              <div className="settings-sidebar__footer">
+                <button
+                  type="button"
+                  className={`settings-advanced-pill${advancedOpen ? " settings-advanced-pill--active" : ""}`}
+                  aria-pressed={advancedOpen}
+                  onClick={toggleAdvanced}
+                >
+                  <span className="settings-advanced-pill__dot" aria-hidden="true" />
+                  <span>{advancedOpen ? "Advanced On" : "Advanced"}</span>
+                </button>
+              </div>
             </div>
+
             <div className="settings-panel__content" ref={contentRef}>
-              <p className="settings-panel__section-label">{activeTab}</p>
+              <p className="settings-panel__section-label">
+                {activeTab}
+                {advancedOpen ? " · ADVANCED" : ""}
+              </p>
+
               {activeTab === "LOOK" ? (
                 <div className="settings-look">
                   <div className="settings-look__section">
                     <div className="settings-look__header">
                       <h3>Shell</h3>
-                      <p>Choose the physical room around the record.</p>
+                      <p>Choose dark velvet or sunlit frosted glass.</p>
                     </div>
                     <div
                       className="settings-theme-grid settings-shell-grid"
@@ -331,7 +421,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                     <div className="settings-look__header">
                       <h3>Living Background</h3>
                       <p>
-                        GPU procedural backdrop driven by album palette and live audio. Shortcut: A / Shift+A.
+                        Auto pairs each vinyl craft with its best lighting. Shortcuts: A / Shift+A.
                       </p>
                     </div>
                     <div
@@ -362,19 +452,25 @@ export function Settings({ open, onClose }: SettingsProps) {
                         );
                       })}
                     </div>
-                    <div className="settings-toggle-list settings-toggle-list--compact" style={{ marginTop: "12px" }}>
-                      <SettingsToggle
-                        label="Audio-Reactive Engine"
-                        description="Real-time WASAPI loopback FFT drives PBR lighting, procedural backgrounds, and kinetic typography."
-                        checked={settings.audioReactive}
-                        onToggle={() =>
-                          updateBackendSettings({
-                            audioReactive: !settings.audioReactive,
-                          })
-                        }
-                      />
-                    </div>
                   </div>
+
+                  {advancedOpen && (
+                    <div className="settings-advanced-block">
+                      <p className="settings-advanced-block__label">Advanced</p>
+                      <div className="settings-toggle-list settings-toggle-list--compact">
+                        <SettingsToggle
+                          label="Audio-Reactive Engine"
+                          description="Real-time WASAPI loopback FFT drives lighting, backgrounds, and kinetic motion."
+                          checked={settings.audioReactive}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              audioReactive: !settings.audioReactive,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : activeTab === "VINYL" ? (
                 <div className="settings-toggle-list settings-vinyl">
@@ -385,7 +481,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                           Pressing
                         </span>
                         <span className="settings-toggle-row__description">
-                          Let artwork pick the disc finish, or lock a favorite.
+                          Auto matches artwork, or pick a craft. V cycles · Shift+V toggles Auto ↔ Manual.
                         </span>
                       </span>
                       <span className="settings-slider-row__value settings-pressing-section__value">
@@ -442,68 +538,64 @@ export function Settings({ open, onClose }: SettingsProps) {
                       })}
                     </div>
                   </div>
-                  <div className="settings-select-row">
-                    <span className="settings-toggle-row__copy">
-                      <span className="settings-toggle-row__label">
-                        Render Quality
-                      </span>
-                      <span className="settings-toggle-row__description">
-                        Balance visual richness against battery and GPU load.
-                      </span>
-                    </span>
-                    <SettingsSelect
-                      ariaLabel="Render quality"
-                      value={settings.renderQuality}
-                      options={RENDER_QUALITIES.map((quality) => ({
-                        value: quality,
-                        label: RENDER_QUALITY_LABELS[quality],
-                      }))}
-                      onChange={(nextQuality) =>
-                        updateBackendSettings({
-                          renderQuality: nextQuality as RenderQuality,
-                        })
-                      }
-                    />
-                  </div>
-                  <SettingsToggle
-                    label="Vinyl Wobble"
-                    description="Subtle platter imperfection while playback is active."
-                    checked={settings.vinylWobble}
-                    onToggle={() =>
-                      updateBackendSettings({
-                        vinylWobble: !settings.vinylWobble,
-                      })
-                    }
-                  />
-                  <SettingsToggle
-                    label="Film Grain"
-                    description="Analog texture over the visual engine."
-                    checked={settings.filmGrain}
-                    onToggle={() =>
-                      updateBackendSettings({ filmGrain: !settings.filmGrain })
-                    }
-                  />
+
+                  {advancedOpen && (
+                    <div className="settings-advanced-block">
+                      <p className="settings-advanced-block__label">Advanced</p>
+                      <div className="settings-select-row">
+                        <span className="settings-toggle-row__copy">
+                          <span className="settings-toggle-row__label">
+                            Render Quality
+                          </span>
+                          <span className="settings-toggle-row__description">
+                            Balance shader detail against battery and GPU load.
+                          </span>
+                        </span>
+                        <SettingsSelect
+                          ariaLabel="Render quality"
+                          value={settings.renderQuality}
+                          options={RENDER_QUALITIES.map((quality) => ({
+                            value: quality,
+                            label: RENDER_QUALITY_LABELS[quality],
+                          }))}
+                          onChange={(nextQuality) =>
+                            updateBackendSettings({
+                              renderQuality: nextQuality as RenderQuality,
+                            })
+                          }
+                        />
+                      </div>
+                      <SettingsToggle
+                        label="Vinyl Wobble"
+                        description="Subtle platter imperfection while playback is active."
+                        checked={settings.vinylWobble}
+                        onToggle={() =>
+                          updateBackendSettings({
+                            vinylWobble: !settings.vinylWobble,
+                          })
+                        }
+                      />
+                      <SettingsToggle
+                        label="Film Grain"
+                        description="Analog texture over the visual engine."
+                        checked={settings.filmGrain}
+                        onToggle={() =>
+                          updateBackendSettings({ filmGrain: !settings.filmGrain })
+                        }
+                      />
+                    </div>
+                  )}
                 </div>
               ) : activeTab === "LYRICS" ? (
                 <div className="settings-toggle-list settings-lyrics">
                   <div className="settings-toggle-list settings-toggle-list--compact">
                     <SettingsToggle
                       label="Show Lyrics"
-                      description="Stream synced word-by-word karaoke lyrics in Main and Fullscreen modes, with auto-hide on instrumentals. Shortcut: L."
+                      description="Synced word-by-word lyrics with auto-hide on instrumentals. Shortcut: L."
                       checked={settings.lyricsEnabled}
                       onToggle={() =>
                         updateBackendSettings({
                           lyricsEnabled: !settings.lyricsEnabled,
-                        })
-                      }
-                    />
-                    <SettingsToggle
-                      label="Kinetic Motion"
-                      description="Subtle spring flow and emphasis as lines arrive."
-                      checked={settings.lyricMotion}
-                      onToggle={() =>
-                        updateBackendSettings({
-                          lyricMotion: !settings.lyricMotion,
                         })
                       }
                     />
@@ -513,15 +605,15 @@ export function Settings({ open, onClose }: SettingsProps) {
                     <div className="settings-slider-row__header">
                       <span className="settings-toggle-row__copy">
                         <span className="settings-toggle-row__label">
-                          Stage Layout & Side
+                          Stage Layout
                         </span>
                         <span className="settings-toggle-row__description">
-                          Choose Split View or Compact Strip (Shift+L), and which side lyrics appear on in Split View.
+                          Switch between Split View, Compact Strip, or Kinetic Poster (Shift+L).
                         </span>
                       </span>
                     </div>
                     <div
-                      className="settings-lyrics-layout-grid"
+                      className="settings-lyrics-layout-grid settings-lyrics-layout-grid--three"
                       role="group"
                       aria-label="Lyrics layout"
                     >
@@ -551,178 +643,246 @@ export function Settings({ open, onClose }: SettingsProps) {
                                 {layoutMode === "split"
                                   ? "Vinyl beside lyrics"
                                   : layoutMode === "strip"
-                                    ? "3-line focus below disc"
-                                    : "Motion poster + echo"}
+                                    ? "3-line focus below"
+                                    : "Editorial word sweep"}
                               </span>
                             </span>
                           </button>
                         );
                       })}
                     </div>
-                    <div
-                      className="settings-lyrics-layout-grid"
-                      role="group"
-                      aria-label="Split View lyrics side"
-                      style={{ marginTop: "10px" }}
-                    >
-                      {LYRICS_SIDES.map((side) => {
-                        const active = settings.lyricsSide === side;
-                        return (
-                          <button
-                            key={side}
-                            type="button"
-                            className={`settings-size-chip${active ? " settings-size-chip--active" : ""}`}
-                            onClick={() =>
-                              updateBackendSettings({ lyricsSide: side })
-                            }
-                          >
-                            {side === "right"
-                              ? "Lyrics Right (Default)"
-                              : "Lyrics Left"}
-                          </button>
-                        );
-                      })}
-                    </div>
                   </div>
 
-                  <div className="settings-slider-row">
-                    <div className="settings-slider-row__header">
-                      <span className="settings-toggle-row__copy">
-                        <span className="settings-toggle-row__label">
-                          Typography
-                        </span>
-                        <span className="settings-toggle-row__description">
-                          Customize lyrics font style and scale across Split View and Compact Strip.
-                        </span>
+                  <div className="settings-select-row">
+                    <span className="settings-toggle-row__copy">
+                      <span className="settings-toggle-row__label">
+                        Translation Language
                       </span>
-                    </div>
-                    <div
-                      className="settings-lyrics-font-grid"
-                      role="group"
-                      aria-label="Lyrics font family"
-                    >
-                      {LYRICS_FONT_FAMILIES.map((family) => {
-                        const active = settings.lyricsFontFamily === family;
-                        const meta = LYRICS_FONT_FAMILY_META[family];
-                        return (
-                          <button
-                            key={family}
-                            type="button"
-                            className={`settings-theme-card settings-window-mode-card${active ? " settings-theme-card--active" : ""}`}
-                            onClick={() =>
-                              updateBackendSettings({ lyricsFontFamily: family })
-                            }
-                          >
-                            <span className="settings-theme-card__copy">
-                              <span
-                                className="settings-theme-card__name"
-                                style={{ fontFamily: meta.stack }}
+                      <span className="settings-toggle-row__description">
+                        Target language for translated subtitles (Shift+T).
+                      </span>
+                    </span>
+                    <SettingsSelect
+                      ariaLabel="Translation language"
+                      value={settings.lyricsTargetLang}
+                      options={LYRICS_TARGET_LANGS.map((code) => ({
+                        value: code,
+                        label: LYRICS_TARGET_LANG_LABELS[code],
+                      }))}
+                      onChange={(nextLang) =>
+                        updateBackendSettings({
+                          lyricsTargetLang: nextLang as LyricsTargetLang,
+                        })
+                      }
+                    />
+                  </div>
+
+                  {advancedOpen && (
+                    <div className="settings-advanced-block">
+                      <p className="settings-advanced-block__label">Advanced</p>
+
+                      <div className="settings-toggle-list settings-toggle-list--compact">
+                        <SettingsToggle
+                          label="Kinetic Motion"
+                          description="Subtle spring flow and emphasis as lines arrive."
+                          checked={settings.lyricMotion}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              lyricMotion: !settings.lyricMotion,
+                            })
+                          }
+                        />
+                        <SettingsToggle
+                          label="Auto-Romanize Foreign Scripts"
+                          description="Automatically show phonetic romanization for Punjabi, Hindi, Japanese, Korean, Chinese, and Cyrillic."
+                          checked={settings.lyricsAutoRomanize}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              lyricsAutoRomanize: !settings.lyricsAutoRomanize,
+                            })
+                          }
+                        />
+                        <SettingsToggle
+                          label="Romanized Default"
+                          description="Keep romanization on even when Auto-Romanize is off (Shortcut: R)."
+                          checked={settings.lyricsRomanized}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              lyricsRomanized: !settings.lyricsRomanized,
+                            })
+                          }
+                        />
+                        <SettingsToggle
+                          label="Translated Default"
+                          description="Show translated subtitles automatically beneath each line (Shortcut: Shift+T)."
+                          checked={settings.lyricsTranslated}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              lyricsTranslated: !settings.lyricsTranslated,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="settings-slider-row">
+                        <div className="settings-slider-row__header">
+                          <span className="settings-toggle-row__copy">
+                            <span className="settings-toggle-row__label">
+                              Split Side & Typography
+                            </span>
+                            <span className="settings-toggle-row__description">
+                              Fine-tune Split View placement, typeface, and scale.
+                            </span>
+                          </span>
+                        </div>
+                        <div
+                          className="settings-lyrics-layout-grid"
+                          role="group"
+                          aria-label="Split View lyrics side"
+                        >
+                          {LYRICS_SIDES.map((side) => {
+                            const active = settings.lyricsSide === side;
+                            return (
+                              <button
+                                key={side}
+                                type="button"
+                                className={`settings-size-chip${active ? " settings-size-chip--active" : ""}`}
+                                onClick={() =>
+                                  updateBackendSettings({ lyricsSide: side })
+                                }
                               >
-                                {meta.label}
-                              </span>
-                              <span className="settings-theme-card__note">
-                                {meta.note}
-                              </span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div
-                      className="settings-lyrics-size-row"
-                      role="group"
-                      aria-label="Lyrics text size"
-                      style={{ marginTop: "10px" }}
-                    >
-                      {LYRICS_FONT_SIZES.map((size) => {
-                        const active = settings.lyricsFontSize === size;
-                        return (
-                          <button
-                            key={size}
-                            type="button"
-                            className={`settings-size-chip${active ? " settings-size-chip--active" : ""}`}
-                            onClick={() =>
-                              updateBackendSettings({ lyricsFontSize: size })
-                            }
-                          >
-                            {LYRICS_FONT_SIZE_LABELS[size]}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                                {side === "right" ? "Lyrics Right" : "Lyrics Left"}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div
+                          className="settings-lyrics-font-grid"
+                          role="group"
+                          aria-label="Lyrics font family"
+                          style={{ marginTop: "10px" }}
+                        >
+                          {LYRICS_FONT_FAMILIES.map((family) => {
+                            const active = settings.lyricsFontFamily === family;
+                            const meta = LYRICS_FONT_FAMILY_META[family];
+                            return (
+                              <button
+                                key={family}
+                                type="button"
+                                className={`settings-theme-card settings-window-mode-card${active ? " settings-theme-card--active" : ""}`}
+                                onClick={() =>
+                                  updateBackendSettings({ lyricsFontFamily: family })
+                                }
+                              >
+                                <span className="settings-theme-card__copy">
+                                  <span
+                                    className="settings-theme-card__name"
+                                    style={{ fontFamily: meta.stack }}
+                                  >
+                                    {meta.label}
+                                  </span>
+                                  <span className="settings-theme-card__note">
+                                    {meta.note}
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div
+                          className="settings-lyrics-size-row"
+                          role="group"
+                          aria-label="Lyrics text size"
+                          style={{ marginTop: "10px" }}
+                        >
+                          {LYRICS_FONT_SIZES.map((size) => {
+                            const active = settings.lyricsFontSize === size;
+                            return (
+                              <button
+                                key={size}
+                                type="button"
+                                className={`settings-size-chip${active ? " settings-size-chip--active" : ""}`}
+                                onClick={() =>
+                                  updateBackendSettings({ lyricsFontSize: size })
+                                }
+                              >
+                                {LYRICS_FONT_SIZE_LABELS[size]}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
 
-                  <div className="settings-slider-row">
-                    <div className="settings-slider-row__header">
-                      <span className="settings-toggle-row__copy">
-                        <span className="settings-toggle-row__label">
-                          Language Aids
+                      <div className="settings-ai-card">
+                        <div className="settings-select-row settings-select-row--borderless">
+                          <span className="settings-toggle-row__copy">
+                            <span className="settings-toggle-row__label">
+                              AI Poetic Translation (Optional)
+                            </span>
+                            <span className="settings-toggle-row__description">
+                              Bring your own Gemini or OpenAI API key for idiomatic, literary song translations. Stored locally only.
+                            </span>
+                          </span>
+                          <SettingsSelect
+                            ariaLabel="AI translation provider"
+                            value={aiProvider}
+                            options={AI_PROVIDER_OPTIONS}
+                            onChange={handleAiProviderChange}
+                          />
+                        </div>
+                        <div className="settings-ai-key-row">
+                          <input
+                            type="password"
+                            className="settings-ai-key-input"
+                            value={aiKey}
+                            placeholder={
+                              aiProvider === "openai"
+                                ? "sk-... (leave blank for free stanza translate)"
+                                : "AIza... (leave blank for free stanza translate)"
+                            }
+                            aria-label="AI translation API key"
+                            autoComplete="off"
+                            spellCheck={false}
+                            onChange={(e) => handleAiKeyChange(e.currentTarget.value)}
+                          />
+                          {aiKey.trim().length > 0 && (
+                            <button
+                              type="button"
+                              className="settings-inline-btn"
+                              onClick={() => handleAiKeyChange("")}
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="settings-select-row">
+                        <span className="settings-toggle-row__copy">
+                          <span className="settings-toggle-row__label">
+                            Lyrics & Translation Cache
+                          </span>
+                          <span className="settings-toggle-row__description">
+                            Clear cached lyrics and translations to re-fetch fresh word timings.
+                          </span>
                         </span>
-                        <span className="settings-toggle-row__description">
-                          Free, zero-key phonetic romanization (replaces main lyrics with karaoke sweep) and manual translations below.
-                        </span>
-                      </span>
+                        <button
+                          type="button"
+                          className="settings-inline-btn"
+                          disabled={cacheStatus === "clearing"}
+                          onClick={() => void handleClearLyricsCache()}
+                        >
+                          {cacheStatus === "clearing"
+                            ? "Clearing..."
+                            : cacheStatus === "cleared"
+                              ? "Cleared ✓"
+                              : "Clear Cache"}
+                        </button>
+                      </div>
                     </div>
-                    <div className="settings-toggle-list settings-toggle-list--compact">
-                      <SettingsToggle
-                        label="Auto-Romanize Foreign Scripts"
-                        description="Automatically romanize Japanese, Korean, Punjabi, Hindi, Chinese, Russian, and other non-Latin songs. Never auto-translates."
-                        checked={settings.lyricsAutoRomanize}
-                        onToggle={() =>
-                          updateBackendSettings({
-                            lyricsAutoRomanize: !settings.lyricsAutoRomanize,
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="settings-display__switch-grid settings-lyrics-subgrid">
-                      <SettingsToggle
-                        label="Romanized Lyrics"
-                        description="Default romanization when Auto-Romanize is off. Shortcut: R."
-                        checked={settings.lyricsRomanized}
-                        onToggle={() =>
-                          updateBackendSettings({
-                            lyricsRomanized: !settings.lyricsRomanized,
-                          })
-                        }
-                      />
-                      <SettingsToggle
-                        label="Translated Lyrics"
-                        description="Manual only — show translated subtitles beneath each line. Shortcut: Shift+T."
-                        checked={settings.lyricsTranslated}
-                        onToggle={() =>
-                          updateBackendSettings({
-                            lyricsTranslated: !settings.lyricsTranslated,
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="settings-select-row">
-                      <span className="settings-toggle-row__copy">
-                        <span className="settings-toggle-row__label">
-                          Translation Language
-                        </span>
-                        <span className="settings-toggle-row__description">
-                          Target language for manual translated subtitles. Tracks already in this language skip duplicates automatically.
-                        </span>
-                      </span>
-                      <SettingsSelect
-                        ariaLabel="Translation language"
-                        value={settings.lyricsTargetLang}
-                        options={LYRICS_TARGET_LANGS.map((code) => ({
-                          value: code,
-                          label: LYRICS_TARGET_LANG_LABELS[code],
-                        }))}
-                        onChange={(nextLang) =>
-                          updateBackendSettings({
-                            lyricsTargetLang: nextLang as LyricsTargetLang,
-                          })
-                        }
-                      />
-                    </div>
-                  </div>
+                  )}
                 </div>
-              ) : activeTab === "DISPLAY" ? (
+              ) : activeTab === "APP" ? (
                 <div className="settings-toggle-list settings-display">
                   <div className="settings-slider-row">
                     <div className="settings-slider-row__header">
@@ -772,7 +932,8 @@ export function Settings({ open, onClose }: SettingsProps) {
                       })}
                     </div>
                   </div>
-                  <div className="settings-display__switch-grid">
+
+                  <div className="settings-toggle-list settings-toggle-list--compact">
                     <SettingsToggle
                       label="Always On Top"
                       description="Keep VinylDeck above other windows."
@@ -780,194 +941,181 @@ export function Settings({ open, onClose }: SettingsProps) {
                       onToggle={handleAlwaysOnTopToggle}
                     />
                     <SettingsToggle
-                      label="Lean-Back Mode"
-                      description="Let controls disappear while the record becomes the room."
-                      checked={settings.leanBackMode}
+                      label="Start With Windows"
+                      description="Launch VinylDeck automatically when you sign in."
+                      checked={settings.startWithWindows}
                       onToggle={() =>
                         updateBackendSettings({
-                          leanBackMode: !settings.leanBackMode,
-                        })
-                      }
-                    />
-                    <SettingsToggle
-                      label="Cursor Hide"
-                      description="Hide the pointer when playback settles into idle."
-                      checked={settings.cursorHide}
-                      onToggle={() =>
-                        updateBackendSettings({
-                          cursorHide: !settings.cursorHide,
+                          startWithWindows: !settings.startWithWindows,
                         })
                       }
                     />
                   </div>
-                  <div className="settings-slider-row">
-                    <div className="settings-slider-row__header">
-                      <span className="settings-toggle-row__copy">
-                        <span className="settings-toggle-row__label">
-                          Idle Timeout
+
+                  {advancedOpen && (
+                    <div className="settings-advanced-block">
+                      <p className="settings-advanced-block__label">Advanced</p>
+
+                      <div className="settings-display__switch-grid">
+                        <SettingsToggle
+                          label="Lean-Back Mode"
+                          description="Fade controls while the record takes over."
+                          checked={settings.leanBackMode}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              leanBackMode: !settings.leanBackMode,
+                            })
+                          }
+                        />
+                        <SettingsToggle
+                          label="Cursor Hide"
+                          description="Hide pointer when playback settles into idle."
+                          checked={settings.cursorHide}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              cursorHide: !settings.cursorHide,
+                            })
+                          }
+                        />
+                        <SettingsToggle
+                          label="Quit To Tray"
+                          description="Keep VinylDeck running in the system tray."
+                          checked={settings.quitToTray}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              quitToTray: !settings.quitToTray,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="settings-slider-row">
+                        <div className="settings-slider-row__header">
+                          <span className="settings-toggle-row__copy">
+                            <span className="settings-toggle-row__label">
+                              Idle Timeout
+                            </span>
+                            <span className="settings-toggle-row__description">
+                              Delay before controls fade from view.
+                            </span>
+                          </span>
+                          <span className="settings-slider-row__value">
+                            {settings.idleTimeoutSeconds}s
+                          </span>
+                        </div>
+                        <input
+                          className="settings-slider"
+                          type="range"
+                          min="1"
+                          max="5"
+                          step="1"
+                          value={settings.idleTimeoutSeconds}
+                          aria-label="Idle timeout"
+                          onChange={(event) =>
+                            updateBackendSettings({
+                              idleTimeoutSeconds: Number(event.currentTarget.value),
+                            })
+                          }
+                        />
+                        <div
+                          className="settings-slider-row__ticks"
+                          aria-hidden="true"
+                        >
+                          <span>1s</span>
+                          <span>3s</span>
+                          <span>5s</span>
+                        </div>
+                      </div>
+
+                      <div className="settings-select-row">
+                        <span className="settings-toggle-row__copy">
+                          <span className="settings-toggle-row__label">
+                            Mini Surface
+                          </span>
+                          <span className="settings-toggle-row__description">
+                            Solid shell, blurred acrylic, or floating frameless widget.
+                          </span>
                         </span>
-                        <span className="settings-toggle-row__description">
-                          Delay before controls fade from view.
+                        <SettingsSelect
+                          ariaLabel="Mini surface"
+                          value={miniSurfaceMode}
+                          options={MINI_SURFACE_OPTIONS}
+                          onChange={handleMiniSurfaceChange}
+                        />
+                      </div>
+
+                      <div className="settings-display__switch-grid">
+                        <SettingsToggle
+                          label="Lock Mini"
+                          description="Prevent dragging or resizing mini player."
+                          checked={settings.miniLocked}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              miniLocked: !settings.miniLocked,
+                            })
+                          }
+                        />
+                        <SettingsToggle
+                          label="Snap to Edges"
+                          description="Dock mini player near screen corners."
+                          checked={settings.miniSnap}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              miniSnap: !settings.miniSnap,
+                            })
+                          }
+                        />
+                        <SettingsToggle
+                          label="Shortcuts"
+                          description="Enable Space, arrows, V, Shift+V, L, A."
+                          checked={settings.keyboardShortcutsEnabled}
+                          onToggle={() =>
+                            updateBackendSettings({
+                              keyboardShortcutsEnabled:
+                                !settings.keyboardShortcutsEnabled,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="settings-select-row">
+                        <span className="settings-toggle-row__copy">
+                          <span className="settings-toggle-row__label">
+                            GPU Acceleration
+                          </span>
+                          <span className="settings-toggle-row__description">
+                            {gpuProfile
+                              ? `${gpuProfile.discreteGpuName ?? gpuProfile.integratedGpuName ?? "System GPU"}${gpuProfile.hasDiscreteGpu ? " · Switchable dGPU" : ""}${gpuProfile.webviewDgpuForced ? " (dGPU forced)" : ""}. Applies on restart.`
+                              : "Choose discrete GPU or integrated power-saver mode (applies on restart)."}
+                          </span>
                         </span>
-                      </span>
-                      <span className="settings-slider-row__value">
-                        {settings.idleTimeoutSeconds}s
-                      </span>
+                        <SettingsSelect
+                          ariaLabel="GPU acceleration"
+                          value={settings.gpuPreference}
+                          options={GPU_PREFERENCES.map((pref) => ({
+                            value: pref,
+                            label: GPU_PREFERENCE_LABELS[pref],
+                          }))}
+                          onChange={(nextPref) =>
+                            updateBackendSettings({
+                              gpuPreference: nextPref as GpuPreference,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <SettingsToggle
+                        label="Test Empty State"
+                        description="Force the no-media visual state for inspection."
+                        checked={devForceEmpty}
+                        onToggle={() => setDevForceEmpty(!devForceEmpty)}
+                      />
                     </div>
-                    <input
-                      className="settings-slider"
-                      type="range"
-                      min="1"
-                      max="5"
-                      step="1"
-                      value={settings.idleTimeoutSeconds}
-                      aria-label="Idle timeout"
-                      onChange={(event) =>
-                        updateBackendSettings({
-                          idleTimeoutSeconds: Number(event.currentTarget.value),
-                        })
-                      }
-                    />
-                    <div
-                      className="settings-slider-row__ticks"
-                      aria-hidden="true"
-                    >
-                      <span>1s</span>
-                      <span>3s</span>
-                      <span>5s</span>
-                    </div>
-                  </div>
-                  <div className="settings-select-row">
-                    <span className="settings-toggle-row__copy">
-                      <span className="settings-toggle-row__label">
-                        Mini Surface
-                      </span>
-                      <span className="settings-toggle-row__description">
-                        Solid shell, blurred acrylic, or floating frameless widget.
-                      </span>
-                    </span>
-                    <SettingsSelect
-                      ariaLabel="Mini surface"
-                      value={miniSurfaceMode}
-                      options={MINI_SURFACE_OPTIONS}
-                      onChange={handleMiniSurfaceChange}
-                    />
-                  </div>
-                  <div className="settings-display__switch-grid">
-                    <SettingsToggle
-                      label="Lock Mini"
-                      description="Prevent dragging or resizing the mini player. Shortcut: L."
-                      checked={settings.miniLocked}
-                      onToggle={() =>
-                        updateBackendSettings({
-                          miniLocked: !settings.miniLocked,
-                        })
-                      }
-                    />
-                    <SettingsToggle
-                      label="Snap to edges"
-                      description="Dock near an edge or corner of the screen. Shortcut: G."
-                      checked={settings.miniSnap}
-                      onToggle={() =>
-                        updateBackendSettings({
-                          miniSnap: !settings.miniSnap,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="settings-select-row">
-                    <span className="settings-toggle-row__copy">
-                      <span className="settings-toggle-row__label">
-                        GPU Acceleration
-                      </span>
-                      <span className="settings-toggle-row__description">
-                        {gpuProfile
-                          ? `${gpuProfile.discreteGpuName ?? gpuProfile.integratedGpuName ?? "System GPU"}${gpuProfile.hasDiscreteGpu ? " · Switchable dGPU detected" : ""}${gpuProfile.webviewDgpuForced ? " (dGPU forced)" : ""}. Applies on restart.`
-                          : "Choose discrete GPU or integrated power-saver mode (applies on restart)."}
-                      </span>
-                    </span>
-                    <SettingsSelect
-                      ariaLabel="GPU acceleration"
-                      value={settings.gpuPreference}
-                      options={GPU_PREFERENCES.map((pref) => ({
-                        value: pref,
-                        label: GPU_PREFERENCE_LABELS[pref],
-                      }))}
-                      onChange={(nextPref) =>
-                        updateBackendSettings({
-                          gpuPreference: nextPref as GpuPreference,
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-              ) : activeTab === "OTHER" ? (
-                <div className="settings-toggle-list">
-                  <SettingsToggle
-                    label="Keyboard Shortcuts"
-                    description="Use Space, arrows, and single-key actions while VinylDeck is focused."
-                    checked={settings.keyboardShortcutsEnabled}
-                    onToggle={() =>
-                      updateBackendSettings({
-                        keyboardShortcutsEnabled:
-                          !settings.keyboardShortcutsEnabled,
-                      })
-                    }
-                  />
-                  <SettingsToggle
-                    label="Quit To Tray"
-                    description="Keep VinylDeck available from the tray when closing the player window."
-                    checked={settings.quitToTray}
-                    onToggle={() =>
-                      updateBackendSettings({
-                        quitToTray: !settings.quitToTray,
-                      })
-                    }
-                  />
-                  <SettingsToggle
-                    label="Start With Windows"
-                    description="Launch VinylDeck automatically when you sign in."
-                    checked={settings.startWithWindows}
-                    onToggle={() =>
-                      updateBackendSettings({
-                        startWithWindows: !settings.startWithWindows,
-                      })
-                    }
-                  />
-                </div>
-              ) : activeTab === "ABOUT" ? (
-                <div className="settings-about">
-                  <p className="settings-about__kicker">VinylDeck</p>
-                  <h3>
-                    A focused desktop player that turns whatever is playing on
-                    your computer into a living vinyl deck.
-                  </h3>
-                  <p className="settings-about__body">
-                    VinylDeck follows your system media session, reacts to album
-                    art, streams realtime synced lyrics, and keeps a beautiful
-                    record-player view close by without taking over your
-                    workspace.
-                  </p>
-                  <div
-                    className="settings-about__grid"
-                    aria-label="App details"
-                  >
-                    <span>Version</span>
-                    <strong>2.4.0</strong>
-                    <span>Playback</span>
-                    <strong>System media</strong>
-                    <span>Windows</span>
-                    <strong>Main, fullscreen, mini</strong>
-                    <span>Visuals</span>
-                    <strong>WebGL2 PBR, Kinetic Type, Persistent Acrylic</strong>
-                  </div>
-                  <div className="settings-about__qa">
-                    <SettingsToggle
-                      label="Test Empty State"
-                      description="Force the no-media visual state for inspection."
-                      checked={devForceEmpty}
-                      onToggle={() => setDevForceEmpty(!devForceEmpty)}
-                    />
+                  )}
+
+                  <div className="settings-about-compact" aria-label="About VinylDeck">
+                    <span>VinylDeck 2.4.0</span>
+                    <span>WebGL2 PBR · Kinetic Lyrics · Persistent Acrylic</span>
                   </div>
                 </div>
               ) : null}
@@ -978,7 +1126,6 @@ export function Settings({ open, onClose }: SettingsProps) {
     </AnimatePresence>
   );
 }
-
 
 interface SettingsSelectOption {
   value: string;

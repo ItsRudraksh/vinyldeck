@@ -5,6 +5,7 @@ import {
   colorFromRgb,
   createFallbackPalette,
   deriveVinylPressing,
+  getPairedAmbientMode,
 } from "./pressingEngine";
 import type {
   ArtworkPalette,
@@ -82,7 +83,7 @@ describe("artworkPalette pixel extraction", () => {
     expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(2);
 
     const pressing = deriveVinylPressing(palette, "neutral-with-tiny-text");
-    expect(["audiophile-black", "smoke-clear", "galaxy"]).toContain(pressing.recipe);
+    expect(["audiophile-black", "smoke-clear", "galaxy", "brushed-dubplate", "kintsugi-marble", "stoneware-ceramic"]).toContain(pressing.recipe);
   });
 });
 
@@ -130,14 +131,14 @@ describe("deriveVinylPressing classification and fallbacks", () => {
     );
 
     const cases: Array<[ArtworkPalette, readonly VinylPressingRecipe[]]> = [
-      [neutralDark, ["audiophile-black", "smoke-clear", "galaxy", "brushed-dubplate", "stoneware-ceramic"]],
-      [neutralGray, ["smoke-clear", "marble-blend", "merge", "splatter", "brushed-dubplate", "stoneware-ceramic"]],
-      [neutralLight, ["clear-tint", "opaque-solid", "marble-blend", "frosted-glass", "stoneware-ceramic"]],
-      [darkHue, ["smoke-clear", "galaxy", "opaque-solid", "color-in-color", "brushed-dubplate", "liquid-filled"]],
-      [singleHue, ["opaque-solid", "clear-tint", "marble-blend", "color-in-color", "frosted-glass", "liquid-filled"]],
-      [highContrast, ["splatter", "color-in-color", "marble-blend", "merge", "holographic-cdr", "liquid-filled"]],
-      [twoHue, ["merge", "marble-blend", "color-in-color", "splatter", "pinwheel", "liquid-filled", "holographic-cdr"]],
-      [manyHue, ["pinwheel", "galaxy", "splatter", "merge", "marble-blend", "holographic-cdr", "liquid-filled"]],
+      [neutralDark, ["audiophile-black", "smoke-clear", "galaxy", "brushed-dubplate", "stoneware-ceramic", "kintsugi-marble"]],
+      [neutralGray, ["smoke-clear", "marble-blend", "merge", "splatter", "brushed-dubplate", "stoneware-ceramic", "holographic-cdr", "kintsugi-marble"]],
+      [neutralLight, ["clear-tint", "opaque-solid", "marble-blend", "frosted-glass", "stoneware-ceramic", "dichroic-crystal"]],
+      [darkHue, ["smoke-clear", "galaxy", "opaque-solid", "color-in-color", "brushed-dubplate", "liquid-filled", "kintsugi-marble", "marble-blend"]],
+      [singleHue, ["opaque-solid", "clear-tint", "marble-blend", "color-in-color", "frosted-glass", "liquid-filled", "stoneware-ceramic", "dichroic-crystal"]],
+      [highContrast, ["splatter", "color-in-color", "marble-blend", "merge", "holographic-cdr", "liquid-filled", "kintsugi-marble"]],
+      [twoHue, ["merge", "marble-blend", "color-in-color", "splatter", "pinwheel", "liquid-filled", "holographic-cdr", "frosted-glass", "dichroic-crystal"]],
+      [manyHue, ["pinwheel", "galaxy", "splatter", "merge", "marble-blend", "holographic-cdr", "liquid-filled", "dichroic-crystal"]],
     ];
 
     for (const [palette, expectedPool] of cases) {
@@ -246,7 +247,7 @@ describe("deriveVinylPressing classification and fallbacks", () => {
     );
     expect(monochromeRecipes.size).toBeGreaterThanOrEqual(2);
     for (const recipe of monochromeRecipes) {
-      expect(["audiophile-black", "smoke-clear", "galaxy", "brushed-dubplate", "stoneware-ceramic"]).toContain(recipe);
+      expect(["audiophile-black", "smoke-clear", "galaxy", "brushed-dubplate", "stoneware-ceramic", "kintsugi-marble"]).toContain(recipe);
     }
 
     const vividMultiHue = buildPalette(
@@ -260,7 +261,17 @@ describe("deriveVinylPressing classification and fallbacks", () => {
     );
     expect(vividRecipes.size).toBeGreaterThanOrEqual(3);
     for (const recipe of vividRecipes) {
-      expect(["pinwheel", "galaxy", "splatter", "merge", "marble-blend", "holographic-cdr", "liquid-filled"]).toContain(recipe);
+      expect(["pinwheel", "galaxy", "splatter", "merge", "marble-blend", "holographic-cdr", "liquid-filled", "dichroic-crystal"]).toContain(recipe);
     }
+  });
+
+  it("pairs every vinyl recipe with a curated ambient lighting shader", () => {
+    expect(getPairedAmbientMode("liquid-filled")).toBe("caustics");
+    expect(getPairedAmbientMode("holographic-cdr")).toBe("aurora");
+    expect(getPairedAmbientMode("dichroic-crystal")).toBe("aurora");
+    expect(getPairedAmbientMode("audiophile-black")).toBe("shafts");
+    expect(getPairedAmbientMode("marble-blend")).toBe("kawarp");
+    expect(getPairedAmbientMode("kintsugi-marble")).toBe("beam");
+    expect(getPairedAmbientMode(null)).toBe("kawarp");
   });
 });

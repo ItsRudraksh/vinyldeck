@@ -19,6 +19,8 @@ export type { ArtworkPalette } from "./artworkPalette";
 export type { RgbColor } from "./color";
 export type { DiscMaterialClass, PhysicalDiscProfile } from "./materialPhysics";
 
+export type PairedAmbientShader = "kawarp" | "caustics" | "shafts" | "beam" | "aurora";
+
 export type VinylPressingType =
   | "solid"
   | "marble"
@@ -148,65 +150,106 @@ const MODE_RECIPE = {
   dichroic: "dichroic-crystal",
 } as const satisfies Record<Exclude<VinylPressingMode, "auto">, VinylPressingRecipe>;
 
+/**
+ * Curated PBR material -> ambient lighting pairings so Auto Ambient showcases
+ * every procedural shader harmoniously alongside each vinyl craft.
+ */
+const PAIRED_AMBIENT_MAP: Record<VinylPressingRecipe, PairedAmbientShader> = {
+  "liquid-filled": "caustics",
+  "clear-tint": "caustics",
+  "holographic-cdr": "aurora",
+  "dichroic-crystal": "aurora",
+  "galaxy": "aurora",
+  "audiophile-black": "shafts",
+  "brushed-dubplate": "shafts",
+  "smoke-clear": "shafts",
+  "marble-blend": "kawarp",
+  "splatter": "kawarp",
+  "merge": "kawarp",
+  "pinwheel": "kawarp",
+  "frosted-glass": "kawarp",
+  "kintsugi-marble": "beam",
+  "stoneware-ceramic": "beam",
+  "opaque-solid": "beam",
+  "color-in-color": "beam",
+};
+
+export function getPairedAmbientMode(
+  recipe: VinylPressingRecipe | null | undefined,
+): PairedAmbientShader {
+  if (!recipe) return "kawarp";
+  return PAIRED_AMBIENT_MAP[recipe] ?? "kawarp";
+}
+
 type RecipePool = readonly [VinylPressingRecipe, number][];
 
+// All 17 vinyl crafts (16 selectable modes + opaque-solid) are represented
+// across the 8 artwork-characteristic pools, with each pool summing to 100.
 const RECIPE_POOLS = {
   darkNeutral: [
-    ["audiophile-black", 32],
-    ["brushed-dubplate", 24],
-    ["smoke-clear", 22],
+    ["audiophile-black", 26],
+    ["brushed-dubplate", 20],
+    ["smoke-clear", 18],
+    ["kintsugi-marble", 16],
     ["galaxy", 12],
-    ["stoneware-ceramic", 10],
+    ["stoneware-ceramic", 8],
   ],
   lightNeutral: [
-    ["marble-blend", 30],
-    ["frosted-glass", 26],
-    ["stoneware-ceramic", 22],
-    ["clear-tint", 22],
+    ["marble-blend", 24],
+    ["frosted-glass", 22],
+    ["stoneware-ceramic", 20],
+    ["clear-tint", 18],
+    ["dichroic-crystal", 16],
   ],
   grayNeutral: [
-    ["brushed-dubplate", 26],
-    ["marble-blend", 24],
-    ["stoneware-ceramic", 20],
-    ["smoke-clear", 16],
-    ["holographic-cdr", 14],
-  ],
-  darkHue: [
-    ["liquid-filled", 24],
-    ["smoke-clear", 22],
-    ["galaxy", 20],
-    ["marble-blend", 18],
-    ["color-in-color", 16],
-  ],
-  singleHue: [
-    ["liquid-filled", 22],
-    ["frosted-glass", 20],
-    ["opaque-solid", 20],
+    ["brushed-dubplate", 22],
     ["marble-blend", 20],
     ["stoneware-ceramic", 18],
+    ["smoke-clear", 16],
+    ["holographic-cdr", 8],
+    ["kintsugi-marble", 16],
+  ],
+  darkHue: [
+    ["liquid-filled", 20],
+    ["smoke-clear", 18],
+    ["galaxy", 18],
+    ["kintsugi-marble", 16],
+    ["marble-blend", 14],
+    ["color-in-color", 14],
+  ],
+  singleHue: [
+    ["liquid-filled", 20],
+    ["frosted-glass", 18],
+    ["opaque-solid", 18],
+    ["marble-blend", 18],
+    ["stoneware-ceramic", 14],
+    ["dichroic-crystal", 12],
   ],
   highContrast: [
-    ["liquid-filled", 24],
-    ["splatter", 22],
+    ["liquid-filled", 20],
+    ["splatter", 18],
     ["marble-blend", 20],
-    ["holographic-cdr", 18],
-    ["merge", 16],
+    ["holographic-cdr", 10],
+    ["merge", 18],
+    ["kintsugi-marble", 14],
   ],
   twoHue: [
-    ["liquid-filled", 22],
-    ["marble-blend", 20],
-    ["merge", 18],
-    ["frosted-glass", 16],
+    ["liquid-filled", 18],
+    ["marble-blend", 16],
+    ["merge", 16],
+    ["frosted-glass", 14],
+    ["dichroic-crystal", 14],
     ["splatter", 12],
-    ["pinwheel", 12],
+    ["pinwheel", 10],
   ],
   manyHue: [
-    ["liquid-filled", 22],
-    ["holographic-cdr", 20],
-    ["pinwheel", 18],
-    ["galaxy", 16],
+    ["liquid-filled", 20],
+    ["holographic-cdr", 10],
+    ["dichroic-crystal", 18],
+    ["pinwheel", 16],
+    ["galaxy", 14],
     ["splatter", 12],
-    ["marble-blend", 12],
+    ["marble-blend", 10],
   ],
 } as const satisfies Record<string, RecipePool>;
 
@@ -301,7 +344,11 @@ function preparePigments(
     recipe === "color-in-color" ||
     recipe === "frosted-glass" ||
     recipe === "liquid-filled";
-  const dark = recipe === "galaxy" || recipe === "smoke-clear" || recipe === "brushed-dubplate";
+  const dark =
+    recipe === "galaxy" ||
+    recipe === "smoke-clear" ||
+    recipe === "brushed-dubplate" ||
+    recipe === "kintsugi-marble";
   const primary = pigment(
     base,
     clear ? 0.46 : 0.34,
@@ -337,8 +384,26 @@ function pigment(
   lift: number,
   colorStrength: number,
 ): Oklab {
-  const scale = Math.min(colorStrength, 0.24 / Math.max(chroma(color), 0.001));
-  return { l: clamp(color.l + lift, min, max), a: color.a * scale, b: color.b * scale };
+  const nextL = clamp(color.l + lift, min, max);
+  const c = chroma(color);
+  const scale = Math.min(colorStrength, 0.24 / Math.max(c, 0.001));
+  let a = color.a * scale;
+  let b = color.b * scale;
+  if (c > 0.045 && nextL < 0.72) {
+    const deg = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+    if (deg >= 72 && deg <= 128) {
+      const darkFactor = clamp((0.72 - nextL) / 0.38, 0, 1);
+      const centerWeight = 1 - Math.abs(deg - 100) / 28;
+      const shiftRad = -(16 * darkFactor * clamp(centerWeight, 0.25, 1)) * (Math.PI / 180);
+      const cosS = Math.cos(shiftRad);
+      const sinS = Math.sin(shiftRad);
+      const na = a * cosS - b * sinS;
+      const nb = a * sinS + b * cosS;
+      a = na;
+      b = nb;
+    }
+  }
+  return { l: nextL, a, b };
 }
 
 function shaderMaterial(
@@ -352,7 +417,11 @@ function shaderMaterial(
     recipe === "frosted-glass" ||
     recipe === "liquid-filled";
   const smoke = recipe === "smoke-clear";
-  const shimmer = recipe === "galaxy" || recipe === "holographic-cdr" || clear;
+  const shimmer =
+    recipe === "galaxy" ||
+    recipe === "holographic-cdr" ||
+    recipe === "dichroic-crystal" ||
+    clear;
   const variance = seededUnit(hash ^ 0x91e10da5);
   return {
     recipeId,
@@ -361,21 +430,30 @@ function shaderMaterial(
         ? 0.82
         : recipe === "liquid-filled"
           ? 0.72
-          : clear
-            ? 0.62
-            : smoke
-              ? 0.44
-              : 0.03,
+          : recipe === "dichroic-crystal"
+            ? 0.66
+            : clear
+              ? 0.62
+              : smoke
+                ? 0.44
+                : 0.03,
     roughness:
       recipe === "stoneware-ceramic"
         ? 0.84
-        : recipe === "liquid-filled"
+        : recipe === "liquid-filled" || recipe === "dichroic-crystal"
           ? 0.12
           : clear
             ? 0.25
             : 0.38,
     grooveIntensity: recipe === "holographic-cdr" ? 0.28 : clear ? 0.75 : 0.73,
-    diffraction: recipe === "holographic-cdr" ? 0.95 : shimmer ? 0.22 : 0.11,
+    diffraction:
+      recipe === "holographic-cdr"
+        ? 0.95
+        : recipe === "dichroic-crystal"
+          ? 0.78
+          : shimmer
+            ? 0.22
+            : 0.11,
     rimAbsorption: clear || smoke ? 0.58 : 0.37,
     textureScale: 1 + variance * 0.45,
     splatterDensity: 0.48 + variance * 0.35,
@@ -386,11 +464,13 @@ function shaderMaterial(
         ? 0.78
         : recipe === "liquid-filled"
           ? 0.88
-          : clear
-            ? 0.66 + variance * 0.12
-            : smoke
-              ? 0.77
-              : 1,
+          : recipe === "dichroic-crystal"
+            ? 0.86
+            : clear
+              ? 0.66 + variance * 0.12
+              : smoke
+                ? 0.77
+                : 1,
   };
 }
 

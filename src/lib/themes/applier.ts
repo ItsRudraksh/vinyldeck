@@ -8,15 +8,17 @@ export type LegacyThemeId = ThemeId | "aurora" | "vapor" | "paper";
 
 /**
  * Procedural atmospheric room modes.
+ * - "auto": Automatically pairs the best ambient shader to the active vinyl craft
  * - "off": Quiet matte/architectural room
  * - "kawarp": Domain-warped velvet fluid (Apple Music / Kawarp aesthetic)
- * - "caustics": Optical refracted light webs across dark studio lacquer
+ * - "caustics": Optical refracted light webs across studio lacquer / sunlit water
  * - "shafts": Volumetric diagonal listening-room light shafts + micro-dust
  * - "beam": Classic album-art spot/wash glow
+ * - "aurora": Iridescent sweeping northern-light curtains
  */
-export type AmbientModeId = "off" | "kawarp" | "caustics" | "shafts" | "beam" | "aurora";
+export type AmbientModeId = "auto" | "off" | "kawarp" | "caustics" | "shafts" | "beam" | "aurora";
 
-export const ART_AMBIENT_MODE: AmbientModeId = "kawarp";
+export const ART_AMBIENT_MODE: AmbientModeId = "auto";
 export const THEME_IDS: ThemeId[] = ["noir", "glass"];
 
 export const THEME_LABELS: Record<ThemeId, string> = {
@@ -25,6 +27,7 @@ export const THEME_LABELS: Record<ThemeId, string> = {
 };
 
 export const AMBIENT_MODE_IDS: AmbientModeId[] = [
+  "auto",
   "off",
   "kawarp",
   "caustics",
@@ -34,6 +37,7 @@ export const AMBIENT_MODE_IDS: AmbientModeId[] = [
 ];
 
 export const AMBIENT_MODE_LABELS: Record<AmbientModeId, string> = {
+  auto: "Auto Paired",
   off: "Noir Minimal",
   kawarp: "Kawarp Fluid",
   caustics: "Optical Caustics",
@@ -43,6 +47,7 @@ export const AMBIENT_MODE_LABELS: Record<AmbientModeId, string> = {
 };
 
 export const AMBIENT_MODE_NOTES: Record<AmbientModeId, string> = {
+  auto: "Matches each vinyl craft",
   off: "Pure quiet shell",
   kawarp: "Domain-warped velvet fluid",
   caustics: "Refracted water-light webs",
@@ -96,6 +101,7 @@ export function isAmbientModeId(value: unknown): value is AmbientModeId {
 }
 
 export function normalizeAmbientMode(value: unknown): AmbientModeId {
+  if (value === "auto") return "auto";
   if (value === "off") return "off";
   if (value === "kawarp") return "kawarp";
   if (value === "aurora") return "aurora";

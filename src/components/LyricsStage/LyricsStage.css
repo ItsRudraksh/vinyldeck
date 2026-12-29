@@ -954,8 +954,7 @@
   --vocal-energy: 0;
   --vocal-grad: 0;
   --vocal-soft: 30;
-  --vocal-wdth: 100;
-  --beat-punch: 1;
+  --vocal-wdth: 102;
 }
 
 /* Variable font presets with audio-modulated optical/grade axes (zero reflow) */
@@ -1033,8 +1032,8 @@
   color: color-mix(in srgb, var(--ambient-primary, #f1efea) 18%, transparent);
   opacity: calc(0.28 + var(--vocal-energy, 0) * 0.24);
   filter: blur(8px);
-  transform: scale(calc(1.06 * var(--beat-punch, 1)));
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  transform: scale(1.06);
+  transition: opacity 280ms ease;
   pointer-events: none;
   user-select: none;
   z-index: 0;
@@ -1088,8 +1087,7 @@
   letter-spacing: -0.03em;
   color: var(--lyrics-word-lit);
   text-shadow: 0 12px 42px var(--lyrics-word-glow);
-  transform: scale(var(--beat-punch, 1));
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: none;
   background: transparent;
   border: none;
   display: flex;
@@ -1113,71 +1111,121 @@
 }
 
 
-/* ── v5 Kinetic Typography Choreography (Multi-Font 3D Motion Lockups) ── */
+/* ── v6 Kinetic Studio Choreography (Progressive Feathered Ink Sweep) ── */
 .lyrics-kinetic__hero-wrap {
   perspective: 900px;
 }
 
 .lyrics-kinetic__choreo {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.16em;
+  width: 100%;
+}
+
+.lyrics-kinetic__row {
+  display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: flex-start;
+  justify-content: center;
   column-gap: 0.28em;
-  row-gap: 0.14em;
-  transform-style: preserve-3d;
+  row-gap: 0.12em;
+}
+
+.lyrics-kinetic__plain {
+  display: inline-block;
+  color: var(--lyrics-word-lit);
 }
 
 .lyrics-kinetic__word {
+  --kinetic-ink-upcoming: rgba(255, 255, 255, 0.24);
+  --kinetic-ink-active: #ffffff;
+  --kinetic-ink-sung: rgba(255, 255, 255, 0.92);
+  --kinetic-glow: color-mix(in srgb, var(--ui-accent, #ffffff) 42%, rgba(255, 255, 255, 0.28));
+
   display: inline-block;
   transform-origin: 50% 85%;
-  will-change: transform, opacity;
-  transition: color 220ms ease, text-shadow 220ms ease, transform 220ms ease;
+  font-style: normal;
+  text-transform: none;
+  will-change: transform, background-image;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease,
+    color 200ms ease,
+    filter 220ms ease;
 }
 
-.lyrics-kinetic__word--editorial {
-  font-family: "Fraunces", "Instrument Serif", Georgia, serif;
+[data-theme="glass"] .lyrics-kinetic__word {
+  --kinetic-ink-upcoming: rgba(20, 20, 24, 0.22);
+  --kinetic-ink-active: #141418;
+  --kinetic-ink-sung: rgba(20, 20, 24, 0.90);
+  --kinetic-glow: color-mix(in srgb, var(--ui-accent, #0070d9) 26%, transparent);
+}
+
+/* 1. Upcoming word: softly veiled, never pre-highlighted */
+.lyrics-kinetic__word[data-word-state="upcoming"] {
+  background-image: none;
+  color: var(--kinetic-ink-upcoming);
+  -webkit-text-fill-color: var(--kinetic-ink-upcoming);
+  transform: translate3d(0, 2.5px, 0) scale(0.985);
+}
+
+/* 2. Active word: feathered left-to-right ink sweep driven by 60fps --word-progress */
+.lyrics-kinetic__word[data-word-state="active"] {
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(
+    to right,
+    var(--kinetic-ink-active) 0%,
+    var(--kinetic-ink-active) max(0%, calc(var(--word-progress, 0%) - 6%)),
+    var(--kinetic-ink-upcoming) min(100%, calc(var(--word-progress, 0%) + 10%)),
+    var(--kinetic-ink-upcoming) 100%
+  );
+  transform: translate3d(0, -2.5px, 0) scale(1.032);
+}
+
+/* Sustained vocal glow (only on words >= 460ms so fast rap/verses stay crisp) */
+.lyrics-kinetic__word[data-word-state="active"][data-sustain="true"] {
+  filter: drop-shadow(0 0 14px var(--kinetic-glow));
+}
+
+/* 3. Sung word: settled crisp ink with calm geometry */
+.lyrics-kinetic__word[data-word-state="past"] {
+  background-image: none;
+  color: var(--kinetic-ink-sung);
+  -webkit-text-fill-color: var(--kinetic-ink-sung);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.lyrics-kinetic__word--bg {
   font-style: italic;
-  font-weight: 600;
-  font-size: 1.18em;
-  letter-spacing: -0.02em;
-  color: color-mix(in srgb, var(--text) 82%, var(--ui-accent) 18%);
-  text-shadow:
-    -1.5px 0 0 rgba(95, 215, 255, calc(0.18 + var(--vocal-energy, 0) * 0.38)),
-    1.5px 0 0 rgba(255, 115, 195, calc(0.16 + var(--vocal-energy, 0) * 0.34)),
-    0 8px 34px color-mix(in srgb, var(--ui-accent) 34%, transparent);
-}
-
-.lyrics-kinetic__word--wide {
-  font-family: "Syne", "Roboto Flex", var(--font-display, sans-serif);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 0.88em;
-  opacity: 0.92;
-}
-
-.lyrics-kinetic__word.lyrics-word[data-state="active"] {
-  transform: scale(calc(1.03 + var(--vocal-energy, 0) * 0.05));
-  text-shadow:
-    -2px 0 0 rgba(90, 220, 255, calc(0.24 + var(--vocal-energy, 0) * 0.45)),
-    2px 0 0 rgba(255, 120, 200, calc(0.22 + var(--vocal-energy, 0) * 0.40)),
-    0 10px 38px color-mix(in srgb, var(--ui-accent) 44%, transparent);
+  font-weight: 500;
+  font-size: 0.78em;
+  opacity: 0.78;
 }
 
 .lyrics-kinetic__translation {
-  flex-basis: 100%;
-  margin-top: 0.65rem;
-  font-family: var(--font-sans, sans-serif);
-  font-size: 0.42em;
+  margin-top: 0.72rem;
+  max-width: 88%;
+  font-family: var(--font-body, "Inter"), system-ui, sans-serif;
+  font-size: 0.38em;
+  font-style: italic;
   font-weight: 450;
-  letter-spacing: 0.01em;
-  opacity: 0.72;
+  line-height: 1.45;
+  letter-spacing: 0.005em;
+  color: var(--ui-text-secondary);
+  opacity: 0.78;
+  text-shadow: none;
 }
 
-[data-theme="glass"] .lyrics-kinetic__word--editorial {
-  color: color-mix(in srgb, var(--text) 76%, var(--ui-accent) 24%);
-  text-shadow:
-    -1px 0 0 rgba(0, 140, 235, 0.22),
-    1px 0 0 rgba(225, 65, 145, 0.18);
+.lyrics-stage[data-motion="calm"] .lyrics-kinetic__word[data-word-state="active"] {
+  background-image: none;
+  color: var(--kinetic-ink-active);
+  -webkit-text-fill-color: var(--kinetic-ink-active);
+  transform: none;
+  filter: none;
 }

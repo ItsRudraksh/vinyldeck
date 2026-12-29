@@ -934,6 +934,78 @@ export function parseLrcLyrics(
   };
 }
 
+
+// ── KuGou KRC Word-Synced Parser ─────────────────────────────
+// Format: [lineStartMs,lineDurMs]<wordOffsetMs,wordDurMs,0>word...
+
+export function parseKrcLyrics(
+  krc: string,
+  trackKey: string,
+  provider: LyricsProvider = "kugou",
+): LyricsDocument | null {
+  if (!krc || typeof krc !== "string") return null;
+
+  const rawLines = krc.split(/\r?\n/);
+  const parsed: LyricLine[] = [];
+  let hasWordTimings = false;
+
+  for (const raw of rawLines) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    const lineMatch = trimmed.match(/^\[(\d+),(\d+)\](.*)$/);
+    if (!lineMatch) continue;
+
+    const lineStartMs = Number(lineMatch[1]);
+    const lineDurMs = Number(lineMatch[2]);
+    const body = lineMatch[3];
+    if (!Number.isFinite(lineStartMs) || !body) continue;
+
+    const wordRegex = /<(\d+),(\d+),\d+>([^<]*)/g;
+    const words: LyricWord[] = [];
+    let fullText = "";
+
+    for (const m of body.matchAll(wordRegex)) {
+      const offsetMs = Number(m[1]);
+      const durMs = Number(m[2]);
+      const chunk = m[3] ?? "";
+      if (!chunk) continue;
+      fullText += chunk;
+      if (chunk.trim()) {
+        const wStart = lineStartMs + (Number.isFinite(offsetMs) ? offsetMs : 0);
+        const wEnd = wStart + Math.max(80, Number.isFinite(durMs) ? durMs : DEFAULT_WORD_DURATION_MS);
+        words.push({ text: chunk, startMs: wStart, endMs: wEnd });
+      }
+    }
+
+    const cleanText = fullText.replace(/\s{2,}/g, " ").trim();
+    if (!cleanText) continue;
+
+    if (words.length > 0) {
+      hasWordTimings = true;
+    }
+
+    parsed.push({
+      id: `krc-${parsed.length}-${lineStartMs}`,
+      startMs: lineStartMs,
+      endMs: lineStartMs + Math.max(300, Number.isFinite(lineDurMs) ? lineDurMs : DEFAULT_LINE_DURATION_MS),
+      text: cleanText,
+      words: words.length > 0 ? finalizeWords(words, lineStartMs, lineDurMs) : undefined,
+    });
+  }
+
+  if (parsed.length === 0) return null;
+
+  const finalized = finalizeLines(parsed);
+  return {
+    kind: hasWordTimings ? "word" : "line",
+    provider,
+    lines: finalized,
+    trackKey,
+    hasNonLatinScript: hasNonLatinScript(finalized),
+  };
+}
+
 // ── Google Translate GTX Single-Line Enrichment Parser ───────
 
 export interface GtxSingleLineResult {

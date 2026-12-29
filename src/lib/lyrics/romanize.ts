@@ -210,189 +210,399 @@ function romanizeKanaRun(run: string): string {
   return out;
 }
 
-// ── 3. Punjabi Gurmukhi (Phonetic Latin) ─────────────────────
+// ── 3. Punjabi Gurmukhi (Natural Phonetic Punglish) ──────────
+// Handles BOTH precomposed NFC (\u0A33, \u0A36, \u0A59, \u0A5A, \u0A5B, \u0A5E)
+// and decomposed NFD (base + \u0A3C nukta) — critical because Unicode's
+// Composition Exclusion Table leaves \u0A33 (ਲ਼) decomposed in NFC!
+// Also implements Addak gemination, Tippi/Bindi labial assimilation (ਕੰਮ -> kamm),
+// Gurmukhi digits (੦-੯ -> 0-9), medial schwa deletion, and vowel-run polish.
+
+const GURMUKHI_DIGITS: Record<string, string> = {
+  "\u0A66": "0", "\u0A67": "1", "\u0A68": "2", "\u0A69": "3", "\u0A6A": "4",
+  "\u0A6B": "5", "\u0A6C": "6", "\u0A6D": "7", "\u0A6E": "8", "\u0A6F": "9",
+};
 
 const GURMUKHI_VOWELS: Record<string, string> = {
-  ਅ: "a", ਆ: "aa", ਇ: "i", ਈ: "ee", ਉ: "u", ਊ: "oo",
-  ਏ: "e", ਐ: "ai", ਓ: "o", ਔ: "au", ੲ: "i", ੳ: "u",
+  "\u0A05": "a",  // ਅ
+  "\u0A06": "aa", // ਆ
+  "\u0A07": "i",  // ਇ
+  "\u0A08": "ee", // ਈ
+  "\u0A09": "u",  // ਉ
+  "\u0A0A": "oo", // ਊ
+  "\u0A0F": "e",  // ਏ
+  "\u0A10": "ai", // ਐ
+  "\u0A13": "o",  // ਓ
+  "\u0A14": "au", // ਔ
 };
+
+const GURMUKHI_CARRIERS = new Set(["\u0A72", "\u0A73"]); // ੲ (Iri), ੳ (Ura)
 
 const GURMUKHI_CONSONANTS: Record<string, string> = {
-  ਸ: "s", ਹ: "h",
-  ਕ: "k", ਖ: "kh", ਗ: "g", ਘ: "gh", ਙ: "ng",
-  ਚ: "ch", ਛ: "chh", ਜ: "j", ਝ: "jh", ਞ: "ny",
-  ਟ: "t", ਠ: "th", ਡ: "d", ਢ: "dh", ਣ: "n",
-  ਤ: "t", ਥ: "th", ਦ: "d", ਧ: "dh", ਨ: "n",
-  ਪ: "p", ਫ: "ph", ਬ: "b", ਭ: "bh", ਮ: "m",
-  ਯ: "y", ਰ: "r", ਲ: "l", ਵ: "v", ੜ: "r",
-  ਸ਼: "sh", ਖ਼: "kh", ਗ਼: "gh", ਜ਼: "z", ਫ਼: "f", ਲ਼: "l",
-};
-
-const GURMUKHI_MATRAS: Record<string, string> = {
-  "ਾ": "aa", "ਿ": "i", "ੀ": "ee", "ੁ": "u", "ੂ": "oo",
-  "ੇ": "e", "ੈ": "ai", "ੋ": "o", "ੌ": "au",
+  "\u0A38": "s",  "\u0A39": "h",
+  "\u0A15": "k",  "\u0A16": "kh", "\u0A17": "g",  "\u0A18": "gh", "\u0A19": "ng",
+  "\u0A1A": "ch", "\u0A1B": "chh","\u0A1C": "j",  "\u0A1D": "jh", "\u0A1E": "ny",
+  "\u0A1F": "t",  "\u0A20": "th", "\u0A21": "d",  "\u0A22": "dh", "\u0A23": "n",
+  "\u0A24": "t",  "\u0A25": "th", "\u0A26": "d",  "\u0A27": "dh", "\u0A28": "n",
+  "\u0A2A": "p",  "\u0A2B": "ph", "\u0A2C": "b",  "\u0A2D": "bh", "\u0A2E": "m",
+  "\u0A2F": "y",  "\u0A30": "r",  "\u0A32": "l",  "\u0A35": "v",  "\u0A5C": "r",
+  // Precomposed nukta consonants (explicit hex escapes so NFC/NFD never diverge)
+  "\u0A33": "l",  // ਲ਼ (LLA)
+  "\u0A36": "sh", // ਸ਼ (SHA)
+  "\u0A59": "kh", // ਖ਼ (KHHA)
+  "\u0A5A": "gh", // ਗ਼ (GHHA)
+  "\u0A5B": "z",  // ਜ਼ (ZA)
+  "\u0A5E": "f",  // ਫ਼ (FA)
 };
 
 const GURMUKHI_NUKTA_BASE: Record<string, string> = {
-  ਸ: "sh", ਖ: "kh", ਗ: "gh", ਜ: "z", ਫ: "f", ਲ: "l",
+  "\u0A38": "sh", // ਸ + ਼
+  "\u0A16": "kh", // ਖ + ਼
+  "\u0A17": "gh", // ਗ + ਼
+  "\u0A1C": "z",  // ਜ + ਼
+  "\u0A2B": "f",  // ਫ + ਼
+  "\u0A32": "l",  // ਲ + ਼
+  "\u0A15": "q",  // ਕ + ਼ (occasional loanwords)
 };
 
+const GURMUKHI_LABIALS = new Set(["\u0A2A", "\u0A2B", "\u0A2C", "\u0A2D", "\u0A2E"]);
+
+const GURMUKHI_MATRAS: Record<string, string> = {
+  "\u0A3E": "aa", // ਾ
+  "\u0A3F": "i",  // ਿ
+  "\u0A40": "ee", // ੀ
+  "\u0A41": "u",  // ੁ
+  "\u0A42": "oo", // ੂ
+  "\u0A47": "e",  // ੇ
+  "\u0A48": "ai", // ੈ
+  "\u0A4B": "o",  // ੋ
+  "\u0A4C": "au", // ੌ
+};
+
+interface IndicSyllable {
+  kind: "cons" | "vowel" | "raw";
+  onset: string;
+  vowel: string;       // "" if explicit virama/none, "a" if inherent schwa
+  inherent: boolean;   // true when vowel === "a" came from inherent schwa
+  nasal: string;       // "" | "n" | "m"
+  geminate: boolean;
+  virama: boolean;
+}
+
 function romanizeGurmukhiWord(word: string): string {
-  const chars = Array.from(word);
-  let out = "";
+  // Normalize to NFD so base + \u0A3C is uniform, while also retaining fallback map for NFC.
+  const chars = Array.from(word.normalize("NFD"));
+  const units: IndicSyllable[] = [];
   let geminateNext = false;
 
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i];
 
-    // Addak (ੱ): doubles following consonant
+    // Ek Onkar
+    if (ch === "\u0A74") {
+      units.push({ kind: "raw", onset: "Ik Onkar", vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
+      continue;
+    }
+
+    // Gurmukhi digits (੦-੯ -> 0-9)
+    if (GURMUKHI_DIGITS[ch]) {
+      units.push({ kind: "raw", onset: GURMUKHI_DIGITS[ch], vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
+      geminateNext = false;
+      continue;
+    }
+
+    // Addak (ੱ): geminates following consonant
     if (ch === "\u0A71") {
       geminateNext = true;
       continue;
     }
 
-    // Bindi (ਂ) / Tippi (ੰ): nasalization
-    if (ch === "\u0A02" || ch === "\u0A70") {
-      out += "n";
+    // Udaat / stray Nukta / Virama: ignore silently
+    if (ch === "\u0A51" || ch === "\u0A3C") {
       continue;
     }
 
-    if (GURMUKHI_VOWELS[ch]) {
-      out += GURMUKHI_VOWELS[ch];
+    // Yakash (ੵ): subjoined y
+    if (ch === "\u0A75") {
+      units.push({ kind: "raw", onset: "y", vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
+      continue;
+    }
+
+    // Visarga (ਃ)
+    if (ch === "\u0A03") {
+      units.push({ kind: "raw", onset: "h", vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
+      continue;
+    }
+
+    // Tippi (ੰ) / Bindi (ਂ) / Adak Bindi (ਁ): nasalization with labial assimilation
+    if (ch === "\u0A01" || ch === "\u0A02" || ch === "\u0A70") {
+      const nextCh = chars[i + 1];
+      const nasalChar = nextCh && GURMUKHI_LABIALS.has(nextCh) ? "m" : "n";
+      const prev = units[units.length - 1];
+      if (prev && prev.kind !== "raw" && !prev.nasal) {
+        prev.nasal = nasalChar;
+      } else {
+        units.push({ kind: "raw", onset: nasalChar, vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
+      }
+      continue;
+    }
+
+    // Vowel carriers ੲ (Iri) / ੳ (Ura): consume following matra
+    if (GURMUKHI_CARRIERS.has(ch)) {
+      const next = chars[i + 1];
+      if (next && GURMUKHI_MATRAS[next]) {
+        units.push({ kind: "vowel", onset: "", vowel: GURMUKHI_MATRAS[next], inherent: false, nasal: "", geminate: false, virama: false });
+        i += 1;
+      } else {
+        units.push({ kind: "vowel", onset: "", vowel: ch === "\u0A72" ? "i" : "u", inherent: false, nasal: "", geminate: false, virama: false });
+      }
       geminateNext = false;
       continue;
     }
 
+    // Independent vowels
+    if (GURMUKHI_VOWELS[ch]) {
+      units.push({ kind: "vowel", onset: "", vowel: GURMUKHI_VOWELS[ch], inherent: false, nasal: "", geminate: false, virama: false });
+      geminateNext = false;
+      continue;
+    }
+
+    // Consonants (with optional combining nukta \u0A3C)
     if (GURMUKHI_CONSONANTS[ch]) {
       let cons = GURMUKHI_CONSONANTS[ch];
-      // Check combining nukta (਼)
-      if (chars[i + 1] === "\u0A3C" && GURMUKHI_NUKTA_BASE[ch]) {
-        cons = GURMUKHI_NUKTA_BASE[ch];
+      if (chars[i + 1] === "\u0A3C") {
+        if (GURMUKHI_NUKTA_BASE[ch]) {
+          cons = GURMUKHI_NUKTA_BASE[ch];
+        }
         i += 1;
-      }
-
-      if (geminateNext) {
-        out += cons[0];
-        geminateNext = false;
       }
 
       const next = chars[i + 1];
       if (next && GURMUKHI_MATRAS[next]) {
-        out += cons + GURMUKHI_MATRAS[next];
+        units.push({ kind: "cons", onset: cons, vowel: GURMUKHI_MATRAS[next], inherent: false, nasal: "", geminate: geminateNext, virama: false });
         i += 1;
       } else if (next === "\u0A4D") {
-        // Virama / halant suppresses inherent 'a'
-        out += cons;
+        units.push({ kind: "cons", onset: cons, vowel: "", inherent: false, nasal: "", geminate: geminateNext, virama: true });
         i += 1;
       } else {
-        // Inherent 'a' except at word-final position (schwa deletion)
-        const isLastPhonetic =
-          i === chars.length - 1 ||
-          (i === chars.length - 2 &&
-            (chars[i + 1] === "\u0A02" || chars[i + 1] === "\u0A70"));
-        out += isLastPhonetic ? cons : `${cons}a`;
+        units.push({ kind: "cons", onset: cons, vowel: "a", inherent: true, nasal: "", geminate: geminateNext, virama: false });
       }
+      geminateNext = false;
       continue;
     }
 
+    // Standalone matra
     if (GURMUKHI_MATRAS[ch]) {
-      out += GURMUKHI_MATRAS[ch];
+      units.push({ kind: "vowel", onset: "", vowel: GURMUKHI_MATRAS[ch], inherent: false, nasal: "", geminate: false, virama: false });
       continue;
     }
 
-    out += ch;
+    // Devanagari/Gurmukhi danda
+    if (ch === "\u0964" || ch === "\u0965") {
+      units.push({ kind: "raw", onset: ".", vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
+      continue;
+    }
+
+    units.push({ kind: "raw", onset: ch, vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
   }
 
-  return out;
+  // Apply natural Punjabi schwa deletion (word-final + medial V C a C V -> V C C V)
+  applyIndicSchwaDeletion(units);
+
+  let out = "";
+  for (let u = 0; u < units.length; u++) {
+    const unit = units[u];
+    if (unit.kind === "raw") {
+      out += unit.onset;
+      continue;
+    }
+    if (unit.geminate && unit.onset) {
+      out += unit.onset[0];
+    }
+    out += unit.onset + unit.vowel + unit.nasal;
+  }
+
+  return polishIndicRomanization(out);
 }
 
-// ── 4. Hindi Devanagari (Phonetic Latin) ─────────────────────
+// ── 4. Hindi Devanagari (Natural Phonetic Hinglish) ──────────
+
+const DEVA_DIGITS: Record<string, string> = {
+  "\u0966": "0", "\u0967": "1", "\u0968": "2", "\u0969": "3", "\u096A": "4",
+  "\u096B": "5", "\u096C": "6", "\u096D": "7", "\u096E": "8", "\u096F": "9",
+};
 
 const DEVA_VOWELS: Record<string, string> = {
-  अ: "a", आ: "aa", इ: "i", ई: "ee", उ: "u", ऊ: "oo",
-  ऋ: "ri", ए: "e", ऐ: "ai", ओ: "o", औ: "au", ऑ: "o",
+  "\u0905": "a",  "\u0906": "aa", "\u0907": "i",  "\u0908": "ee",
+  "\u0909": "u",  "\u090A": "oo", "\u090B": "ri", "\u090F": "e",
+  "\u0910": "ai", "\u0913": "o",  "\u0914": "au", "\u0911": "o",
 };
 
 const DEVA_CONSONANTS: Record<string, string> = {
-  क: "k", ख: "kh", ग: "g", घ: "gh", ङ: "ng",
-  च: "ch", छ: "chh", ज: "j", झ: "jh", ञ: "ny",
-  ट: "t", ठ: "th", ड: "d", ढ: "dh", ण: "n",
-  त: "t", थ: "th", द: "d", ध: "dh", न: "n",
-  प: "p", फ: "ph", ब: "b", भ: "bh", म: "m",
-  य: "y", र: "r", ल: "l", व: "v",
-  श: "sh", ष: "sh", स: "s", ह: "h", ळ: "l",
-  क़: "q", ख़: "kh", ग़: "gh", ज़: "z", ड़: "r", ढ़: "rh", फ़: "f",
+  "\u0915": "k",  "\u0916": "kh", "\u0917": "g",  "\u0918": "gh", "\u0919": "ng",
+  "\u091A": "ch", "\u091B": "chh","\u091C": "j",  "\u091D": "jh", "\u091E": "ny",
+  "\u091F": "t",  "\u0920": "th", "\u0921": "d",  "\u0922": "dh", "\u0923": "n",
+  "\u0924": "t",  "\u0925": "th", "\u0926": "d",  "\u0927": "dh", "\u0928": "n",
+  "\u092A": "p",  "\u092B": "ph", "\u092C": "b",  "\u092D": "bh", "\u092E": "m",
+  "\u092F": "y",  "\u0930": "r",  "\u0932": "l",  "\u0935": "v",
+  "\u0936": "sh", "\u0937": "sh", "\u0938": "s",  "\u0939": "h",  "\u0933": "l",
+  // Precomposed nukta consonants
+  "\u0958": "q",  "\u0959": "kh", "\u095A": "gh", "\u095B": "z",
+  "\u095C": "r",  "\u095D": "rh", "\u095E": "f",  "\u095F": "y",
+  "\u0929": "n",  "\u0931": "r",  "\u0934": "l",
 };
 
 const DEVA_NUKTA_BASE: Record<string, string> = {
-  क: "q", ख: "kh", ग: "gh", ज: "z", ड: "r", ढ: "rh", फ: "f",
+  "\u0915": "q",  "\u0916": "kh", "\u0917": "gh", "\u091C": "z",
+  "\u0921": "r",  "\u0922": "rh", "\u092B": "f",  "\u092F": "y",
+  "\u0928": "n",  "\u0930": "r",  "\u0933": "l",
 };
 
+const DEVA_LABIALS = new Set(["\u092A", "\u092B", "\u092C", "\u092D", "\u092E"]);
+
 const DEVA_MATRAS: Record<string, string> = {
-  "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo",
-  "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o",
+  "\u093E": "aa", "\u093F": "i",  "\u0940": "ee", "\u0941": "u",
+  "\u0942": "oo", "\u0943": "ri", "\u0947": "e",  "\u0948": "ai",
+  "\u094B": "o",  "\u094C": "au", "\u0949": "o",
 };
 
 function romanizeDevanagariWord(word: string): string {
-  const chars = Array.from(word);
-  let out = "";
+  const chars = Array.from(word.normalize("NFD"));
+  const units: IndicSyllable[] = [];
 
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i];
 
+    if (DEVA_DIGITS[ch]) {
+      units.push({ kind: "raw", onset: DEVA_DIGITS[ch], vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
+      continue;
+    }
+
+    if (ch === "\u093C") {
+      continue;
+    }
+
     if (ch === "\u0902" || ch === "\u0901") {
-      // Anusvara / Chandrabindu
-      out += "n";
+      const nextCh = chars[i + 1];
+      const nasalChar = nextCh && DEVA_LABIALS.has(nextCh) ? "m" : "n";
+      const prev = units[units.length - 1];
+      if (prev && prev.kind !== "raw" && !prev.nasal) {
+        prev.nasal = nasalChar;
+      } else {
+        units.push({ kind: "raw", onset: nasalChar, vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
+      }
       continue;
     }
+
     if (ch === "\u0903") {
-      out += "h";
+      units.push({ kind: "raw", onset: "h", vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
       continue;
     }
-    if (ch === "।") {
-      out += ".";
+
+    if (ch === "\u0964" || ch === "\u0965") {
+      units.push({ kind: "raw", onset: ".", vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
       continue;
     }
 
     if (DEVA_VOWELS[ch]) {
-      out += DEVA_VOWELS[ch];
+      units.push({ kind: "vowel", onset: "", vowel: DEVA_VOWELS[ch], inherent: false, nasal: "", geminate: false, virama: false });
       continue;
     }
 
     if (DEVA_CONSONANTS[ch]) {
       let cons = DEVA_CONSONANTS[ch];
-      if (chars[i + 1] === "\u093C" && DEVA_NUKTA_BASE[ch]) {
-        cons = DEVA_NUKTA_BASE[ch];
+      if (chars[i + 1] === "\u093C") {
+        if (DEVA_NUKTA_BASE[ch]) {
+          cons = DEVA_NUKTA_BASE[ch];
+        }
         i += 1;
       }
 
       const next = chars[i + 1];
       if (next && DEVA_MATRAS[next]) {
-        out += cons + DEVA_MATRAS[next];
+        units.push({ kind: "cons", onset: cons, vowel: DEVA_MATRAS[next], inherent: false, nasal: "", geminate: false, virama: false });
         i += 1;
       } else if (next === "\u094D") {
-        // Halant / virama
-        out += cons;
+        units.push({ kind: "cons", onset: cons, vowel: "", inherent: false, nasal: "", geminate: false, virama: true });
         i += 1;
       } else {
-        const isLastPhonetic =
-          i === chars.length - 1 ||
-          (i === chars.length - 2 &&
-            (chars[i + 1] === "\u0902" || chars[i + 1] === "\u0901"));
-        out += isLastPhonetic ? cons : `${cons}a`;
+        units.push({ kind: "cons", onset: cons, vowel: "a", inherent: true, nasal: "", geminate: false, virama: false });
       }
       continue;
     }
 
     if (DEVA_MATRAS[ch]) {
-      out += DEVA_MATRAS[ch];
+      units.push({ kind: "vowel", onset: "", vowel: DEVA_MATRAS[ch], inherent: false, nasal: "", geminate: false, virama: false });
       continue;
     }
 
-    out += ch;
+    units.push({ kind: "raw", onset: ch, vowel: "", inherent: false, nasal: "", geminate: false, virama: false });
   }
 
-  return out;
+  applyIndicSchwaDeletion(units);
+
+  let out = "";
+  for (const unit of units) {
+    if (unit.kind === "raw") {
+      out += unit.onset;
+    } else {
+      out += unit.onset + unit.vowel + unit.nasal;
+    }
+  }
+  return polishIndicRomanization(out);
+}
+
+/**
+ * Rule-based Punjabi/Hindi schwa deletion:
+ *   1. Drop word-final inherent 'a' (unless monosyllabic bare consonant or after virama cluster).
+ *   2. Delete medial inherent 'a' in V C a C V -> V C C V when safe (no 3-consonant pileup).
+ */
+function applyIndicSchwaDeletion(units: IndicSyllable[]): void {
+  const phoneticIndices: number[] = [];
+  for (let i = 0; i < units.length; i++) {
+    if (units[i].kind !== "raw") phoneticIndices.push(i);
+  }
+  if (phoneticIndices.length <= 1) return;
+
+  // 1. Word-final inherent schwa drop
+  const lastIdx = phoneticIndices[phoneticIndices.length - 1];
+  const last = units[lastIdx];
+  const prevOfLast = phoneticIndices.length >= 2 ? units[phoneticIndices[phoneticIndices.length - 2]] : null;
+  if (last.kind === "cons" && last.inherent && (!prevOfLast || !prevOfLast.virama)) {
+    last.vowel = "";
+    last.inherent = false;
+  }
+
+  // 2. Medial schwa syncope (left-to-right with consonant-cluster protection)
+  for (let p = 1; p < phoneticIndices.length - 1; p++) {
+    const prev = units[phoneticIndices[p - 1]];
+    const cur = units[phoneticIndices[p]];
+    const next = units[phoneticIndices[p + 1]];
+
+    if (cur.kind !== "cons" || !cur.inherent || cur.nasal || cur.geminate) {
+      continue;
+    }
+    // Require previous syllable to actually have a vowel and not be a virama cluster
+    const prevHasVowel = prev.vowel.length > 0 && !prev.virama;
+    // Require next syllable to be a consonant with an explicit full vowel (matra or surviving vowel)
+    const nextHasFullVowel = next.kind === "cons" && next.vowel.length > 0 && !next.geminate;
+    if (prevHasVowel && nextHasFullVowel && !prev.nasal) {
+      cur.vowel = "";
+      cur.inherent = false;
+    }
+  }
+}
+
+/**
+ * Light phonetic polish so Punjabi/Hindi lyrics read like natural Punglish/Hinglish
+ * instead of stiff doubled vowel chains (e.g., aaleeaan -> aaliyan, karda, laggdi).
+ */
+function polishIndicRomanization(raw: string): string {
+  return raw
+    .replace(/eeaan\b/g, "iyan")
+    .replace(/eeaa\b/g, "iya")
+    .replace(/eeaan/g, "iyan")
+    .replace(/eee+/g, "ee")
+    .replace(/aaa+/g, "aa");
 }
 
 // ── Unified Offline Romanizer Entry Point ────────────────────

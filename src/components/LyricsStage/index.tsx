@@ -74,6 +74,51 @@ interface SpringScrollState {
   active: boolean;
 }
 
+/**
+ * Balances a lyric line's timed words into 1–3 breath-group rows with zero
+ * orphan trailing words and zero runtime layout shift.
+ */
+function chunkKineticBreathGroups<T extends { text: string }>(
+  items: Array<{ word: T; idx: number }>,
+  maxWordsPerRow = 6,
+): Array<Array<{ word: T; idx: number }>> {
+  const n = items.length;
+  if (n <= 6) return [items];
+  const rowCount = Math.min(3, Math.ceil(n / maxWordsPerRow));
+  const totalChars = items.reduce((acc, it) => acc + it.word.text.trim().length + 1, 0);
+  const targetChars = totalChars / rowCount;
+
+  const dp = Array.from({ length: n + 1 }, () => Infinity);
+  const prev = Array.from({ length: n + 1 }, () => -1);
+  dp[0] = 0;
+
+  for (let i = 1; i <= n; i++) {
+    for (let j = Math.max(0, i - maxWordsPerRow - 2); j < i; j++) {
+      const count = i - j;
+      let len = 0;
+      for (let k = j; k < i; k++) {
+        len += items[k].word.text.trim().length + 1;
+      }
+      let cost = (len - targetChars) ** 2;
+      if (count === 1 && n > 2) cost += 5000;
+      if (j > 0 && /[,;:—–]$/.test(items[j - 1].word.text.trim())) {
+        cost -= 380;
+      }
+      if (dp[j] + cost < dp[i]) {
+        dp[i] = dp[j] + cost;
+        prev[i] = j;
+      }
+    }
+  }
+
+  const rows: Array<Array<{ word: T; idx: number }>> = [];
+  for (let cur = n; cur > 0; cur = prev[cur]) {
+    if (prev[cur] < 0) break;
+    rows.unshift(items.slice(prev[cur], cur));
+  }
+  return rows.length > 0 ? rows : [items];
+}
+
 export function LyricsStage({
   layout,
   fontFamily,
@@ -821,9 +866,9 @@ export function LyricsStage({
           </AnimatePresence>
         </div>
       ) : layout === "kinetic" ? (
-        /* ── Kinetic Poster Mode (sculptural editorial typography in motion) ── */
+        /* ── Kinetic Studio Mode (progressive ink-sweep choreography, zero pre-highlight) ── */
         <div className="lyrics-kinetic" aria-live="off">
-          {/* Oversized background echo typography */}
+          {/* Subtle atmospheric echo typography */}
           {activeKineticLine && !activeKineticLine.isInterlude && (
             <div className="lyrics-kinetic__echo" aria-hidden="true">
               {useRomanizedWords && activeKineticLine.romanized
@@ -843,7 +888,7 @@ export function LyricsStage({
             )}
           </div>
 
-          {/* Center hero kinetic line with directional mask & spring punch */}
+          {/* Center hero kinetic line with progressive word-by-word ink sweep */}
           <div className="lyrics-kinetic__hero-wrap">
             <AnimatePresence mode="wait" initial={false}>
               {activeKineticLine && (
@@ -860,129 +905,123 @@ export function LyricsStage({
                     .join(" ")}
                   initial={
                     expressiveMotion
-                      ? {
-                          opacity: 0,
-                          y: 26,
-                          scale: 0.92,
-                          filter: "blur(6px)",
-                        }
+                      ? { opacity: 0, y: 18, scale: 0.97, filter: "blur(4px)" }
                       : false
                   }
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    filter: "blur(0px)",
-                  }}
+                  animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
                   exit={
                     expressiveMotion
-                      ? {
-                          opacity: 0,
-                          y: -22,
-                          scale: 1.04,
-                          filter: "blur(5px)",
-                        }
+                      ? { opacity: 0, y: -16, scale: 1.015, filter: "blur(4px)" }
                       : { opacity: 0 }
                   }
                   transition={
                     expressiveMotion
-                      ? {
-                          type: "spring",
-                          stiffness: 240,
-                          damping: 26,
-                          mass: 0.85,
-                        }
+                      ? { type: "spring", stiffness: 200, damping: 28, mass: 1.0 }
                       : { duration: 0 }
                   }
                   onClick={(event) => handleLineClick(activeKineticLine, event)}
                 >
                   {(() => {
                     if (activeKineticLine.isInterlude) {
-                      return renderLineContent(activeKineticLine, activeKineticIdx, true, true);
+                      return renderInterludeDots(activeKineticIdx, true);
                     }
-                    const displayText =
-                      useRomanizedWords && activeKineticLine.romanized
-                        ? activeKineticLine.romanized
-                        : activeKineticLine.text;
-                    if (hasComplexLigatureScript(displayText)) {
-                      return renderLineContent(activeKineticLine, activeKineticIdx, true, true);
-                    }
-                    const rawWords = displayText.trim().split(/\s+/).filter(Boolean);
-                    if (rawWords.length <= 1) {
-                      return renderLineContent(activeKineticLine, activeKineticIdx, true, true);
-                    }
-                    // Pick the most prominent emphasis word (longest word >= 4 chars, preferring later cadence)
-                    let emphasisIdx = -1;
-                    let bestScore = 0;
-                    rawWords.forEach((w, i) => {
-                      const cleanLen = w.replace(/[^a-zA-Z0-9]/g, "").length;
-                      const score = cleanLen + (i === rawWords.length - 1 ? 1.4 : 0);
-                      if (cleanLen >= 4 && score >= bestScore) {
-                        bestScore = score;
-                        emphasisIdx = i;
-                      }
-                    });
-                    const wordsData =
-                      activeKineticLine.words && activeKineticLine.words.length > 0
+
+                    const useRom = Boolean(
+                      showRomanized &&
+                        hasNonLatin &&
+                        (activeKineticLine.romanized ||
+                          activeKineticLine.romanizedWords ||
+                          activeKineticLine.romanizedTimedWords),
+                    );
+                    const displayText = useRom
+                      ? activeKineticLine.romanized || activeKineticLine.text
+                      : activeKineticLine.text;
+                    const isComplex = hasComplexLigatureScript(displayText);
+
+                    const hasNativeTimedRom = Boolean(
+                      useRom &&
+                        activeKineticLine.romanizedTimedWords &&
+                        activeKineticLine.romanizedTimedWords.length > 0,
+                    );
+                    const hasAlignedRom = Boolean(
+                      useRom &&
+                        activeKineticLine.words &&
+                        activeKineticLine.romanizedWords &&
+                        activeKineticLine.romanizedWords.length === activeKineticLine.words.length,
+                    );
+
+                    const synthWords = synthesizedWordsMap.get(activeKineticIdx);
+                    const wordsData = hasNativeTimedRom
+                      ? activeKineticLine.romanizedTimedWords
+                      : activeKineticLine.words && activeKineticLine.words.length > 0
                         ? activeKineticLine.words
-                        : synthesizedWordsMap.get(activeKineticIdx);
-                    const tokens = wordsData && wordsData.length === rawWords.length
-                      ? wordsData.map((w) => w.text)
-                      : rawWords;
+                        : synthWords;
+                    const usingSynth = !isWordSynced && Boolean(synthWords && synthWords.length > 0);
+                    const canWordSweep =
+                      Boolean(wordsData && wordsData.length > 0) &&
+                      (usingSynth || !useRom || hasNativeTimedRom || hasAlignedRom);
+
+                    if (!canWordSweep || !wordsData || isComplex) {
+                      return (
+                        <span className="lyrics-kinetic__choreo">
+                          <span
+                            className="lyrics-kinetic__plain"
+                            data-complex-script={isComplex ? "true" : undefined}
+                          >
+                            {displayText}
+                          </span>
+                          {showTranslated &&
+                            !isSameAsTargetLang &&
+                            activeKineticLine.translations?.[targetLang] && (
+                              <span className="lyrics-kinetic__translation">
+                                {activeKineticLine.translations[targetLang]}
+                              </span>
+                            )}
+                        </span>
+                      );
+                    }
+
+                    const entries = wordsData
+                      .map((word, idx) => {
+                        const text =
+                          useRom && !hasNativeTimedRom && !usingSynth
+                            ? (activeKineticLine.romanizedWords?.[idx] ?? "")
+                            : word.text;
+                        return { word: { ...word, text }, idx };
+                      })
+                      .filter((entry) => entry.word.text.trim().length > 0);
+
+                    const rows = chunkKineticBreathGroups(entries, 6);
 
                     return (
                       <span className="lyrics-kinetic__choreo">
-                        {tokens.map((wordText, wIdx) => {
-                          const isEmphasis = wIdx === emphasisIdx;
-                          const isWideAccent = !isEmphasis && wIdx === 0 && tokens.length >= 4;
-                          const wordClass = [
-                            "lyrics-kinetic__word",
-                            isEmphasis ? "lyrics-kinetic__word--editorial" : "",
-                            isWideAccent ? "lyrics-kinetic__word--wide" : "",
-                            wordsData ? "lyrics-word" : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" ");
-                          return (
-                            <motion.span
-                              key={`${activeKineticLine.id}-kw-${wIdx}`}
-                              ref={(el) => {
-                                const key = `${activeKineticIdx}:${wIdx}`;
-                                if (el) wordRefs.current.set(key, el);
-                                else wordRefs.current.delete(key);
-                              }}
-                              className={wordClass}
-                              initial={
-                                expressiveMotion
-                                  ? {
-                                      opacity: 0,
-                                      y: isEmphasis ? 38 : 26,
-                                      rotateX: -32,
-                                      scale: isEmphasis ? 0.84 : 0.92,
-                                    }
-                                  : false
-                              }
-                              animate={{
-                                opacity: 1,
-                                y: 0,
-                                rotateX: 0,
-                                scale: 1,
-                              }}
-                              transition={
-                                expressiveMotion
-                                  ? {
-                                      type: "spring",
-                                      stiffness: isEmphasis ? 310 : 360,
-                                      damping: isEmphasis ? 22 : 26,
-                                      delay: Math.min(wIdx * 0.036, 0.34),
-                                    }
-                                  : { duration: 0 }
-                              }
-                            >
-                              {wordText}
-                            </motion.span>
-                          );
-                        })}
+                        {rows.map((row, rowIdx) => (
+                          <span
+                            key={`${activeKineticLine.id}-row-${rowIdx}`}
+                            className="lyrics-kinetic__row"
+                          >
+                            {row.map(({ word, idx: wIdx }) => {
+                              const durMs = Math.max(0, word.endMs - word.startMs);
+                              const isSustained = durMs >= 460;
+                              return (
+                                <span
+                                  key={`${activeKineticLine.id}-kw-${wIdx}-${useRom ? "rom" : "orig"}`}
+                                  ref={(el) => registerWordRef(activeKineticIdx, wIdx, el)}
+                                  className={[
+                                    "lyrics-kinetic__word",
+                                    word.isBackground ? "lyrics-kinetic__word--bg" : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                  data-word-state="upcoming"
+                                  data-sustain={isSustained ? "true" : undefined}
+                                >
+                                  {word.text.trim()}
+                                </span>
+                              );
+                            })}
+                          </span>
+                        ))}
                         {showTranslated &&
                           !isSameAsTargetLang &&
                           activeKineticLine.translations?.[targetLang] && (

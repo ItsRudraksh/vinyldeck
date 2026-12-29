@@ -315,16 +315,14 @@ export function useLyricsSync({
       const audio = sampleAudioFrame(isPlaying, now);
       if (stageRef?.current && expressiveMotion) {
         const el = stageRef.current;
-        const vocalEnergy = Math.min(1, audio.vocals * 0.72 + audio.rms * 0.45);
-        const grad = Math.round(-20 + vocalEnergy * 130); // Roboto Flex GRAD (-20..110)
-        const soft = Math.round(18 + vocalEnergy * 74); // Fraunces SOFT (18..92)
-        const wdth = Math.round(98 + audio.bass * 14); // Anybody / Roboto Flex wdth (98..112)
-        const punch = (1 + audio.beatOnset * 0.042).toFixed(3);
+        // Subtle optical/grade vocal warmth only — zero beat-synced zoom or width pumping
+        const vocalEnergy = Math.min(1, audio.vocals * 0.55 + audio.rms * 0.30);
+        const grad = Math.round(-10 + vocalEnergy * 70); // Roboto Flex GRAD (-10..60)
+        const soft = Math.round(24 + vocalEnergy * 46); // Fraunces SOFT (24..70)
         el.style.setProperty("--vocal-energy", vocalEnergy.toFixed(2));
         el.style.setProperty("--vocal-grad", String(grad));
         el.style.setProperty("--vocal-soft", String(soft));
-        el.style.setProperty("--vocal-wdth", String(wdth));
-        el.style.setProperty("--beat-punch", punch);
+        el.style.setProperty("--vocal-wdth", "102");
       }
 
       if (lineIndex >= 0) {

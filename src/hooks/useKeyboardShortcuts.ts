@@ -129,7 +129,11 @@ export function useKeyboardShortcuts({
           break;
         case "KeyV":
           event.preventDefault();
-          void cycleVinylPressing().catch(logShortcutError);
+          if (event.shiftKey) {
+            void toggleAutoManualVinylPressing().catch(logShortcutError);
+          } else {
+            void cycleVinylPressing().catch(logShortcutError);
+          }
           break;
         case "KeyK":
           if (!isMini) {
@@ -264,10 +268,51 @@ async function cycleAmbientMode() {
   if (settings.ambientMode === "off") resetAmbientColors();
 }
 
+const LAST_MANUAL_PRESSING_KEY = "vinyldeck:last-manual-pressing";
+
+function readLastManualPressing(): (typeof VINYL_PRESSINGS)[number] {
+  try {
+    const saved = window.localStorage.getItem(LAST_MANUAL_PRESSING_KEY);
+    if (
+      saved &&
+      saved !== "auto" &&
+      (VINYL_PRESSINGS as readonly string[]).includes(saved)
+    ) {
+      return saved as (typeof VINYL_PRESSINGS)[number];
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return "black";
+}
+
+function rememberManualPressing(pressing: (typeof VINYL_PRESSINGS)[number]) {
+  if (pressing === "auto") return;
+  try {
+    window.localStorage.setItem(LAST_MANUAL_PRESSING_KEY, pressing);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 async function cycleVinylPressing() {
   const current = useVinylDeckStore.getState().settings.vinylPressing;
   const idx = VINYL_PRESSINGS.indexOf(current);
   const nextPressing = VINYL_PRESSINGS[(idx + 1) % VINYL_PRESSINGS.length];
+  rememberManualPressing(nextPressing);
+  const settings = await commitSettings({ vinylPressing: nextPressing });
+  useVinylDeckStore.getState().hydrateSettings(settings);
+}
+
+async function toggleAutoManualVinylPressing() {
+  const current = useVinylDeckStore.getState().settings.vinylPressing;
+  let nextPressing: (typeof VINYL_PRESSINGS)[number];
+  if (current === "auto") {
+    nextPressing = readLastManualPressing();
+  } else {
+    rememberManualPressing(current);
+    nextPressing = "auto";
+  }
   const settings = await commitSettings({ vinylPressing: nextPressing });
   useVinylDeckStore.getState().hydrateSettings(settings);
 }

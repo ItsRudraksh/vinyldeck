@@ -265,7 +265,7 @@ void main() {
   vec2 lightOffset = (uMouse - 0.5) * 1.4;
   vec3 L1 = normalize(vec3(lightOffset.x * 1.15 - 0.35, -lightOffset.y * 1.15 + 0.55, 1.35));
   vec3 L2 = normalize(vec3(0.65, -0.58, 0.95));
-  vec3 L1Color = vec3(1.05, 1.02, 0.98) * (1.0 + uBeatOnset * 0.12);
+  vec3 L1Color = vec3(1.05, 1.02, 0.98) * (1.0 + uVocals * 0.04);
   vec3 L2Color = mix(uHighlight, vec3(0.75, 0.85, 1.0), 0.55) * (0.55 + uAir * 0.2);
 
   // Polar basis for concentric grooves & anisotropic bowtie
@@ -368,7 +368,7 @@ void main() {
   }
   // Material 3: Brushed Acetate Dubplate (polar brushed high metalness)
   else if (uMaterialClass == 3) {
-    float brush = vnoise(vec2(r * 160.0, atan(rotP.y, rotP.x) * 3.0));
+    float brush = vnoise(vec2(r * 160.0, sin(atan(rotP.y, rotP.x) * 3.0) * 2.0 + cos(atan(rotP.y, rotP.x) * 2.0) * 2.0));
     vec3 metalTint = mix(vec3(0.76, 0.77, 0.79), uHighlight, 0.22);
     albedo = metalTint * (0.86 + brush * 0.22);
     metalness = 0.96;
@@ -396,8 +396,9 @@ void main() {
   // Material 5: Etched Frosted Optical Glass (crystal micro-facets + bright Beer-Lambert rim + prism halo)
   else if (uMaterialClass == 5) {
     float edgeThickness = pow(smoothstep(0.32, 0.98, r), 1.55);
-    vec3 glassTint = mix(vec3(0.72, 0.86, 0.96), clamp(uPrimary * 0.75 + vec3(0.32), 0.25, 1.0), 0.55);
-    vec3 beerLambert = mix(glassTint * 0.78, glassTint * 1.12, edgeThickness);
+    vec3 neutralGlass = mix(vec3(0.90, 0.89, 0.87), uHighlight, 0.45);
+    vec3 glassTint = mix(neutralGlass, clamp(uPrimary * 0.82 + vec3(0.24), 0.22, 1.0), 0.68);
+    vec3 beerLambert = mix(glassTint * 0.82, glassTint * 1.08, edgeThickness);
     float frost = fbm(rotP * 22.0 + uSeed * 5.0);
     float sparkle = pow(hash21(floor(rotP * 165.0)), 14.0);
     float dispAngle = atan(p.y, p.x) + uMouse.x * 2.8 + uTime * 0.15;
@@ -406,8 +407,8 @@ void main() {
       0.5 + 0.5 * sin(dispAngle * 2.0 + 2.09),
       0.5 + 0.5 * sin(dispAngle * 2.0 + 4.18)
     );
-    albedo = mix(beerLambert, vec3(0.95, 0.98, 1.0), frost * 0.34 + edgeThickness * 0.25);
-    extraEmission = chromaRim * (0.14 + edgeThickness * 0.42) * uDispersion + vec3(sparkle * 0.55);
+    albedo = mix(beerLambert, mix(vec3(0.96, 0.95, 0.94), uHighlight, 0.35), frost * 0.32 + edgeThickness * 0.22);
+    extraEmission = chromaRim * (0.04 + edgeThickness * 0.14) * uDispersion + vec3(sparkle * 0.38);
     roughness = 0.22 + frost * 0.14;
     clearcoat = 0.96;
     float frostBump = (vnoise(rotP * 90.0) - 0.5) * 0.07;
@@ -415,24 +416,63 @@ void main() {
     alpha *= mix(0.64, 0.96, edgeThickness * 0.78 + frost * 0.22);
   }
   // Material 6: Holographic CD-R Diffraction (physical grating d = 1600nm, m = 1..3)
+  // Includes 5 rotational symmetry-breaking optical cues tied to rotRad / rotP so the
+  // silver disc unmistakably spins at speed under fixed studio lighting.
   else if (uMaterialClass == 6) {
-    float cosThetaL = dot(B, L1);
-    float cosThetaV = dot(B, V);
+    float rotAngle = atan(rotP.y, rotP.x);
+
+    // 1. Subtle mechanical eccentricity / runout wobble tied to uRotation
+    vec2 eccOffset = rotate2d(vec2(0.0085, 0.0), rotRad);
+    float rEcc = length(p - eccOffset);
+
+    // 2. Disc tilt/dishing normal wobble (<1 deg) so rainbow bowtie rocks & shimmers as it spins
+    vec2 tiltWobble = vec2(cos(rotRad), sin(rotRad)) * 0.055;
+    vec3 B_rot = normalize(B + vec3(tiltWobble * (0.5 + 0.5 * sin(rotAngle * 2.0)), 0.0));
+    float cosThetaL = dot(B_rot, L1);
+    float cosThetaV = dot(B_rot, V);
     float dSin = abs(cosThetaL - cosThetaV);
+
+    // 3. Rotating spiral micro-pitch & tangential polycarbonate streaks
+    float spiralMicro = sin(rEcc * 190.0 + rotAngle * 3.0) * 0.5 + 0.5;
+    float radialGrain = vnoise(vec2(rEcc * 42.0, sin(rotAngle * 3.0) * 2.2 + cos(rotAngle * 2.0) * 2.2 + uSeed * 7.0));
+    float fineStreak = vnoise(vec2(rEcc * 120.0, sin(rotAngle * 7.0) * 3.0 + cos(rotAngle * 5.0) * 3.0));
+    float pitchMod = 1600.0 * (1.0 + (radialGrain - 0.5) * 0.045 + sin(rotAngle * 3.0) * 0.025);
+
     vec3 diffColor = vec3(0.0);
     for (int m = 1; m <= 3; m++) {
-      float lambda = (1600.0 * dSin) / float(m);
+      float lambda = (pitchMod * dSin) / float(m);
       float x = (lambda - 400.0) / 300.0;
       if (x > 0.0 && x < 1.0) {
         diffColor += spectralZucconi(x) * (1.0 / float(m));
       }
     }
-    vec3 polyBase = mix(vec3(0.74, 0.78, 0.84), uHighlight, 0.28);
+
+    // 4. Concentric CD-R data-burn zones: clamp ring, recorded dye band, crisp burn-line, lead-out
+    float clampRing = smoothstep(0.32, 0.335, r) * (1.0 - smoothstep(0.372, 0.388, r));
+    float burnZone = smoothstep(0.39, 0.405, rEcc) * (1.0 - smoothstep(0.755, 0.772, rEcc));
+    float burnLine = 1.0 - smoothstep(0.002, 0.009, abs(rEcc - 0.764));
+
+    // 5. Rotating etched matrix serial micro-arc inside the inner clamp ring (high-contrast motion cue)
+    float arcSector = smoothstep(-0.35, -0.25, sin(rotAngle)) * smoothstep(0.95, 0.85, sin(rotAngle));
+    float serialTicks = step(0.42, fract(rotAngle * 22.0));
+    float matrixArc = smoothstep(0.336, 0.342, r) * (1.0 - smoothstep(0.358, 0.364, r)) * arcSector * serialTicks;
+
+    // Rotating subtle directional sheen streaks across the silver polycarbonate
+    float sheenStreak = (0.90 + 0.14 * radialGrain + 0.06 * fineStreak) * (0.95 + 0.05 * spiralMicro);
+    vec3 silverOuter = mix(vec3(0.78, 0.82, 0.88), uHighlight, 0.24);
+    vec3 burnedDye = mix(vec3(0.64, 0.73, 0.80), uPrimary * 0.35 + vec3(0.55, 0.64, 0.70), 0.35);
+    vec3 polyBase = mix(silverOuter, burnedDye, burnZone * 0.65) * sheenStreak;
+    polyBase = mix(polyBase, vec3(0.92, 0.94, 0.97), clampRing * 0.45);
+    polyBase = mix(polyBase, vec3(0.36, 0.40, 0.46), matrixArc * 0.72);
+    polyBase += vec3(0.14) * burnLine;
+
     albedo = polyBase;
-    extraEmission = diffColor * (0.48 + uAir * 0.28) * smoothstep(0.32, 0.42, r);
-    metalness = 0.90;
-    roughness = 0.12;
+    float dataTrackMask = smoothstep(0.38, 0.42, rEcc);
+    extraEmission = diffColor * (0.50 + uAir * 0.26) * dataTrackMask * (0.78 + 0.34 * radialGrain);
+    metalness = mix(0.92, 0.84, matrixArc);
+    roughness = mix(0.10, 0.22, fineStreak * 0.45 + clampRing * 0.35);
     clearcoat = 1.0;
+    N = normalize(N + vec3(tiltWobble * 0.65, 0.0) + B * ((spiralMicro - 0.5) * 0.045));
   }
   // Material 7: Kintsugi 24k Gold-Vein Marble (honed dark stone + molten metallic gold fracture seams)
   else if (uMaterialClass == 7) {
@@ -458,22 +498,22 @@ void main() {
     float goldCore = 1.0 - smoothstep(0.008, 0.032, edgeDist);
 
     float stoneTex = fbm(kUv * 2.2);
-    vec3 stoneMat = mix(uDeep * 0.48 + vec3(0.06, 0.06, 0.07), uPrimary * 0.36 + vec3(0.14, 0.14, 0.16), stoneTex);
+    vec3 stoneMat = mix(uDeep * 0.62 + vec3(0.05, 0.05, 0.06), uPrimary * 0.58 + vec3(0.08, 0.08, 0.09), stoneTex);
     vec3 gold24k = vec3(1.0, 0.80, 0.34);
 
     albedo = mix(stoneMat, gold24k, goldSeam);
     metalness = mix(0.04, 0.98, goldSeam);
     roughness = mix(0.52, 0.13, goldSeam);
     clearcoat = mix(0.32, 1.0, goldSeam);
-    extraEmission = gold24k * goldCore * (0.14 + uBeatOnset * 0.16);
+    extraEmission = gold24k * goldCore * (0.14 + uVocals * 0.08);
     float seamBump = (goldSeam - 0.5) * 0.09;
     N = normalize(N + vec3(seamBump, -seamBump * 0.7, 0.0));
   }
   // Material 8: Dichroic Prism Crystal (thin-film angle-shifting interference glass)
   else if (uMaterialClass == 8) {
-    float angleShift = atan(p.y, p.x) * 0.45 + dot(V, L1) * 2.2 + r * 2.4 + uMouse.x * 1.8 - uMouse.y * 1.2;
-    float film = fract(angleShift * 0.38 + fbm(rotP * 2.6 + uSeed * 4.0) * 0.25);
-    vec3 filmColor = spectralZucconi(clamp(film, 0.05, 0.95));
+    float phase = atan(p.y, p.x) + r * 4.6 + dot(V, L1) * 3.0 + fbm(rotP * 2.6 + uSeed * 4.0) * 2.6 + uMouse.x * 2.6 - uMouse.y * 1.8;
+    float film = 0.5 + 0.5 * sin(phase);
+    vec3 filmColor = spectralZucconi(mix(0.06, 0.94, film));
     vec3 crystalBase = mix(uPrimary * 0.45 + vec3(0.18, 0.22, 0.28), filmColor, 0.72);
     float rim = pow(smoothstep(0.35, 0.98, r), 1.6);
     albedo = mix(crystalBase, vec3(0.96, 0.98, 1.0), rim * 0.24);
