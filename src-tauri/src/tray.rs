@@ -133,7 +133,7 @@ fn close_request_action(label: &str, quit_to_tray: bool) -> CloseRequestAction {
 
 fn should_quit_to_tray(app: &AppHandle) -> bool {
     app.try_state::<SettingsState>()
-        .map(|state| tauri::async_runtime::block_on(state.snapshot()).quit_to_tray)
+        .map(|state| state.snapshot().quit_to_tray)
         .unwrap_or(true)
 }
 
@@ -193,13 +193,12 @@ fn start_tray_media_state_loop<R: Runtime>(
                 continue;
             };
 
-            let snapshot = state.snapshot();
-            let presentation = TrayPresentation {
+            let presentation = state.read_snapshot(|snapshot| TrayPresentation {
                 play_pause_text: if snapshot.is_playing { "Pause" } else { "Play" },
                 controls_enabled: snapshot.can_control,
                 skip_enabled: snapshot.can_skip,
                 tooltip: tray_tooltip(&snapshot.track, &snapshot.artist, &snapshot.source_name),
-            };
+            });
 
             if last.as_ref() == Some(&presentation) {
                 continue;

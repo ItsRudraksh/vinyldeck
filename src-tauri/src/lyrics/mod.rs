@@ -115,6 +115,7 @@ pub struct LyricsState {
     enrichments: Mutex<HashMap<String, CachedEnrichEntry>>,
     /// Session-only negative cache (never persisted to disk so offline misses recover on restart).
     negative_cache: Mutex<HashMap<String, u64>>,
+    disk_write_lock: Arc<Mutex<()>>,
 }
 
 impl LyricsState {
@@ -131,6 +132,7 @@ impl LyricsState {
             tracks: Mutex::new(HashMap::new()),
             enrichments: Mutex::new(HashMap::new()),
             negative_cache: Mutex::new(HashMap::new()),
+            disk_write_lock: Arc::new(Mutex::new(())),
         }
     }
 }
@@ -231,13 +233,21 @@ async fn schedule_disk_persist(state: &LyricsState) {
         return;
     };
 
+    let write_guard = Arc::clone(&state.disk_write_lock).lock_owned().await;
+    let tracks = state.tracks.lock().await.clone();
+    let enrichments = state.enrichments.lock().await.clone();
+    if tracks.is_empty() && enrichments.is_empty() {
+        return;
+    }
+
     let snapshot = PersistedLyricsCache {
         version: CACHE_SCHEMA_VERSION,
-        tracks: state.tracks.lock().await.clone(),
-        enrichments: state.enrichments.lock().await.clone(),
+        tracks,
+        enrichments,
     };
 
     tokio::task::spawn_blocking(move || {
+        let _write_guard = write_guard;
         if let Err(error) = write_cache_atomic(&path, &snapshot) {
             eprintln!("[VinylDeck lyrics] failed to persist on-disk cache: {error}");
         }
@@ -376,19 +386,32 @@ pub async fn cmd_lyrics_enrich(
     Ok(enriched)
 }
 
-#[tauri::command]
-pub async fn cmd_lyrics_clear_cache(state: State<'_, LyricsState>) -> Result<(), String> {
+async fn clear_lyrics_cache(state: &LyricsState) -> Result<(), String> {
+    let write_guard = Arc::clone(&state.disk_write_lock).lock_owned().await;
+
     state.tracks.lock().await.clear();
     state.enrichments.lock().await.clear();
     state.negative_cache.lock().await.clear();
 
     if let Some(path) = state.cache_path.lock().await.clone() {
         tokio::task::spawn_blocking(move || {
-            let _ = std::fs::remove_file(path);
-        });
+            let _write_guard = write_guard;
+            match std::fs::remove_file(&path) {
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(format!("failed to remove lyrics cache: {error}")),
+            }
+        })
+        .await
+        .map_err(|error| format!("lyrics cache clear task failed: {error}"))??;
     }
 
     Ok(())
+}
+
+#[tauri::command]
+pub async fn cmd_lyrics_clear_cache(state: State<'_, LyricsState>) -> Result<(), String> {
+    clear_lyrics_cache(&state).await
 }
 
 fn parse_gtx_single_line(value: &Value) -> Option<(String, String, String)> {
@@ -479,10 +502,7 @@ async fn fetch_gtx_enrichment_per_line(
         if trimmed.is_empty() {
             continue;
         }
-        unique_map
-            .entry(trimmed.to_string())
-            .or_default()
-            .push(idx);
+        unique_map.entry(trimmed.to_string()).or_default().push(idx);
     }
 
     if unique_map.is_empty() {
@@ -616,10 +636,8 @@ async fn fetch_lyricsplus(client: &Client, query: &LyricsQuery) -> Option<RawLyr
 }
 
 async fn fetch_betterlyrics(client: &Client, query: &LyricsQuery) -> Option<RawLyricsResponse> {
-    let mut params: Vec<(&str, String)> = vec![
-        ("s", query.track.clone()),
-        ("a", query.artist.clone()),
-    ];
+    let mut params: Vec<(&str, String)> =
+        vec![("s", query.track.clone()), ("a", query.artist.clone())];
     if !query.album.is_empty() {
         params.push(("al", query.album.clone()));
     }
@@ -777,12 +795,13 @@ async fn fetch_lrclib(client: &Client, query: &LyricsQuery) -> Option<RawLyricsR
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
     use serde_json::json;
+    use std::collections::HashMap;
 
     use super::{
-        evict_lru_tracks, parse_gtx_single_line, CachedTrackEntry, PersistedLyricsCache,
-        RawLyricsResponse, CACHE_SCHEMA_VERSION,
+        clear_lyrics_cache, evict_lru_tracks, parse_gtx_single_line, schedule_disk_persist,
+        CachedTrackEntry, LyricsState, PersistedLyricsCache, RawLyricsResponse, CACHE_FILE_NAME,
+        CACHE_SCHEMA_VERSION,
     };
 
     #[test]
@@ -863,5 +882,93 @@ mod tests {
         let decoded: PersistedLyricsCache = serde_json::from_slice(&bytes).expect("deserialize");
         assert_eq!(decoded.version, CACHE_SCHEMA_VERSION);
         assert_eq!(decoded.tracks.len(), 1);
+    }
+
+    fn unique_temp_dir(label: &str) -> std::path::PathBuf {
+        static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "vinyldeck_lyrics_test_{label}_{}_{id}",
+            std::process::id()
+        ));
+
+        std::fs::create_dir(&dir).expect("create temp dir");
+        dir
+    }
+
+    fn sample_track_entry(last_accessed_ms: u64, payload: &str) -> CachedTrackEntry {
+        CachedTrackEntry {
+            last_accessed_ms,
+            response: RawLyricsResponse {
+                provider: "lrclib".to_string(),
+                format: "lrc".to_string(),
+                payload: payload.to_string(),
+                plain_lyrics: None,
+                instrumental: false,
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn persist_and_clear_are_serialized_with_temp_file() {
+        let temp_dir = unique_temp_dir("persist_clear");
+        let cache_path = temp_dir.join(CACHE_FILE_NAME);
+        let tmp_path = cache_path.with_extension("json.tmp");
+
+        let state = LyricsState::new();
+        *state.cache_path.lock().await = Some(cache_path.clone());
+
+        state
+            .tracks
+            .lock()
+            .await
+            .insert("a::t1::180".to_string(), sample_track_entry(1, "[00:01]1"));
+        schedule_disk_persist(&state).await;
+
+        state
+            .tracks
+            .lock()
+            .await
+            .insert("a::t2::200".to_string(), sample_track_entry(2, "[00:02]2"));
+        schedule_disk_persist(&state).await;
+
+        {
+            drop(state.disk_write_lock.lock().await);
+        }
+
+        let bytes = std::fs::read(&cache_path).expect("read persisted cache");
+        let decoded: PersistedLyricsCache =
+            serde_json::from_slice(&bytes).expect("decode persisted cache");
+        assert_eq!(decoded.version, CACHE_SCHEMA_VERSION);
+        assert_eq!(decoded.tracks.len(), 2);
+        assert!(!tmp_path.exists());
+
+        state
+            .tracks
+            .lock()
+            .await
+            .insert("a::t3::210".to_string(), sample_track_entry(3, "[00:03]3"));
+        schedule_disk_persist(&state).await;
+
+        clear_lyrics_cache(&state)
+            .await
+            .expect("clear after detached persist should succeed");
+        assert!(state.tracks.lock().await.is_empty());
+        assert!(state.enrichments.lock().await.is_empty());
+        assert!(state.negative_cache.lock().await.is_empty());
+        assert!(!cache_path.exists());
+        assert!(!tmp_path.exists());
+
+        clear_lyrics_cache(&state)
+            .await
+            .expect("clearing missing cache file should ignore NotFound");
+
+        *state.cache_path.lock().await = Some(temp_dir.clone());
+        let err = clear_lyrics_cache(&state)
+            .await
+            .expect_err("clearing directory path should surface IO error");
+        assert!(err.contains("failed to remove lyrics cache"));
+
+        std::fs::remove_dir(&temp_dir).expect("remove empty test directory");
     }
 }

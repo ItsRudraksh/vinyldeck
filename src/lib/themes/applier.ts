@@ -2,7 +2,7 @@
 // Runtime shell switching, simple art-ambient toggling, and vinyl material tokens.
 // Ambient is intentionally back to one product concept: Off vs album-art glow.
 
-import type { VinylPressing, VinylPressingType } from "../vinyl/pressingEngine";
+import type { VinylPressing } from "../vinyl/pressingEngine";
 
 export type ThemeId = "noir" | "glass";
 export type LegacyThemeId = ThemeId | "aurora" | "vapor" | "paper";
@@ -43,43 +43,26 @@ const LEGACY_THEME_IDS: LegacyThemeId[] = [
 
 const LEGACY_AMBIENT_MODES = ["off", "beam", "caustic", "aurora"] as const;
 
-const VINYL_PRESSING_CSS_VARS = [
-  "--pressing-primary",
-  "--pressing-secondary",
-  "--pressing-accent",
-  "--pressing-deep",
-  "--pressing-soft",
-  "--pressing-highlight",
-  "--pressing-shadow",
-  "--pressing-edge",
-  "--pressing-pearl",
-  "--pressing-groove",
-  "--pressing-groove-bright",
-  "--pressing-label-bg",
-  "--pressing-seed-angle",
-  "--pressing-seed-angle-alt",
-  "--pressing-texture-opacity",
-  "--pressing-translucency",
-  "--pressing-splatter-scale",
-  "--pressing-ghost-opacity",
-  "--pressing-smoke-density",
-  "--pressing-organic-x",
-  "--pressing-organic-y",
-  "--pressing-hash-a",
-  "--pressing-hash-b",
-  "--pressing-renderer-recipe",
-  "--pressing-shader-alpha",
-  "--pressing-rim-absorption",
-  "--pressing-reflection-strength",
-] as const;
+let appliedPressing: VinylPressing | null = null;
 
 const AMBIENT_CSS_VARS = [
   "--ambient-primary",
   "--ambient-secondary",
   "--ambient-accent",
+  "--ambient-field-x",
+  "--ambient-field-strength",
 ] as const;
 
 export type VinylPressingEvent = CustomEvent<VinylPressing | null>;
+
+export interface AmbientArtDirection {
+  layout: "spot" | "split" | "wash";
+  primary: string;
+  secondary: string;
+  accent: string;
+  x: string;
+  strength: string;
+}
 
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === "string" && THEME_IDS.includes(value as ThemeId);
@@ -131,56 +114,55 @@ export function applyVisualMode(themeId: ThemeId, ambientMode: AmbientModeId): v
   applyAmbientMode(ambientMode);
 }
 
-export function applyAmbientColors(
-  primary: string,
-  secondary: string,
-  accent = secondary,
-): void {
+export function applyAmbientColors(art: AmbientArtDirection): void {
   const root = document.documentElement;
-  root.style.setProperty("--ambient-primary", primary);
-  root.style.setProperty("--ambient-secondary", secondary);
-  root.style.setProperty("--ambient-accent", accent);
+  root.setAttribute("data-ambient-art", art.layout);
+  root.style.setProperty("--ambient-primary", art.primary);
+  root.style.setProperty("--ambient-secondary", art.secondary);
+  root.style.setProperty("--ambient-accent", art.accent);
+  root.style.setProperty("--ambient-field-x", art.x);
+  root.style.setProperty("--ambient-field-strength", art.strength);
 }
 
 export function resetAmbientColors(): void {
   const root = document.documentElement;
+  root.removeAttribute("data-ambient-art");
   for (const property of AMBIENT_CSS_VARS) root.style.removeProperty(property);
 }
 
-export function applyVinylPressing(
-  type: VinylPressingType,
-  vars: Record<string, string>,
-  pressing?: VinylPressing,
-): void {
+export function applyVinylPressing(pressing: VinylPressing): void {
   const root = document.documentElement;
-  root.setAttribute("data-vinyl-pressing", type);
-
-  if (pressing) {
-    root.setAttribute("data-vinyl-recipe", pressing.recipe);
-    root.setAttribute("data-vinyl-pressing-name", pressing.pressingName);
+  for (const name of Object.keys(appliedPressing?.cssVars ?? {})) {
+    if (!(name in pressing.cssVars)) root.style.removeProperty(name);
   }
 
-  for (const [name, value] of Object.entries(vars)) {
-    root.style.setProperty(name, value);
+  for (const [name, value] of Object.entries(pressing.cssVars)) {
+    if (value !== appliedPressing?.cssVars[name]) root.style.setProperty(name, value);
   }
 
+  root.setAttribute("data-vinyl-pressing", pressing.type);
+  root.setAttribute("data-vinyl-recipe", pressing.recipe);
+  root.setAttribute("data-vinyl-pressing-name", pressing.pressingName);
+  appliedPressing = pressing;
   window.dispatchEvent(
-    new CustomEvent<VinylPressing | null>("vinyldeck:vinyl-pressing", {
-      detail: pressing ?? null,
+    new CustomEvent<VinylPressing>("vinyldeck:vinyl-pressing", {
+      detail: pressing,
     }),
   );
 }
 
 export function resetVinylPressing(): void {
+  if (!appliedPressing) return;
   const root = document.documentElement;
   root.removeAttribute("data-vinyl-pressing");
   root.removeAttribute("data-vinyl-recipe");
   root.removeAttribute("data-vinyl-pressing-name");
 
-  for (const property of VINYL_PRESSING_CSS_VARS) {
+  for (const property of Object.keys(appliedPressing.cssVars)) {
     root.style.removeProperty(property);
   }
 
+  appliedPressing = null;
   window.dispatchEvent(
     new CustomEvent<VinylPressing | null>("vinyldeck:vinyl-pressing", {
       detail: null,

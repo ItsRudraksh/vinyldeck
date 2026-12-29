@@ -33,6 +33,10 @@ The main view combines:
 
 Controls automatically disable when the active media source does not support that action. During Lean-Back idle, transport controls and corner chrome smoothly collapse and fade so the vinyl (and lyrics, when active) lock cleanly onto screen center.
 
+## Copy a pressing card
+
+Right-click Main or Fullscreen while a track is loaded and choose **Copy pressing card**. Paste the 1080 × 1080 PNG into an image editor or chat. The card includes the track, artist and an original drawing based on the current pressing. Album artwork, lyrics, audio and desktop pixels stay out of the image. VinylDeck only writes to the clipboard when you choose this action.
+
 ## Realtime Lyrics
 
 VinylDeck streams word-by-word karaoke lyrics and line-synced lyrics in Main and Fullscreen modes:
@@ -43,7 +47,8 @@ VinylDeck streams word-by-word karaoke lyrics and line-synced lyrics in Main and
 - **Background vocals**: Secondary and background vocal ad-libs tuck cleanly beneath their lead line in smaller, crisp typography.
 - **Click-to-seek**: Click any timed lyric line to jump straight to that moment when the active media source supports seeking.
 - **Manual scroll & Recenter**: Scrolling manually pauses auto-follow briefly and shows a Recenter button so you can read ahead and return smoothly.
-- **Auto-hide on instrumentals**: When a track is instrumental or has no lyrics available, the lyrics panel glides away back to Pure Vinyl without turning off your lyrics setting—your next vocal track reopens lyrics automatically.
+- **Auto-hide on instrumentals**: When a track is instrumental or has no lyrics available, the lyrics panel glides away back to Pure Vinyl without turning off your lyrics setting. Your next vocal track reopens lyrics automatically.
+- **Kinetic motion and reduced motion**: Turn **Kinetic Motion** on or off in **Settings -> Lyrics**. When it is off, when Windows reduced motion is enabled, or when Render Quality resolves to Eco, lyrics switch to calm motion and scroll directly to the active line.
 - **Romanized & Translated lyrics**: Toggle `Rom` (`R`) to **replace** non-Latin primary lyrics in-place with phonetic Latin script (instant offline support for Korean Hangul, Japanese Kana, Punjabi Gurmukhi, and Hindi Devanagari, plus per-line enrichment for Kanji, Chinese, Arabic, Cyrillic, and more—while preserving word-by-word karaoke sweep). Toggle `Tr` (`Shift+T`) to display translated subtitles stacked underneath in your chosen language (12 languages configurable in **Settings -> Lyrics**). Already-Latin tracks and tracks already in your target language automatically skip duplicates.
 
 ## Window Modes
@@ -59,7 +64,15 @@ VinylDeck streams word-by-word karaoke lyrics and line-synced lyrics in Main and
   <img src="../app-screenshots/01-mini-noir-playing-controls-visible.png" width="400" alt="Mini Player Mode" />
 </p>
 
-Mini starts as a `280x280` always-on-top player. You can shrink it down to a compact size, but it will not expand beyond the original square. As Mini gets smaller, the vinyl and hover controls scale down with the window and track text fades away to keep the record clear. Turn on Mini Transparency in Settings -> Display to let Windows Acrylic blur your desktop through the Mini player while the vinyl and controls stay readable.
+Mini starts as a `280x280` always-on-top player. You can resize each axis between `160` and `600` logical pixels. Wide windows switch to a horizontal layout, medium windows stack the track and controls below the disc, and small windows keep a compact floating layout.
+
+Choose a Mini surface in **Settings -> Display -> Mini Surface**.
+
+- **Standard** keeps the Noir or Glass shell behind the vinyl and controls.
+- **Acrylic** applies native Windows Acrylic blur behind a transparent Mini background.
+- **Widget** shows a floating frameless vinyl surface without window shadow or Acrylic.
+
+You can lock Mini in place with **Lock Mini** to stop dragging and resizing. **Snap to edges** docks Mini near monitor work-area edges or corners independently on each axis. Mini saves its monitor, size, and relative position in `mini-placement.json` and restores it within the available screen area.
 
 Closing app windows can keep VinylDeck in the tray when Quit To Tray is enabled. Use tray Quit or `Ctrl+Q` for explicit exit.
 
@@ -99,15 +112,17 @@ Settings persist across app windows.
 | Section | Options |
 | --- | --- |
 | Look | Noir and Glass visual shells, Art Ambient |
-| Vinyl | Vinyl wobble, film grain |
-| Lyrics | Show Lyrics, Stage Layout (Split View / Compact Strip), Lyrics Side (Right / Left), Font Style (Display / Clean Sans / Editorial / Studio Mono), Text Size (Small–Extra Large), Auto-Romanize Foreign Scripts, Romanized Lyrics, Translated Lyrics (manual only), Translation Language |
-| Display | Window mode (Main/Fullscreen/Mini), Always On Top, Lean-Back Mode, Cursor Hide, Idle Timeout, Mini Transparency |
+| Vinyl | Pressing (Auto, Classic Black, Clear, Smoke, Marble, Splatter, Split, Core, Galaxy, Pinwheel), Render Quality (Auto, Eco, Full), Vinyl Wobble, Film Grain |
+| Lyrics | Show Lyrics, Kinetic Motion, Stage Layout (Split View / Compact Strip), Lyrics Side (Right / Left), Font Style (Display / Clean Sans / Editorial / Studio Mono), Text Size (Small–Extra Large), Auto-Romanize Foreign Scripts, Romanized Lyrics, Translated Lyrics (manual only), Translation Language |
+| Display | Window mode (Main/Fullscreen/Mini), Always On Top, Lean-Back Mode, Cursor Hide, Idle Timeout, Mini Surface (Standard / Acrylic / Widget), Lock Mini, Snap to edges |
 | Other | Keyboard Shortcuts, Quit To Tray, Start With Windows |
 | About | App identity and build information |
 
 ## Context Menu
 
-Right-click the player to open the slim VinylDeck command menu. It keeps only essential actions: playback (`Play/Pause`, `Previous`, `Next`), `Show/Hide Lyrics`, `Art Ambient`, `Fullscreen`, `Mini Player`, `Settings`, and `Quit`. Detailed lyrics toggles live on the lyrics utility strip, keyboard shortcuts, and **Settings -> Lyrics**. Mini mode keeps only actions that make sense for the compact window.
+Right-click the main player to open the slim VinylDeck command menu with playback (`Play/Pause`, `Previous`, `Next`), `Show/Hide Lyrics`, `Art Ambient`, `Fullscreen`, `Mini Player`, `Settings`, and `Quit`. Detailed lyrics controls live on the lyrics utility strip, keyboard shortcuts, and **Settings -> Lyrics**.
+
+Right-click Mini mode to cycle between Standard, Acrylic, and Widget surfaces, lock or unlock position, enable or disable edge snapping, or return to the Main Window (`M`).
 
 ## Visual Behavior
 
@@ -122,6 +137,6 @@ See [Troubleshooting](./TROUBLESHOOTING.md) for media-session detection, realtim
 
 
 ### v2.3.0 Refinements
-- **Depth-of-Field Lyric Focus**: Distant lines in Split View gently soften so the active line stands out; hover the lyrics column or scroll manually to sharpen all lines immediately.
-- **Instant 0ms Lyrics Reload**: Lyrics and language enrichments are cached locally on disk (up to 250 tracks) so previously played songs appear instantaneously across app restarts.
-- **Unified System Tray Controls**: Right-clicking the tray icon now drives your active Windows SMTC media session directly and displays live track/artist status in the tray tooltip.
+- **Depth-of-Field Lyric Focus**: Distant lines in Split View gently soften so the active line stands out. Hover the lyrics column or scroll manually to sharpen all lines immediately.
+- **Cached Lyrics Reload**: Lyrics and language enrichments are cached locally on disk (up to 250 tracks) so previously played songs reload from local storage across app restarts.
+- **Unified System Tray Controls**: Right-clicking the tray icon drives your active Windows SMTC media session directly and shows track and artist status in the tray tooltip.

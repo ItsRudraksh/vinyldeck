@@ -29,6 +29,7 @@ function formatTime(seconds: number): string {
 export function ProgressRing({
   duration,
   position,
+  isPlaying,
   size,
   onSeek,
 }: ProgressRingProps) {
@@ -147,8 +148,8 @@ export function ProgressRing({
           stroke="var(--ui-accent, #00d4be)"
           strokeWidth={1}
           style={{ filter: "drop-shadow(0 0 6px var(--ui-accent, #00d4be))" }}
-          animate={{ opacity: [0.2, 0.5, 0.2] }}
-          transition={{ duration: 3, ease: "easeInOut", repeat: Infinity }}
+          animate={{ opacity: isPlaying ? [0.2, 0.5, 0.2] : 0.25 }}
+          transition={{ duration: 3, ease: "easeInOut", repeat: isPlaying ? Infinity : 0 }}
         />
       )}
 
@@ -176,7 +177,7 @@ export function ProgressRing({
         transform={`rotate(-90, ${center}, ${center})`}
         style={{
           filter: `drop-shadow(0 0 ${isScrubbing ? "8px" : "4px"} var(--ring-glow))`,
-          animation: artAmbient
+          animation: artAmbient && isPlaying
             ? "glow-pulse 3.6s ease-in-out infinite alternate"
             : "none",
         }}

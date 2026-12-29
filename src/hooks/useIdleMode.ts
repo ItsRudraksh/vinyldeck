@@ -1,8 +1,8 @@
 // src/hooks/useIdleMode.ts
-// Lean-back idle mode — 3s timer, resets on any mouse activity.
+// Lean-back idle mode — configurable delay after pointer or keyboard activity.
 // Rules:
 //   - Only idles when isPlaying === true (paused/empty = never idle)
-//   - isIdle resets immediately on any mousemove or mousedown
+//   - isIdle resets immediately when the listener interacts
 //   - Cursor hidden when idle, restored on first mousemove
 
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -38,6 +38,7 @@ export function useIdleMode(isPlaying: boolean, options: IdleModeOptions = {}): 
     if (!isPlaying || !enabled) return;
 
     timerRef.current = setTimeout(() => {
+      if (document.querySelector('[role="dialog"], [role="menu"], button:focus-visible, [role="slider"]:focus-visible')) return;
       idleRef.current = true;
       setIsIdle(true);
       if (hideCursor) document.body.style.cursor = "none";
@@ -59,6 +60,9 @@ export function useIdleMode(isPlaying: boolean, options: IdleModeOptions = {}): 
     // Start listening — reset timer on any activity
     window.addEventListener("mousemove", resetIdle, { passive: true });
     window.addEventListener("mousedown", resetIdle, { passive: true });
+    window.addEventListener("keydown", resetIdle, true);
+    window.addEventListener("focusout", resetIdle);
+    window.addEventListener("wheel", resetIdle, { passive: true });
 
     // Kick off the first timer
     resetIdle();
@@ -66,6 +70,9 @@ export function useIdleMode(isPlaying: boolean, options: IdleModeOptions = {}): 
     return () => {
       window.removeEventListener("mousemove", resetIdle);
       window.removeEventListener("mousedown", resetIdle);
+      window.removeEventListener("keydown", resetIdle, true);
+      window.removeEventListener("focusout", resetIdle);
+      window.removeEventListener("wheel", resetIdle);
       if (timerRef.current) clearTimeout(timerRef.current);
       // Always restore cursor on cleanup
       if (hideCursor) document.body.style.cursor = "";

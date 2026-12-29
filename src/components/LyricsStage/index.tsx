@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useLyricsSync } from "../../hooks/useLyricsSync";
+import { useVinylDeckStore } from "../../lib/playback/store";
 import type { LyricsStatus } from "../../hooks/useLyrics";
 import {
   buildDisplayLinesWithInterludes,
@@ -95,6 +96,28 @@ export function LyricsStage({
   onToggleTranslated,
   onRetry,
 }: LyricsStageProps) {
+  const lyricMotion = useVinylDeckStore((state) => state.settings.lyricMotion);
+  const [environmentCalm, setEnvironmentCalm] = useState(() =>
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    window.document.documentElement.dataset.quality === "eco",
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setEnvironmentCalm(
+      media.matches || window.document.documentElement.dataset.quality === "eco",
+    );
+    media.addEventListener("change", update);
+    const observer = new MutationObserver(update);
+    observer.observe(window.document.documentElement, { attributes: true, attributeFilter: ["data-quality"] });
+    update();
+    return () => {
+      media.removeEventListener("change", update);
+      observer.disconnect();
+    };
+  }, []);
+  const expressiveMotion = lyricMotion && !environmentCalm;
+
   const lines = useMemo(
     () => buildDisplayLinesWithInterludes(document?.lines ?? []),
     [document],
@@ -123,6 +146,7 @@ export function LyricsStage({
     lines,
     isWordSynced,
     useRomanizedWords,
+    expressiveMotion,
     isPlaying,
     enabled: isTimed && lines.length > 0,
     wordRefs,
@@ -156,6 +180,28 @@ export function LyricsStage({
     }
   }, [document?.trackKey, stopSpringScroll]);
 
+  // Cancel any active spring glide immediately when the document becomes hidden
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!window.document.hidden) return;
+      const spring = springRef.current;
+      if (!spring.active) return;
+      const target = spring.target;
+      stopSpringScroll();
+      const container = scrollContainerRef.current;
+      if (container) {
+        const maxNow = Math.max(0, container.scrollHeight - container.clientHeight);
+        const clamped = Math.max(0, Math.min(target, maxNow));
+        container.scrollTop = clamped;
+        spring.position = clamped;
+      }
+    };
+    window.document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [stopSpringScroll]);
+
   // Compute exact optical-axis target using getBoundingClientRect() deltas
   // and drive scrollTop via a continuous damped-spring physics loop.
   const scrollToLine = useCallback(
@@ -176,11 +222,7 @@ export function LyricsStage({
       const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
       const clampedTarget = Math.max(0, Math.min(rawTarget, maxScroll));
 
-      const prefersReducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-
-      if (instant || prefersReducedMotion) {
+      if (instant || !expressiveMotion || window.document.hidden) {
         stopSpringScroll();
         container.scrollTop = clampedTarget;
         springRef.current.position = clampedTarget;
@@ -202,6 +244,14 @@ export function LyricsStage({
       const step = (ts: number) => {
         const el = scrollContainerRef.current;
         if (!el || !spring.active) {
+          stopSpringScroll();
+          return;
+        }
+        if (window.document.hidden) {
+          const maxNow = Math.max(0, el.scrollHeight - el.clientHeight);
+          const clamped = Math.max(0, Math.min(spring.target, maxNow));
+          el.scrollTop = clamped;
+          spring.position = clamped;
           stopSpringScroll();
           return;
         }
@@ -239,7 +289,7 @@ export function LyricsStage({
 
       spring.rafId = window.requestAnimationFrame(step);
     },
-    [layout, stopSpringScroll],
+    [layout, stopSpringScroll, expressiveMotion],
   );
 
   // Auto-scroll active line onto the optical center axis in Split View
@@ -326,7 +376,8 @@ export function LyricsStage({
     const rawTarget = line.startMs / 1000;
     const maxSec = duration > 0 ? duration : Math.max(rawTarget, 0);
     const targetSec = Math.min(maxSec, Math.max(0, rawTarget));
-    setUserScrolling(false);
+    // Keep keyboard focus in control until it leaves the lyric list.
+    setUserScrolling(event.detail === 0);
     if (manualScrollTimerRef.current !== null) {
       window.clearTimeout(manualScrollTimerRef.current);
       manualScrollTimerRef.current = null;
@@ -433,15 +484,25 @@ export function LyricsStage({
           ? (line.romanizedWords?.[wIdx] ?? "")
           : word.text;
       if (!wordText) return null;
+      if (!isActive) {
+        return (
+          <span
+            key={`${line.id}-w-${wIdx}-${useRom ? "rom" : "orig"}`}
+            className="lyrics-word"
+          >
+            {wordText}
+          </span>
+        );
+      }
       return (
         <span
           key={`${line.id}-w-${wIdx}-${useRom ? "rom" : "orig"}`}
-          ref={isActive ? (el) => registerWordRef(lineIdx, wIdx, el) : undefined}
+          ref={(el) => registerWordRef(lineIdx, wIdx, el)}
           className="lyrics-word"
-          data-word-state={isActive ? "upcoming" : undefined}
+          data-word-state="upcoming"
         >
           <span className="lyrics-word__base">{wordText}</span>
-          {isActive && (
+          {expressiveMotion && (
             <span className="lyrics-word__fill" aria-hidden="true">
               {wordText}
             </span>
@@ -533,6 +594,7 @@ export function LyricsStage({
       data-font={fontFamily}
       data-size={fontSize}
       data-lyrics-kind={document?.kind ?? status}
+      data-motion={expressiveMotion ? "expressive" : "calm"}
     >
       {/* ── Body ─────────────────────────────────────────────── */}
       {status === "loading" ? (
@@ -579,6 +641,17 @@ export function LyricsStage({
             data-user-scrolling={userScrolling ? "true" : "false"}
             onWheel={handleManualScrollIntent}
             onTouchMove={handleManualScrollIntent}
+            onFocus={() => {
+              stopSpringScroll();
+              setUserScrolling(true);
+              if (manualScrollTimerRef.current !== null) {
+                window.clearTimeout(manualScrollTimerRef.current);
+                manualScrollTimerRef.current = null;
+              }
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) handleManualScrollIntent();
+            }}
           >
             <div
               className="lyrics-scroll__spacer lyrics-scroll__spacer--top"
@@ -643,9 +716,11 @@ export function LyricsStage({
                   data-distance={clampedDistance}
                   aria-current={isActive ? "true" : undefined}
                   aria-label={
-                    canSeek
-                      ? `Seek to ${formatTimestampMs(line.startMs)}: ${accessibleText}`
-                      : accessibleText
+                    `${canSeek ? `Seek to ${formatTimestampMs(line.startMs)}: ` : ""}${accessibleText}${
+                      showTranslated && !isSameAsTargetLang && line.translations?.[targetLang]
+                        ? `. ${targetLangLabel}: ${line.translations[targetLang]}`
+                        : ""
+                    }`
                   }
                   onClick={(event) => handleLineClick(line, event)}
                 >
@@ -670,10 +745,10 @@ export function LyricsStage({
             {userScrolling && !isIdle && (
               <motion.div
                 className="lyrics-recenter-wrap"
-                initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                initial={expressiveMotion ? { opacity: 0, y: 6, scale: 0.96 } : false}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                exit={expressiveMotion ? { opacity: 0, y: 6, scale: 0.96 } : { opacity: 0 }}
+                transition={{ duration: expressiveMotion ? 0.22 : 0, ease: [0.16, 1, 0.3, 1] }}
               >
                 <Tooltip side="top">
                   <TooltipTrigger>
@@ -704,11 +779,11 @@ export function LyricsStage({
                 return (
                   <motion.div
                     key={line.id}
-                    layout="position"
-                    initial={{ opacity: 0, scale: 0.9 }}
+                    layout={expressiveMotion ? "position" : false}
+                    initial={expressiveMotion ? { opacity: 0, scale: 0.9 } : false}
                     animate={{ opacity: isActive ? 1 : 0.35, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                    exit={expressiveMotion ? { opacity: 0, scale: 0.9 } : { opacity: 0 }}
+                    transition={{ duration: expressiveMotion ? 0.32 : 0, ease: [0.22, 1, 0.36, 1] }}
                     className={`lyrics-strip__interlude${isActive ? " lyrics-interlude--active" : ""}`}
                   >
                     {renderInterludeDots(idx, isActive)}
@@ -724,30 +799,30 @@ export function LyricsStage({
               return (
                 <motion.button
                   key={line.id}
-                  layout="position"
+                  layout={expressiveMotion ? "position" : false}
                   type="button"
                   disabled={!canSeek}
-                  initial={{
+                  initial={expressiveMotion ? {
                     opacity: 0,
                     y: role === "prev" ? -12 : 14,
                     scale: 0.96,
-                  }}
+                  } : false}
                   animate={{
-                    opacity: isActive ? 1 : role === "prev" ? 0.48 : 0.62,
+                    opacity: isActive ? 1 : role === "prev" ? 0.76 : 0.86,
                     y: 0,
                     scale: 1,
                   }}
-                  exit={{
+                  exit={expressiveMotion ? {
                     opacity: 0,
                     y: role === "prev" ? -14 : 12,
                     scale: 0.96,
-                  }}
-                  transition={{
+                  } : { opacity: 0 }}
+                  transition={expressiveMotion ? {
                     layout: { type: "spring", stiffness: 260, damping: 28 },
                     opacity: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
                     y: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
                     scale: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
-                  }}
+                  } : { duration: 0 }}
                   className={[
                     "lyrics-strip__line",
                     `lyrics-strip__line--${role}`,
@@ -759,9 +834,11 @@ export function LyricsStage({
                     .join(" ")}
                   aria-current={isActive ? "true" : undefined}
                   aria-label={
-                    canSeek
-                      ? `Seek to ${formatTimestampMs(line.startMs)}: ${accessibleText}`
-                      : accessibleText
+                    `${canSeek ? `Seek to ${formatTimestampMs(line.startMs)}: ` : ""}${accessibleText}${
+                      showTranslated && !isSameAsTargetLang && line.translations?.[targetLang]
+                        ? `. ${targetLangLabel}: ${line.translations[targetLang]}`
+                        : ""
+                    }`
                   }
                   onClick={(event) => handleLineClick(line, event)}
                 >

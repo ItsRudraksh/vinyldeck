@@ -4,7 +4,7 @@
 // viewport-responsive Idle turntable scaling, Auto-Romanize for foreign scripts
 // (never auto-translating), and a slim essential-only custom context menu.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   EMPTY_PLAYBACK,
@@ -59,6 +59,7 @@ const BASE_RING_SIZE = BASE_VINYL_SIZE + RING_OFFSET;
 
 // Shared easing & choreography curves
 const STAGE_EASE = [0.16, 1, 0.3, 1] as const;
+const IDLE_SETTLE_MS = 560;
 const IDLE_TRANSITION =
   "opacity 560ms cubic-bezier(0.16, 1, 0.3, 1), pointer-events 0ms";
 const IDLE_RETURN_TRANSITION = "opacity 360ms cubic-bezier(0.16, 1, 0.3, 1)";
@@ -66,14 +67,21 @@ const IDLE_RETURN_TRANSITION = "opacity 360ms cubic-bezier(0.16, 1, 0.3, 1)";
 interface PlaybackProgressRingProps {
   duration: number;
   isPlaying: boolean;
+  hidden: boolean;
   size: number;
   canSeek: boolean;
   onSeek: (positionSeconds: number) => void;
 }
 
+function readStorePosition(): number {
+  const state = useVinylDeckStore.getState();
+  return state.devForceEmpty ? 0 : state.getPosition();
+}
+
 function PlaybackProgressRing({
   duration,
   isPlaying,
+  hidden,
   size,
   canSeek,
   onSeek,
@@ -81,16 +89,68 @@ function PlaybackProgressRing({
   const [position, setPosition] = useState(0);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setPosition(
-        useVinylDeckStore.getState().devForceEmpty
-          ? 0
-          : useVinylDeckStore.getState().getPosition(),
-      );
-    }, 500);
+    if (duration <= 0) {
+      setPosition((prev) => (prev === 0 ? prev : 0));
+      return;
+    }
 
-    return () => clearInterval(id);
-  }, []);
+    if (hidden) return;
+
+    let intervalId: number | null = null;
+
+    const syncPosition = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const next = readStorePosition();
+      setPosition((prev) => (prev === next ? prev : next));
+    };
+
+    const stopTimer = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const startTimer = () => {
+      if (!isPlaying || (typeof document !== "undefined" && document.hidden)) {
+        return;
+      }
+      if (intervalId !== null) return;
+      intervalId = window.setInterval(syncPosition, 500);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopTimer();
+        return;
+      }
+      syncPosition();
+      startTimer();
+    };
+
+    // Sync immediately on mount, resume from idle, pause, or duration change
+    syncPosition();
+    startTimer();
+
+    // Keep paused/active ring accurate on external seeks, track changes, or QA mask toggles
+    const unsubscribe = useVinylDeckStore.subscribe(
+      (state) =>
+        state.devForceEmpty
+          ? "empty"
+          : `${state.playback.sourceId}:${state.playback.track}:${state.lastKnownPosition}:${state.pendingSeekPosition ?? "none"}`,
+      syncPosition,
+    );
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      stopTimer();
+      unsubscribe();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [duration, hidden, isPlaying]);
+
+  if (hidden) return null;
 
   function handleSeek(positionSeconds: number) {
     setPosition(positionSeconds);
@@ -127,6 +187,19 @@ export function MainView() {
   );
   const devForceEmpty = useVinylDeckStore((s) => s.devForceEmpty);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [pressingCardStatus, setPressingCardStatus] = useState<{
+    kind: "success" | "error";
+    message: string;
+  } | null>(null);
+  const pressingCardTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pressingCardTimerRef.current !== null) {
+        window.clearTimeout(pressingCardTimerRef.current);
+      }
+    };
+  }, []);
 
   // Per-track manual override when Auto-Romanize is enabled so pressing Rom / R
   // still lets you toggle back to original script on the current song.
@@ -135,18 +208,36 @@ export function MainView() {
     value: boolean;
   } | null>(null);
 
-  // Track viewport size for commanding, clip-free Idle turntable scaling
+  // Track viewport size for clip-free responsive scaling (RAF-throttled)
   const [viewport, setViewport] = useState(() => ({
     width: typeof window !== "undefined" ? window.innerWidth : 1280,
     height: typeof window !== "undefined" ? window.innerHeight : 720,
   }));
 
   useEffect(() => {
-    function handleResize() {
-      setViewport({ width: window.innerWidth, height: window.innerHeight });
+    let rafId: number | null = null;
+
+    function updateViewport() {
+      rafId = null;
+      const nextWidth = window.innerWidth;
+      const nextHeight = window.innerHeight;
+      setViewport((prev) =>
+        prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight },
+      );
     }
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+
+    function handleResize() {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateViewport);
+    }
+
+    window.addEventListener("resize", handleResize, { passive: true });
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const effectivePlayback = devForceEmpty ? EMPTY_PLAYBACK : playback;
@@ -218,10 +309,28 @@ export function MainView() {
   });
 
   const isIdle = useIdleMode(isPlaying, {
-    enabled: settings.leanBackMode,
+    enabled: settings.leanBackMode && !isSettingsOpen,
     hideCursor: settings.cursorHide,
     timeoutMs: settings.idleTimeoutSeconds * 1000,
   });
+
+  // Disable expensive hidden chrome filters/animations only after the idle fade completes
+  const [idleSettled, setIdleSettled] = useState(false);
+
+  useEffect(() => {
+    if (!isIdle) {
+      setIdleSettled(false);
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setIdleSettled(true);
+    }, IDLE_SETTLE_MS);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [isIdle]);
+
+  const isChromeHidden = isIdle && idleSettled;
 
   useEffect(() => {
     if (!isSettingsOpen) return;
@@ -331,6 +440,32 @@ export function MainView() {
       });
   }
 
+  function showPressingCardStatus(kind: "success" | "error", message: string) {
+    if (pressingCardTimerRef.current !== null) {
+      window.clearTimeout(pressingCardTimerRef.current);
+    }
+    setPressingCardStatus({ kind, message });
+    pressingCardTimerRef.current = window.setTimeout(() => {
+      pressingCardTimerRef.current = null;
+      setPressingCardStatus(null);
+    }, 2600);
+  }
+
+  async function handleCopyPressingCard() {
+    if (!hasTrack) return;
+    try {
+      const card = await import("../lib/pressingCard");
+      const spec = card.readPressingCardSpecFromDocument(
+        effectivePlayback.track,
+        effectivePlayback.artist,
+      );
+      const result = await card.copyPressingCardToClipboard(spec);
+      showPressingCardStatus(result.ok ? "success" : "error", result.message);
+    } catch {
+      showPressingCardStatus("error", "Could not copy pressing card");
+    }
+  }
+
   const contextMenuActions = useMemo(
     () => [
       {
@@ -368,6 +503,12 @@ export function MainView() {
         onSelect: handleArtAmbientToggle,
       },
       {
+        id: "copy-pressing-card",
+        label: "Copy pressing card",
+        disabled: !hasTrack,
+        onSelect: handleCopyPressingCard,
+      },
+      {
         id: "fullscreen",
         label:
           settings.windowMode === "fullscreen" ? "Exit Fullscreen" : "Fullscreen",
@@ -403,6 +544,7 @@ export function MainView() {
     ],
     [
       effectivePlayback,
+      hasTrack,
       isPlaying,
       settings.ambientMode,
       settings.lyricsEnabled,
@@ -410,37 +552,124 @@ export function MainView() {
     ],
   );
 
-  // Viewport-responsive GPU turntable scale across all 6 states (Pure/Split/Strip × Active/Idle)
-  // Scales generously in Idle/Fullscreen while guaranteeing zero viewport clipping.
+  // Matches MainView.css: landscape side-by-side stays active at 900x700 and 700x560;
+  // stack when portrait (<=920px) or too narrow for two legible columns (<640px).
+  const isStackedSplit =
+    viewport.width < 640 ||
+    (viewport.width <= 920 && viewport.height >= viewport.width);
+
+  // Viewport-budgeted GPU turntable scale across all states (Pure/Split/Strip × Active/Idle)
+  // Uses CSS-matched chrome/strip budgets so short viewports never clip controls.
   const vinylScale = useMemo(() => {
     const vh = viewport.height;
     const vw = viewport.width;
+    const isShort = vh <= 600;
+    const isCompact = vh <= 740;
+    const sidePad = vw < 640 ? 32 : 48;
+
     if (!effectiveShowLyrics) {
       if (isIdle) {
-        const fit = Math.min((vh * 0.72) / BASE_RING_SIZE, (vw * 0.72) / BASE_RING_SIZE);
-        return clampScale(fit, 1.05, 1.56);
+        const padV = isShort ? 24 : isCompact ? 36 : 72;
+        const availH = Math.max(120, vh - padV - 16);
+        const availW = Math.max(120, vw - sidePad);
+        const fit = Math.min(
+          (availH * 0.88) / BASE_RING_SIZE,
+          (availW * 0.78) / BASE_RING_SIZE,
+        );
+        return clampScale(fit, 0.35, 1.56);
       }
-      const fit = Math.min((vh * 0.56) / BASE_RING_SIZE, (vw * 0.62) / BASE_RING_SIZE);
-      return clampScale(fit, 0.82, 1.06);
+
+      const padV = isShort ? 24 : isCompact ? 36 : 72;
+      const chromeH = isShort ? 220 : isCompact ? 236 : 274;
+      const availH = Math.max(120, vh - padV - chromeH - 16);
+      const availW = Math.max(120, vw - sidePad);
+      const fit = Math.min(
+        availH / BASE_RING_SIZE,
+        (availW * (vw < 640 ? 0.84 : 0.78)) / BASE_RING_SIZE,
+      );
+      return clampScale(fit, 0.28, 1.06);
     }
 
     if (lyricsLayout === "split") {
-      if (isIdle) {
-        const fit = Math.min((vh * 0.64) / BASE_RING_SIZE, (vw * 0.42) / BASE_RING_SIZE);
-        return clampScale(fit, 0.96, 1.34);
+      if (isStackedSplit) {
+        const padV = isShort ? 24 : isCompact ? 36 : 50;
+        const gap = Math.min(18, Math.max(10, vh * 0.018));
+        const availW = Math.max(120, vw - 40);
+
+        if (isIdle) {
+          const minLyricsH = Math.max(150, vh * 0.38);
+          const availH = Math.max(120, vh - padV - gap - minLyricsH);
+          const fit = Math.min(
+            (availH * 0.88) / BASE_RING_SIZE,
+            (availW * 0.72) / BASE_RING_SIZE,
+          );
+          return clampScale(fit, 0.32, 0.96);
+        }
+
+        const chromeH = isShort ? 216 : isCompact ? 228 : 244;
+        const minLyricsH = Math.max(120, Math.min(340, vh * 0.32));
+        const availH = Math.max(100, vh - padV - gap - chromeH - minLyricsH);
+        const fit = Math.min(
+          availH / BASE_RING_SIZE,
+          (availW * 0.72) / BASE_RING_SIZE,
+        );
+        return clampScale(fit, 0.28, 0.82);
       }
-      const fit = Math.min((vh * 0.52) / BASE_RING_SIZE, (vw * 0.38) / BASE_RING_SIZE);
-      return clampScale(fit, 0.78, 0.94);
+
+      // Landscape side-by-side Split View (including 900x700 and 700x560)
+      const padH = 2 * Math.min(72, Math.max(18, vw * 0.038));
+      const gapH = Math.min(92, Math.max(24, vw * 0.048));
+      const deckMaxW = Math.min(vw * 0.44, (vw - padH - gapH) * 0.46);
+      const padV = isShort ? 24 : Math.min(56, vh * 0.06);
+
+      if (isIdle) {
+        const availH = Math.max(120, vh - padV - 16);
+        const fit = Math.min(
+          (availH * 0.78) / BASE_RING_SIZE,
+          (deckMaxW - 8) / BASE_RING_SIZE,
+        );
+        return clampScale(fit, 0.36, 1.34);
+      }
+
+      const chromeH = isShort ? 220 : isCompact ? 236 : 256;
+      const availH = Math.max(110, vh - padV - chromeH - 16);
+      const fit = Math.min(
+        availH / BASE_RING_SIZE,
+        (deckMaxW - 8) / BASE_RING_SIZE,
+      );
+      return clampScale(fit, 0.3, 0.94);
     }
 
     // Compact Strip
+    const padV = isShort ? 20 : isCompact ? 32 : 48;
+    const availW = Math.max(120, vw - sidePad);
+
     if (isIdle) {
-      const fit = Math.min((vh * 0.56) / BASE_RING_SIZE, (vw * 0.62) / BASE_RING_SIZE);
-      return clampScale(fit, 0.96, 1.24);
+      const stripH = isShort ? 116 : isCompact ? 140 : 178;
+      const availH = Math.max(110, vh - padV - stripH - 16);
+      const fit = Math.min(
+        (availH * 0.94) / BASE_RING_SIZE,
+        (availW * 0.72) / BASE_RING_SIZE,
+      );
+      return clampScale(fit, 0.3, 1.24);
     }
-    const fit = Math.min((vh * 0.44) / BASE_RING_SIZE, (vw * 0.54) / BASE_RING_SIZE);
-    return clampScale(fit, 0.68, 0.8);
-  }, [effectiveShowLyrics, isIdle, lyricsLayout, viewport.height, viewport.width]);
+
+    const stripH = isShort ? 116 : isCompact ? 132 : 160;
+    const chromeH = isShort ? 210 : isCompact ? 222 : 244;
+    const availH = Math.max(100, vh - padV - stripH - chromeH - 16);
+    const fit = Math.min(
+      availH / BASE_RING_SIZE,
+      (availW * (vw < 640 ? 0.72 : 0.68)) / BASE_RING_SIZE,
+    );
+    return clampScale(fit, 0.28, 0.8);
+  }, [
+    effectiveShowLyrics,
+    isIdle,
+    isStackedSplit,
+    lyricsLayout,
+    viewport.height,
+    viewport.width,
+  ]);
 
   const vinylSlotSize = Math.round(BASE_RING_SIZE * vinylScale);
 
@@ -450,7 +679,17 @@ export function MainView() {
     transition: isIdle ? IDLE_TRANSITION : IDLE_RETURN_TRANSITION,
   };
 
-  const cornerChromeClass = `main-chrome-corner${isIdle ? " main-chrome-corner--idle" : ""}`;
+  const ringWrapClass = isChromeHidden ? "main-stage__ring-wrap--hidden" : undefined;
+
+  const chromeDockClass = `main-stage__chrome-dock${isChromeHidden ? " main-stage__chrome-dock--hidden" : ""}`;
+
+  const cornerChromeClass = [
+    "main-chrome-corner",
+    isIdle ? "main-chrome-corner--idle" : "",
+    isChromeHidden ? "main-chrome-corner--hidden" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const stageClass = [
     "main-stage",
@@ -517,6 +756,13 @@ export function MainView() {
         className={stageClass}
         data-lyrics-mode={effectiveShowLyrics ? lyricsLayout : "off"}
         data-lyrics-side={settings.lyricsSide}
+        data-split-mode={
+          effectiveShowLyrics && lyricsLayout === "split"
+            ? isStackedSplit
+              ? "stacked"
+              : "side-by-side"
+            : undefined
+        }
         data-idle={isIdle ? "true" : "false"}
       >
         <motion.div
@@ -544,11 +790,12 @@ export function MainView() {
                   animate={{ scale: vinylScale }}
                   transition={{ duration: 0.56, ease: STAGE_EASE }}
                 >
-                  {/* Progress ring — fades cleanly on Lean-Back idle */}
-                  <div style={idleFadeStyle}>
+                  {/* Progress ring — fades cleanly and pauses timer on Lean-Back idle */}
+                  <div className={ringWrapClass} style={idleFadeStyle}>
                     <PlaybackProgressRing
                       duration={effectivePlayback.duration}
                       isPlaying={isPlaying}
+                      hidden={isChromeHidden}
                       size={BASE_RING_SIZE}
                       canSeek={canUseSeekControl(effectivePlayback)}
                       onSeek={handleSeek}
@@ -597,7 +844,7 @@ export function MainView() {
 
           {/* Collapsible transport chrome dock */}
           <motion.div
-            className="main-stage__chrome-dock"
+            className={chromeDockClass}
             initial={false}
             animate={{
               height: isIdle ? 0 : "auto",
@@ -651,6 +898,21 @@ export function MainView() {
       </div>
 
       <AppContextMenu actions={contextMenuActions} />
+
+      <div
+        className="pressing-card-status-region"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {pressingCardStatus ? (
+          <div
+            role="status"
+            className={`pressing-card-status pressing-card-status--${pressingCardStatus.kind}`}
+          >
+            {pressingCardStatus.message}
+          </div>
+        ) : null}
+      </div>
 
       {/* z:90 — Lyrics & Settings triggers */}
       <div className={cornerChromeClass} aria-hidden={isIdle}>

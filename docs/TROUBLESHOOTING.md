@@ -53,9 +53,15 @@ Check Settings -> Other -> Keyboard Shortcuts.
 
 When shortcuts are disabled, VinylDeck still allows Escape for closing Settings or leaving fullscreen.
 
-## Mini Transparency Does Not Blur The Desktop
+## Mini Surface Does Not Blur Or Snap
 
-Mini Transparency only affects Mini mode and relies on the native Windows Acrylic effect. Check Settings -> Display -> Mini Transparency, then reopen Mini if needed. On systems or Windows builds where Acrylic is unavailable or disabled, the Mini window still works as a normal shrink-resizable player.
+Acrylic blur applies only when **Settings -> Display -> Mini Surface** is set to **Acrylic**. Widget mode disables Acrylic and removes the window shadow. On systems or Windows builds where Acrylic is unavailable or disabled, Mini still works as a normal resizable player.
+
+If Mini will not drag or resize, turn off **Lock Mini** in **Settings -> Display** or unlock it from the Mini right-click menu. If Mini does not dock near screen edges or corners, enable **Snap to edges**.
+
+## Lyrics Motion Feels Calm Or Instant
+
+Check **Kinetic Motion** in **Settings -> Lyrics**. Lyrics also switch to calm motion when Windows reduced motion is enabled or when **Settings -> Vinyl -> Render Quality** resolves to **Eco**.
 
 ## Browser Mode Shows Mock Tracks
 
@@ -78,10 +84,6 @@ Debug bundle builds may warn that the current bundle identifier ends with `.app`
 ## Installer Shows Unknown Publisher
 
 Expected for unsigned local builds. Windows UAC shows `Publisher: Unknown` until VinylDeck is code-signed with a trusted certificate. This does not mean the local build is broken; it means Windows cannot verify a publisher identity.
-
-## Tray Playback Menu Differs From Main Controls
-
-The main in-app controls use the current SMTC command path. Tray playback controls should be revalidated before treating tray playback as release-grade.
 
 ### Clearing the On-Disk Lyrics Cache (v2.3.0+)
 

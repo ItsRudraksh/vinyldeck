@@ -530,3 +530,156 @@ html.mini-transparent-active body,
 html.mini-transparent-active #root {
   background: transparent !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   Hidden window: pause all CSS animations
+   ═══════════════════════════════════════════════════════════════ */
+
+html[data-visibility="hidden"],
+html[data-visibility="hidden"] *,
+html[data-visibility="hidden"] *::before,
+html[data-visibility="hidden"] *::after {
+  animation-play-state: paused !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Eco render quality — cut heavy SVG filters, grain, and huge
+   blurs while keeping Glass surfaces crisp and legible.
+   ═══════════════════════════════════════════════════════════════ */
+
+html[data-quality="eco"] {
+  --ambient-blur: 24px;
+  --art-orb-blur: 28px;
+  --glow-radius: 36px;
+  --glass-blur: 10px;
+  --surface-backdrop: blur(10px) saturate(1.12);
+}
+
+html[data-quality="eco"][data-theme="noir"] {
+  --art-orb-blur: 28px;
+  --glow-radius: 38px;
+  --surface-backdrop: blur(8px) saturate(1.04);
+}
+
+html[data-quality="eco"][data-theme="glass"] {
+  --art-orb-blur: 30px;
+  --glow-radius: 40px;
+  --glass-blur: 10px;
+  --ui-bg: rgba(245, 248, 252, 0.78);
+  --surface-bg: linear-gradient(
+    135deg,
+    rgba(252, 253, 255, 0.84),
+    rgba(236, 242, 249, 0.74)
+  );
+  --surface-border: rgba(24, 48, 74, 0.16);
+  --surface-backdrop: blur(8px) saturate(1.15);
+}
+
+/* Strip grain overlays and expensive SVG turbulence/warp filters */
+html[data-quality="eco"] .ambient-layer__grain,
+html[data-quality="eco"] .ambient-layer__swirl,
+html[data-quality="eco"] .liquid-glass__refract,
+html[data-quality="eco"] .liquid-glass__bend,
+html[data-quality="eco"] .settings-trigger::before,
+html[data-quality="eco"] .lyrics-trigger::before,
+html[data-quality="eco"] .source-badge::before,
+html[data-quality="eco"] .mini-view__return::before {
+  display: none;
+  animation: none;
+}
+
+html[data-quality="eco"][data-vinyl-pressing="marble"]
+  .vinyl-pressing-texture::before,
+html[data-quality="eco"][data-vinyl-pressing="splatter"]
+  .vinyl-pressing-texture::after {
+  display: none;
+}
+
+html[data-quality="eco"] .liquid-glass__edge,
+html[data-quality="eco"] .liquid-glass__specular,
+html[data-quality="eco"] .vinyl-pressing-texture {
+  filter: none;
+}
+
+/* Soften ambient layer work and halt background drift/spin layers */
+html[data-quality="eco"] .ambient-layer__base::after {
+  filter: none;
+  will-change: auto;
+}
+
+html[data-quality="eco"] .ambient-layer__velvet {
+  filter: none;
+  animation: none;
+}
+
+html[data-quality="eco"] .ambient-layer__orb {
+  animation: none;
+  will-change: auto;
+}
+
+html[data-quality="eco"][data-theme="glass"] .ambient-layer__orb {
+  filter: blur(var(--art-orb-blur, 30px));
+}
+
+html[data-quality="eco"] .vinyl-wrapper--playing,
+html[data-quality="eco"] .vinyl-counter-a,
+html[data-quality="eco"] .vinyl-counter-b,
+html[data-quality="eco"] .vinyl-label::after {
+  animation: none;
+  will-change: auto;
+}
+
+html[data-quality="eco"] .vinyl-disc,
+html[data-quality="eco"] .vinyl-label {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Preserve readable Glass and Noir surfaces with lighter blurs */
+html[data-quality="eco"][data-theme="glass"] .liquid-glass {
+  background: linear-gradient(
+    135deg,
+    rgba(252, 253, 255, 0.84),
+    rgba(236, 242, 249, 0.74)
+  );
+  border-color: rgba(24, 48, 74, 0.16);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
+}
+
+html[data-quality="eco"][data-theme="glass"] .settings-overlay__scrim {
+  background: rgba(228, 236, 245, 0.62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+html[data-quality="eco"][data-theme="glass"] .settings-panel {
+  background:
+    radial-gradient(
+      circle at 18% 0%,
+      rgba(255, 255, 255, 0.94),
+      transparent 46%
+    ),
+    linear-gradient(
+      145deg,
+      rgba(249, 251, 255, 0.95),
+      rgba(238, 243, 250, 0.92)
+    );
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+
+html[data-quality="eco"][data-theme="glass"] .settings-panel::before {
+  display: none;
+}
+
+html[data-quality="eco"][data-theme="noir"] .settings-overlay__scrim {
+  background: rgba(0, 0, 0, 0.72);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-quality="eco"][data-theme="noir"] .settings-panel {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}

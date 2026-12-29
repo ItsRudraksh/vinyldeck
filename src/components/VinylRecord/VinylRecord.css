@@ -5,12 +5,6 @@
    highlights, softened printed label integration.
    ============================================================ */
 
-@property --vinyl-rotation {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
 @property --pressing-primary {
   syntax: "<color>";
   inherits: true;
@@ -53,12 +47,6 @@
   initial-value: #343434;
 }
 
-@property --pressing-ghost-opacity {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
 /* ── Wrapper ───────────────────────────────────────────────── */
 .vinyl-wrapper {
   position: relative;
@@ -74,14 +62,6 @@
 .vinyl-wrapper--playing {
   animation: vinylWobble 1.8s linear infinite;
   will-change: transform;
-}
-
-.vinyl-filter-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  pointer-events: none;
 }
 
 /* ── Glow bloom — behind disc ──────────────────────────────── */
@@ -100,10 +80,9 @@
     color-mix(in srgb, var(--pressing-accent, transparent) 22%, transparent) 38%,
     transparent 72%
   );
-  filter: blur(var(--glow-radius, 80px));
+  /* The radial falloff already reaches transparency before the edge. */
   opacity: var(--glow-opacity, 0.5);
   pointer-events: none;
-  will-change: opacity;
   transition:
     opacity 800ms cubic-bezier(0.25, 0.1, 0.25, 1),
     background 760ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -121,7 +100,6 @@
   inset: 0;
   border-radius: 50%;
   pointer-events: none;
-  will-change: transform;
   z-index: 3;
 }
 
@@ -140,7 +118,7 @@
   );
   mix-blend-mode: screen;
   opacity: calc(0.36 * var(--pressing-reflection-strength, 1));
-  animation: counterRotateA 6s linear infinite;
+  /* Keep light sources fixed as the grooves pass beneath them. */
   transition:
     opacity 800ms ease,
     background 760ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -160,7 +138,7 @@
   );
   mix-blend-mode: overlay;
   opacity: calc(0.28 * var(--pressing-reflection-strength, 1));
-  animation: counterRotateB 8s linear infinite;
+  transform: rotate(24deg);
   transition:
     opacity 800ms ease,
     background 760ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -226,7 +204,6 @@
   z-index: 10;
 }
 
-.vinyl-translucent-ghost,
 .vinyl-pressing-base,
 .vinyl-pressing-texture,
 .vinyl-pressing-depth,
@@ -238,20 +215,6 @@
   inset: 0;
   border-radius: 50%;
   pointer-events: none;
-}
-
-/* ── Hidden sleeve ghost for true clear/smoke vinyl ─────────── */
-.vinyl-translucent-ghost {
-  z-index: 0;
-  background-position: center;
-  background-size: cover;
-  opacity: 0;
-  transform: scale(1.13);
-  filter: blur(7px) saturate(1.15) contrast(1.08);
-  mix-blend-mode: screen;
-  transition:
-    opacity 780ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 780ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ── Album-derived wax material base ───────────────────────── */
@@ -462,9 +425,9 @@
 
 /* ── Specular reflection — mouse-driven conic gradient ─────── */
 .vinyl-sheen {
-  z-index: 6;
+  z-index: 4;
   background: conic-gradient(
-    from var(--vinyl-rotation, 0deg) at 50% 50%,
+    from 0deg at 50% 50%,
     color-mix(in srgb, #ffffff 2%, transparent) 0deg,
     color-mix(
         in srgb,
@@ -485,9 +448,7 @@
     transparent 270deg,
     color-mix(in srgb, #ffffff 2%, transparent) 360deg
   );
-  transition:
-    --vinyl-rotation 0.08s ease-out,
-    background 780ms cubic-bezier(0.16, 1, 0.3, 1);
+  mask-image: radial-gradient(circle closest-side, transparent 38%, #fff 44%, #fff 98%, transparent);
   mix-blend-mode: screen;
   opacity: 1;
 }
@@ -670,7 +631,7 @@
     transparent 360deg
   );
   mix-blend-mode: screen;
-  animation: counterRotateA 8s linear infinite;
+  /* Ink and reflections travel with the label. */
   pointer-events: none;
   z-index: 3;
 }
@@ -845,12 +806,6 @@
 .vinyl-wrapper--shader-ready .vinyl-sheen,
 .vinyl-wrapper--shader-ready .vinyl-reflection {
   opacity: 0;
-}
-
-.vinyl-wrapper--shader-ready .vinyl-translucent-ghost {
-  z-index: 5;
-  opacity: 0.18;
-  mix-blend-mode: screen;
 }
 
 .vinyl-wrapper--shader-ready .vinyl-label-ring,

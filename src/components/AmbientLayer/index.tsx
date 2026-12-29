@@ -1,8 +1,8 @@
 // src/components/AmbientLayer/index.tsx
-// Fixed full-bleed shell lighting. This pass intentionally drops the complex
-// shader ambient modes and returns to one simple Art Ambient toggle.
+// Full-bleed shell lighting with an optional album-derived field.
 
 import { useEffect } from "react";
+import { selectIsPlaying, useVinylDeckStore } from "../../lib/playback/store";
 import { applyAmbientMode } from "../../lib/themes/applier";
 import type { AmbientModeId, ThemeId } from "../../lib/themes/applier";
 import "./AmbientLayer.css";
@@ -25,6 +25,7 @@ export function AmbientLayer({
   }, [mode]);
 
   const artAmbient = mode !== "off";
+  const playing = useVinylDeckStore(selectIsPlaying);
 
   return (
     <div
@@ -34,11 +35,7 @@ export function AmbientLayer({
       <div className="ambient-layer__base" />
       <div className="ambient-layer__velvet" />
 
-      <div className="ambient-layer__orb ambient-layer__orb--primary" />
-      <div className="ambient-layer__orb ambient-layer__orb--secondary" />
-      <div className="ambient-layer__orb ambient-layer__orb--accent" />
-      <div className="ambient-layer__swirl ambient-layer__swirl--a" />
-      <div className="ambient-layer__swirl ambient-layer__swirl--b" />
+      <div className="ambient-layer__orb ambient-layer__field" style={{ animationPlayState: playing ? "running" : "paused" }} />
 
       <div className="ambient-layer__readability" />
       <div className="ambient-layer__vignette" />

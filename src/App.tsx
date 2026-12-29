@@ -2,7 +2,7 @@
 // Root component. Hydrates backend-approved settings, attaches the runtime
 // playback source, and routes the current window to MainView or MiniView.
 
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { createPlaybackSource } from "./lib/playback/sourceFactory";
 import { useVinylDeckStore } from "./lib/playback/store";
 import {
@@ -18,13 +18,19 @@ import {
 } from "./lib/window";
 import type { RenderWindowMode } from "./lib/window/types";
 import { LiquidGlassFilters } from "./components/LiquidGlass";
-import { MainView } from "./views/MainView";
-import { MiniView } from "./views/MiniView";
+import { useRenderQuality } from "./hooks/useRenderQuality";
+const MainView = lazy(() =>
+  import("./views/MainView").then((module) => ({ default: module.MainView })),
+);
+const MiniView = lazy(() =>
+  import("./views/MiniView").then((module) => ({ default: module.MiniView })),
+);
 
 function App() {
   const setSource = useVinylDeckStore((s) => s.setSource);
   const clearSource = useVinylDeckStore((s) => s.clearSource);
-  const [renderMode, setRenderMode] = useState<RenderWindowMode>("main");
+  const [renderMode, setRenderMode] = useState<RenderWindowMode | null>(null);
+  useRenderQuality();
 
   useEffect(() => {
     const source = createPlaybackSource();
@@ -40,8 +46,14 @@ function App() {
     }
 
     async function start() {
-      const settings = applySettings(await loadSettings());
+      const [currentRenderMode, loadedSettings] = await Promise.all([
+        getCurrentRenderWindowMode(),
+        loadSettings(),
+      ]);
       if (cancelled) return;
+
+      const settings = applySettings(loadedSettings);
+      setRenderMode(currentRenderMode);
 
       unsubscribeSettings = await subscribeToSettingsChanges((nextSettings) => {
         applySettings(nextSettings);
@@ -50,10 +62,6 @@ function App() {
         unsubscribeSettings();
         return;
       }
-
-      const currentRenderMode = await getCurrentRenderWindowMode();
-      if (cancelled) return;
-      setRenderMode(currentRenderMode);
 
       // Only main window applies persisted native window state at startup.
       if (currentRenderMode === "main") {
@@ -78,12 +86,14 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (renderMode === null) return null;
+
   const view = renderMode === "mini" ? <MiniView /> : <MainView />;
 
   return (
     <>
       <LiquidGlassFilters />
-      {view}
+      <Suspense fallback={null}>{view}</Suspense>
     </>
   );
 }

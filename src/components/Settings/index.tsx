@@ -21,6 +21,8 @@ import {
 } from "../../lib/lyrics/types";
 import { selectSettings, useVinylDeckStore } from "../../lib/playback/store";
 import { commitSettings } from "../../lib/settings";
+import { RENDER_QUALITIES, VINYL_PRESSINGS } from "../../lib/settings/types";
+import type { RenderQuality, VinylPressing } from "../../lib/settings/types";
 import { setNativeAlwaysOnTop, setNativeWindowMode } from "../../lib/window";
 import type { WindowMode } from "../../lib/window/types";
 import "./Settings.css";
@@ -58,14 +60,61 @@ const SHELL_CARD_META: Record<
   },
 };
 
+const VINYL_PRESSING_LABELS: Record<VinylPressing, string> = {
+  auto: "Auto",
+  black: "Classic Black",
+  clear: "Clear",
+  smoke: "Smoke",
+  marble: "Marble",
+  splatter: "Splatter",
+  split: "Split",
+  core: "Core",
+  galaxy: "Galaxy",
+  pinwheel: "Pinwheel",
+};
+
+const VINYL_PRESSING_SWATCH_LABELS: Record<VinylPressing, string> = {
+  auto: "Auto",
+  black: "Black",
+  clear: "Clear",
+  smoke: "Smoke",
+  marble: "Marble",
+  splatter: "Splatter",
+  split: "Split",
+  core: "Core",
+  galaxy: "Galaxy",
+  pinwheel: "Pinwheel",
+};
+
+const RENDER_QUALITY_LABELS: Record<RenderQuality, string> = {
+  auto: "Auto",
+  eco: "Eco",
+  full: "Full",
+};
+
+type MiniSurfaceMode = "standard" | "acrylic" | "widget";
+
+const MINI_SURFACE_OPTIONS: Array<{ value: MiniSurfaceMode; label: string }> = [
+  { value: "standard", label: "Standard" },
+  { value: "acrylic", label: "Acrylic" },
+  { value: "widget", label: "Widget" },
+];
+
 export function Settings({ open, onClose }: SettingsProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("LOOK");
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const settings = useVinylDeckStore(selectSettings);
   const currentTheme = useVinylDeckStore((s) => s.theme);
   const ambientMode = useVinylDeckStore((s) => s.ambientMode);
   const hydrateSettings = useVinylDeckStore((s) => s.hydrateSettings);
   const devForceEmpty = useVinylDeckStore((s) => s.devForceEmpty);
   const setDevForceEmpty = useVinylDeckStore((s) => s.setDevForceEmpty);
+
+  useEffect(() => {
+    if (contentRef.current) {
+      contentRef.current.scrollTop = 0;
+    }
+  }, [activeTab, open]);
 
   function applyCommittedSettings(nextSettings: typeof settings) {
     hydrateSettings(nextSettings);
@@ -115,6 +164,20 @@ export function Settings({ open, onClose }: SettingsProps) {
       .catch((error) => {
         console.warn("[Window] Always-on-top change failed:", error);
       });
+  }
+
+  const miniSurfaceMode: MiniSurfaceMode = settings.miniWidget
+    ? "widget"
+    : settings.miniTransparentMode
+      ? "acrylic"
+      : "standard";
+
+  function handleMiniSurfaceChange(value: string) {
+    const mode = value as MiniSurfaceMode;
+    updateBackendSettings({
+      miniWidget: mode === "widget",
+      miniTransparentMode: mode === "acrylic",
+    });
   }
 
   return (
@@ -167,7 +230,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                 })}
               </nav>
             </div>
-            <div className="settings-panel__content">
+            <div className="settings-panel__content" ref={contentRef}>
               <p className="settings-panel__section-label">{activeTab}</p>
               {activeTab === "LOOK" ? (
                 <div className="settings-look">
@@ -241,7 +304,94 @@ export function Settings({ open, onClose }: SettingsProps) {
                   </div>
                 </div>
               ) : activeTab === "VINYL" ? (
-                <div className="settings-toggle-list">
+                <div className="settings-toggle-list settings-vinyl">
+                  <div className="settings-pressing-section">
+                    <div className="settings-pressing-section__header">
+                      <span className="settings-toggle-row__copy">
+                        <span className="settings-toggle-row__label">
+                          Pressing
+                        </span>
+                        <span className="settings-toggle-row__description">
+                          Let artwork pick the disc finish, or lock a favorite.
+                        </span>
+                      </span>
+                      <span className="settings-slider-row__value settings-pressing-section__value">
+                        {VINYL_PRESSING_LABELS[settings.vinylPressing]}
+                      </span>
+                    </div>
+                    <div
+                      className="settings-pressing-grid"
+                      role="group"
+                      aria-label="Vinyl pressing"
+                    >
+                      {VINYL_PRESSINGS.map((pressing) => {
+                        const active = settings.vinylPressing === pressing;
+                        const label = VINYL_PRESSING_LABELS[pressing];
+
+                        return (
+                          <button
+                            key={pressing}
+                            type="button"
+                            className={`settings-pressing-card${active ? " settings-pressing-card--active" : ""}`}
+                            aria-pressed={active}
+                            aria-label={`${label} pressing${pressing === "auto" ? " (follow artwork)" : ""}`}
+                            onClick={() =>
+                              updateBackendSettings({
+                                vinylPressing: pressing,
+                              })
+                            }
+                          >
+                            <span
+                              className={`settings-pressing-swatch settings-pressing-swatch--${pressing}`}
+                              aria-hidden="true"
+                            />
+                            <span className="settings-pressing-card__label">
+                              {VINYL_PRESSING_SWATCH_LABELS[pressing]}
+                            </span>
+                            {active && (
+                              <span
+                                className="settings-pressing-card__check"
+                                aria-hidden="true"
+                              >
+                                <svg viewBox="0 0 16 16" fill="none">
+                                  <path
+                                    d="M3.5 8.5l3 3 6-6.5"
+                                    stroke="currentColor"
+                                    strokeWidth="2.1"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                </svg>
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="settings-select-row">
+                    <span className="settings-toggle-row__copy">
+                      <span className="settings-toggle-row__label">
+                        Render Quality
+                      </span>
+                      <span className="settings-toggle-row__description">
+                        Balance visual richness against battery and GPU load.
+                      </span>
+                    </span>
+                    <SettingsSelect
+                      ariaLabel="Render quality"
+                      value={settings.renderQuality}
+                      options={RENDER_QUALITIES.map((quality) => ({
+                        value: quality,
+                        label: RENDER_QUALITY_LABELS[quality],
+                      }))}
+                      onChange={(nextQuality) =>
+                        updateBackendSettings({
+                          renderQuality: nextQuality as RenderQuality,
+                        })
+                      }
+                    />
+                  </div>
                   <SettingsToggle
                     label="Vinyl Wobble"
                     description="Subtle platter imperfection while playback is active."
@@ -271,6 +421,16 @@ export function Settings({ open, onClose }: SettingsProps) {
                       onToggle={() =>
                         updateBackendSettings({
                           lyricsEnabled: !settings.lyricsEnabled,
+                        })
+                      }
+                    />
+                    <SettingsToggle
+                      label="Kinetic Motion"
+                      description="Subtle spring flow and emphasis as lines arrive."
+                      checked={settings.lyricMotion}
+                      onToggle={() =>
+                        updateBackendSettings({
+                          lyricMotion: !settings.lyricMotion,
                         })
                       }
                     />
@@ -600,14 +760,40 @@ export function Settings({ open, onClose }: SettingsProps) {
                       <span>5s</span>
                     </div>
                   </div>
-                  <div className="settings-toggle-list settings-toggle-list--compact">
+                  <div className="settings-select-row">
+                    <span className="settings-toggle-row__copy">
+                      <span className="settings-toggle-row__label">
+                        Mini Surface
+                      </span>
+                      <span className="settings-toggle-row__description">
+                        Solid shell, blurred acrylic, or floating frameless widget.
+                      </span>
+                    </span>
+                    <SettingsSelect
+                      ariaLabel="Mini surface"
+                      value={miniSurfaceMode}
+                      options={MINI_SURFACE_OPTIONS}
+                      onChange={handleMiniSurfaceChange}
+                    />
+                  </div>
+                  <div className="settings-display__switch-grid">
                     <SettingsToggle
-                      label="Mini Transparency"
-                      description="Mini only. Blurs your desktop through the player using Windows Acrylic; the vinyl and controls float over it. Mini can shrink from its 280px square down to a compact size."
-                      checked={settings.miniTransparentMode}
+                      label="Lock Mini"
+                      description="Prevent dragging or resizing the mini player."
+                      checked={settings.miniLocked}
                       onToggle={() =>
                         updateBackendSettings({
-                          miniTransparentMode: !settings.miniTransparentMode,
+                          miniLocked: !settings.miniLocked,
+                        })
+                      }
+                    />
+                    <SettingsToggle
+                      label="Snap to edges"
+                      description="Dock near an edge or corner of the screen."
+                      checked={settings.miniSnap}
+                      onToggle={() =>
+                        updateBackendSettings({
+                          miniSnap: !settings.miniSnap,
                         })
                       }
                     />
@@ -849,87 +1035,6 @@ function SettingsToggle({
   );
 }
 
-interface Particle {
-  x: number;
-  y: number;
-  radius: number;
-  speed: number;
-  alpha: number;
-}
-
 function SettingsParticles() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    const canvasEl = canvas;
-    const ctx = context;
-
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    let frameId = 0;
-    let particles: Particle[] = [];
-
-    function resize() {
-      const ratio = window.devicePixelRatio || 1;
-      canvasEl.width = Math.round(window.innerWidth * ratio);
-      canvasEl.height = Math.round(window.innerHeight * ratio);
-      canvasEl.style.width = `${window.innerWidth}px`;
-      canvasEl.style.height = `${window.innerHeight}px`;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    }
-
-    function resetParticles() {
-      particles = Array.from({ length: 25 }, () => ({
-        x: Math.random() * window.innerWidth,
-        y: Math.random() * window.innerHeight,
-        radius: 1 + Math.random(),
-        speed: 0.18 + Math.random() * 0.34,
-        alpha: 0.12 + Math.random() * 0.08,
-      }));
-    }
-
-    function draw() {
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
-
-      for (const particle of particles) {
-        particle.y -= particle.speed;
-        if (particle.y < -4) {
-          particle.y = window.innerHeight + 4;
-          particle.x = Math.random() * window.innerWidth;
-        }
-
-        ctx.globalAlpha = particle.alpha;
-        ctx.beginPath();
-        ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.globalAlpha = 1;
-      frameId = window.requestAnimationFrame(draw);
-    }
-
-    resize();
-    resetParticles();
-    window.addEventListener("resize", resize);
-
-    if (!prefersReducedMotion) {
-      frameId = window.requestAnimationFrame(draw);
-    }
-
-    return () => {
-      window.removeEventListener("resize", resize);
-      if (frameId) window.cancelAnimationFrame(frameId);
-    };
-  }, []);
-
-  return (
-    <canvas className="settings-particles" ref={canvasRef} aria-hidden="true" />
-  );
+  return <div className="settings-particles" aria-hidden="true" />;
 }

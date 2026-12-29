@@ -1,3 +1,19 @@
+## [Unreleased]
+
+### Added
+- Right-click Main or Fullscreen to copy an original 1080 × 1080 pressing card to the clipboard.
+- Mini Surface modes in **Settings -> Display** with Standard, Acrylic, and Widget options (`miniTransparentMode`, `miniWidget`). Widget disables window shadow and overrides Acrylic.
+- Mini position lock (`miniLocked`), independent X and Y work-area edge snapping (`miniSnap`), and a Mini right-click context menu to cycle surface, lock or unlock, toggle snap, or return to Main Window.
+- Saved Mini monitor placement in `mini-placement.json` with monitor name, size, and relative work-area fractions.
+- Auto plus 9 manual vinyl pressing overrides (`black`, `clear`, `smoke`, `marble`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`) and render quality selection (`auto`, `eco`, `full`).
+- Kinetic Motion toggle (`lyricMotion`) in **Settings -> Lyrics** with automatic calm fallback for reduced motion and Eco render quality.
+
+### Changed
+- Mini player now resizes from `160` to `600` logical pixels per axis with compact, stacked, horizontal, and widget layouts.
+- Album-art color extraction now uses the built-in Oklab pixel quantizer in `src/lib/vinyl/artworkPalette.ts` instead of `fast-average-color`.
+- Serialized settings updates and lyrics cache saves and clears. Tray refreshes no longer clone artwork.
+- Split Main, Mini and the on-demand card renderer into separate chunks.
+
 ## [2.3.2] - 2026-11-24
 
 ### Fixed

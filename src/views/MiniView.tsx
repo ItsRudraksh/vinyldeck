@@ -1,23 +1,28 @@
-import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, MouseEvent } from "react";
-import {
-  currentMonitor,
-  getCurrentWindow,
-  PhysicalPosition,
-} from "@tauri-apps/api/window";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent,
+} from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "@tauri-apps/api/core";
 import { AmbientLayer } from "../components/AmbientLayer";
+import { AppContextMenu } from "../components/AppContextMenu";
+import type { AppContextMenuAction } from "../components/AppContextMenu";
 import { Controls } from "../components/Controls";
 import { TrackInfo } from "../components/TrackInfo";
 import { VinylRecord } from "../components/VinylRecord";
 import { useColorExtraction } from "../hooks/useColorExtraction";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+import { commitSettings } from "../lib/settings";
+import type { SettingsPatch } from "../lib/settings";
 import { setNativeWindowMode } from "../lib/window";
 import {
   EMPTY_PLAYBACK,
   selectArtwork,
   selectIsPlaying,
   selectPlayback,
+  selectSettings,
   selectTheme,
   selectTrackChangeDirection,
   selectTrackChangeNonce,
@@ -26,24 +31,51 @@ import {
 import "./MiniView.css";
 
 const MINI_CONTROLS_HIDE_MS = 1400;
-const MINI_SNAP_THRESHOLD_PX = 28;
-const MINI_SNAP_MARGIN_PX = 8;
-const MINI_SNAP_SETTLE_MS = 180;
-const MINI_BASE_SIZE = 280;
-const MINI_BASE_VINYL_SIZE = 172;
-const MINI_COMPACT_TRACK_THRESHOLD = 218;
+const MINI_MIN_AXIS = 160;
+const MINI_MAX_AXIS = 600;
+const CONTROLS_BASE_WIDTH = 190;
+const CONTROLS_BASE_HEIGHT = 74;
 
-/** Class toggled on <html> only inside the Mini window's own document, so it
+const INTERACTIVE_DRAG_IGNORE_SELECTOR =
+  "button, a, input, textarea, select, [role='button'], [role='menuitem'], [role='menu'], .app-context-menu, .mini-view__controls, .mini-view__return";
+
+/**
+ * Class toggled on <html> only inside the Mini window's own document, so it
  * never leaks into Main/Fullscreen (separate WebView, separate DOM). Lets
- * global.css punch the body/root background fully transparent so the native
- * Windows Acrylic effect behind the WebView is visible. */
+ * global.css drop body/#root to transparent for both Acrylic and Widget surfaces.
+ */
 const MINI_TRANSPARENT_HTML_CLASS = "mini-transparent-active";
+
+type MiniSurface = "standard" | "acrylic" | "widget";
+type MiniLayoutMode = "compact" | "stacked" | "horizontal" | "widget";
+
+interface MiniLayoutMetrics {
+  width: number;
+  height: number;
+  mode: MiniLayoutMode;
+  vinylSize: number;
+  controlsScale: number;
+  showTrack: boolean;
+  showAlbum: boolean;
+  showWidgetTitle: boolean;
+  padX: number;
+  padY: number;
+  gap: number;
+  titleSize: number;
+  artistSize: number;
+  albumSize: number;
+  returnSize: number;
+  returnOffset: number;
+  controlsBottom: number;
+  widgetTitleBottom: number;
+}
 
 export function MiniView() {
   const playback = useVinylDeckStore(selectPlayback);
   const rawIsPlaying = useVinylDeckStore(selectIsPlaying);
   const rawArtworkDataUrl = useVinylDeckStore(selectArtwork);
   const theme = useVinylDeckStore(selectTheme);
+  const settings = useVinylDeckStore(selectSettings);
   const trackChangeDirection = useVinylDeckStore(selectTrackChangeDirection);
   const trackChangeNonce = useVinylDeckStore(selectTrackChangeNonce);
   const source = useVinylDeckStore((s) => s.source);
@@ -51,51 +83,83 @@ export function MiniView() {
     (s) => s.markTrackChangeIntent,
   );
   const devForceEmpty = useVinylDeckStore((s) => s.devForceEmpty);
-  const settings = useVinylDeckStore((s) => s.settings);
-  const isTransparent = settings.miniTransparentMode;
+
+  const isWidget = Boolean(settings.miniWidget);
+  const isAcrylic = !isWidget && Boolean(settings.miniTransparentMode);
+  const surface: MiniSurface = isWidget
+    ? "widget"
+    : isAcrylic
+      ? "acrylic"
+      : "standard";
+  const isTransparentSurface = isWidget || isAcrylic;
 
   useKeyboardShortcuts({ renderMode: "mini" });
 
   const effectivePlayback = devForceEmpty ? EMPTY_PLAYBACK : playback;
   const isPlaying = devForceEmpty ? false : rawIsPlaying;
   const artworkDataUrl = devForceEmpty ? null : rawArtworkDataUrl;
+
   const [controlsVisible, setControlsVisible] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const miniMetrics = useMiniResizeMetrics();
+  const rootRef = useRef<HTMLElement | null>(null);
+
+  const layout = useMiniLayout(isWidget);
+  const controlsShown = isWidget
+    ? isHovered || controlsVisible
+    : controlsVisible;
+
   const miniStyle = {
-    "--mini-scale": miniMetrics.scale,
-    "--mini-track-offset": `${100 * miniMetrics.scale}px`,
-    "--mini-track-width": `${230 * miniMetrics.scale}px`,
-    "--mini-track-gutter": `${26 * miniMetrics.scale}px`,
-    "--mini-track-scale": 0.72 * miniMetrics.scale,
-    "--mini-track-compact-scale": 0.64 * miniMetrics.scale,
-    "--mini-controls-scale": 0.68 * miniMetrics.scale,
-    "--mini-control-bottom": `${13 * miniMetrics.scale}px`,
-    "--mini-control-translate": `${14 * miniMetrics.scale}px`,
-    "--mini-control-pad-y": `${8 * miniMetrics.scale}px`,
-    "--mini-control-pad-x": `${14 * miniMetrics.scale}px`,
-    "--mini-return-size": `${30 * miniMetrics.scale}px`,
-    "--mini-return-icon-size": `${16 * miniMetrics.scale}px`,
-    "--mini-return-offset": `${10 * miniMetrics.scale}px`,
+    "--mini-pad-x": `${layout.padX}px`,
+    "--mini-pad-y": `${layout.padY}px`,
+    "--mini-gap": `${layout.gap}px`,
+    "--mini-controls-scale": layout.controlsScale,
+    "--mini-controls-bottom": `${layout.controlsBottom}px`,
+    "--mini-widget-title-bottom": `${layout.widgetTitleBottom}px`,
+    "--mini-title-size": `${layout.titleSize}px`,
+    "--mini-artist-size": `${layout.artistSize}px`,
+    "--mini-album-size": `${layout.albumSize}px`,
+    "--mini-return-size": `${layout.returnSize}px`,
+    "--mini-return-icon-size": `${Math.round(layout.returnSize * 0.52)}px`,
+    "--mini-return-offset": `${layout.returnOffset}px`,
   } as CSSProperties;
 
-  function revealControls() {
+  const clearControlsTimer = useCallback(() => {
+    if (controlsTimerRef.current) {
+      clearTimeout(controlsTimerRef.current);
+      controlsTimerRef.current = null;
+    }
+  }, []);
+
+  const revealControls = useCallback(() => {
     setControlsVisible(true);
-    if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
-    controlsTimerRef.current = setTimeout(
-      () => setControlsVisible(false),
-      MINI_CONTROLS_HIDE_MS,
-    );
+    clearControlsTimer();
+    controlsTimerRef.current = setTimeout(() => {
+      setControlsVisible(false);
+      controlsTimerRef.current = null;
+    }, MINI_CONTROLS_HIDE_MS);
+  }, [clearControlsTimer]);
+
+  function handleMouseEnter() {
+    setIsHovered(true);
+    revealControls();
+  }
+
+  function handleMouseLeave() {
+    setIsHovered(false);
+    if (isWidget) {
+      clearControlsTimer();
+      setControlsVisible(false);
+    }
   }
 
   function handleMouseDown(event: MouseEvent<HTMLElement>) {
     revealControls();
-    if (event.button !== 0 || !isTauri()) return;
+    if (event.button !== 0 || settings.miniLocked || !isTauri()) return;
 
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest("button, .mini-view__controls, .mini-view__return"))
-      return;
+    if (target.closest(INTERACTIVE_DRAG_IGNORE_SELECTOR)) return;
 
     void getCurrentWindow()
       .startDragging()
@@ -104,29 +168,81 @@ export function MiniView() {
       });
   }
 
-  useEffect(() => {
-    return () => {
-      if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
-    };
-  }, []);
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
+    if (
+      event.key !== "ContextMenu" &&
+      !(event.shiftKey && event.key === "F10")
+    ) {
+      return;
+    }
 
-  // Mini Transparency is exclusive to this window: toggle a class on this
-  // document's <html> so global.css can drop body/#root to fully transparent
-  // while the setting is on, revealing the native Acrylic effect applied by
-  // the Rust backend. Always cleaned up on unmount/toggle-off.
+    // Fallback when WebView2 does not emit a native contextmenu event on Shift+F10 / Menu.
+    window.requestAnimationFrame(() => {
+      if (rootRef.current?.querySelector(".app-context-menu")) return;
+      window.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: Math.round(window.innerWidth / 2),
+          clientY: Math.round(window.innerHeight / 2),
+        }),
+      );
+    });
+  }
+
+  useEffect(() => clearControlsTimer, [clearControlsTimer]);
+
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle(MINI_TRANSPARENT_HTML_CLASS, isTransparent);
+    root.classList.toggle(MINI_TRANSPARENT_HTML_CLASS, isTransparentSurface);
     return () => {
       root.classList.remove(MINI_TRANSPARENT_HTML_CLASS);
     };
-  }, [isTransparent]);
+  }, [isTransparentSurface]);
 
   useColorExtraction(artworkDataUrl, {
-    ambientEnabled: settings.ambientMode !== "off",
+    ambientEnabled: !isTransparentSurface && settings.ambientMode !== "off",
     seed: `${effectivePlayback.album || effectivePlayback.track || "Unknown Album"}|${effectivePlayback.artist || "Unknown Artist"}`,
   });
-  useMiniCornerSnap();
+
+  const commitMiniPatch = useCallback((patch: SettingsPatch, actionLabel: string) => {
+    void commitSettings(patch)
+      .then((nextSettings) => {
+        useVinylDeckStore.getState().hydrateSettings(nextSettings);
+      })
+      .catch((error) => {
+        console.warn(`[MiniView] ${actionLabel} failed:`, error);
+      });
+  }, []);
+
+  const handleCycleSurface = useCallback(() => {
+    const patch: SettingsPatch =
+      surface === "standard"
+        ? { miniTransparentMode: true, miniWidget: false }
+        : surface === "acrylic"
+          ? { miniTransparentMode: false, miniWidget: true }
+          : { miniTransparentMode: false, miniWidget: false };
+    commitMiniPatch(patch, "Cycle surface");
+  }, [commitMiniPatch, surface]);
+
+  const handleToggleLock = useCallback(() => {
+    commitMiniPatch({ miniLocked: !settings.miniLocked }, "Toggle lock");
+  }, [commitMiniPatch, settings.miniLocked]);
+
+  const handleToggleSnap = useCallback(() => {
+    commitMiniPatch({ miniSnap: !settings.miniSnap }, "Toggle snap");
+  }, [commitMiniPatch, settings.miniSnap]);
+
+  const handleReturnToMain = useCallback(() => {
+    void commitSettings({ windowMode: "main" })
+      .then((nextSettings) => {
+        useVinylDeckStore.getState().hydrateSettings(nextSettings);
+        return setNativeWindowMode("main");
+      })
+      .catch((error) => {
+        console.warn("[MiniView] Return to main failed:", error);
+      });
+  }, []);
 
   function handlePlay() {
     source?.play();
@@ -146,65 +262,183 @@ export function MiniView() {
     source?.previous();
   }
 
+  const contextMenuActions = useMemo<AppContextMenuAction[]>(
+    () => [
+      {
+        id: "cycle-surface",
+        label:
+          surface === "standard"
+            ? "Use Acrylic"
+            : surface === "acrylic"
+              ? "Use Widget"
+              : "Use Standard",
+        onSelect: handleCycleSurface,
+      },
+      {
+        id: "toggle-lock",
+        label: settings.miniLocked ? "Unlock Position" : "Lock Position",
+        onSelect: handleToggleLock,
+      },
+      {
+        id: "toggle-snap",
+        label: settings.miniSnap ? "Disable Snap" : "Enable Snap",
+        onSelect: handleToggleSnap,
+      },
+      {
+        id: "return-main",
+        label: "Main Window",
+        kbd: "M",
+        onSelect: handleReturnToMain,
+      },
+    ],
+    [
+      handleCycleSurface,
+      handleReturnToMain,
+      handleToggleLock,
+      handleToggleSnap,
+      settings.miniLocked,
+      settings.miniSnap,
+      surface,
+    ],
+  );
+
+  const rootClassName = [
+    "mini-view",
+    `mini-view--surface-${surface}`,
+    `mini-view--layout-${layout.mode}`,
+    isTransparentSurface ? "mini-view--transparent" : "",
+    isAcrylic ? "mini-view--acrylic" : "",
+    isWidget ? "mini-view--widget" : "",
+    layout.width < 216 ? "mini-view--narrow" : "",
+    settings.miniLocked ? "mini-view--locked" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const trackTitle = effectivePlayback.track.trim();
+
   return (
     <main
-      className={`mini-view${isTransparent ? " mini-view--transparent" : ""}${miniMetrics.isCompact ? " mini-view--compact" : ""}`}
+      ref={rootRef}
+      className={rootClassName}
       style={miniStyle}
+      tabIndex={-1}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       onMouseMove={revealControls}
       onMouseDown={handleMouseDown}
-      onContextMenu={(event) => event.preventDefault()}
       onTouchStart={revealControls}
+      onKeyDown={handleKeyDown}
     >
-      <AmbientLayer
-        filmGrain={settings.filmGrain}
-        mode={settings.ambientMode}
-        theme={theme}
-      />
-
-      <section className="mini-view__centerpiece" aria-label="Mini player">
-        <VinylRecord
-          isPlaying={isPlaying}
-          vinylWobble={settings.vinylWobble}
-          artworkDataUrl={artworkDataUrl}
-          trackTitle={effectivePlayback.track}
-          size={miniMetrics.vinylSize}
-          trackChangeDirection={trackChangeDirection}
-          trackChangeNonce={trackChangeNonce}
+      {surface === "standard" && (
+        <AmbientLayer
+          filmGrain={settings.filmGrain}
+          mode={settings.ambientMode}
+          theme={theme}
         />
-      </section>
+      )}
 
-      <div className="mini-view__track">
-        <TrackInfo
-          track={effectivePlayback.track || "Nothing Playing"}
-          artist={effectivePlayback.artist}
-          album={effectivePlayback.album}
-          direction={trackChangeDirection}
-          showTooltip={false}
-        />
+      <div className="mini-view__stage">
+        <section className="mini-view__centerpiece" aria-label="Mini player">
+          <VinylRecord
+            isPlaying={isPlaying}
+            vinylWobble={settings.vinylWobble}
+            artworkDataUrl={artworkDataUrl}
+            trackTitle={effectivePlayback.track}
+            size={layout.vinylSize}
+            trackChangeDirection={trackChangeDirection}
+            trackChangeNonce={trackChangeNonce}
+          />
+        </section>
+
+        {!isWidget && (layout.showTrack || layout.mode === "horizontal") && (
+          <div className="mini-view__details">
+            {layout.showTrack && (
+              <div className="mini-view__track">
+                <TrackInfo
+                  track={effectivePlayback.track || "Nothing Playing"}
+                  artist={effectivePlayback.artist}
+                  album={layout.showAlbum ? effectivePlayback.album : undefined}
+                  direction={trackChangeDirection}
+                  showTooltip={false}
+                />
+              </div>
+            )}
+
+            {layout.mode === "horizontal" && (
+              <div className="mini-view__controls-slot">
+                <div
+                  className={`mini-view__controls${controlsShown ? " mini-view__controls--visible" : ""}`}
+                >
+                  <Controls
+                    isPlaying={isPlaying}
+                    canControl={effectivePlayback.canControl}
+                    canSkip={effectivePlayback.canSkip}
+                    onPlay={handlePlay}
+                    onPause={handlePause}
+                    onNext={handleNext}
+                    onPrevious={handlePrevious}
+                    showTooltips={false}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isWidget && layout.mode === "stacked" && (
+          <div className="mini-view__controls-slot">
+            <div
+              className={`mini-view__controls${controlsShown ? " mini-view__controls--visible" : ""}`}
+            >
+              <Controls
+                isPlaying={isPlaying}
+                canControl={effectivePlayback.canControl}
+                canSkip={effectivePlayback.canSkip}
+                onPlay={handlePlay}
+                onPause={handlePause}
+                onNext={handleNext}
+                onPrevious={handlePrevious}
+                showTooltips={false}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
-      <div
-        className={`mini-view__controls${controlsVisible ? " mini-view__controls--visible" : ""}`}
-      >
-        <Controls
-          isPlaying={isPlaying}
-          canControl={effectivePlayback.canControl}
-          canSkip={effectivePlayback.canSkip}
-          onPlay={handlePlay}
-          onPause={handlePause}
-          onNext={handleNext}
-          onPrevious={handlePrevious}
-          showTooltips={false}
-        />
-      </div>
+      {isWidget && layout.showWidgetTitle && trackTitle && (
+        <div
+          className={`mini-view__widget-title${controlsShown ? " mini-view__widget-title--visible" : ""}`}
+          aria-hidden={!controlsShown}
+        >
+          <span className="mini-view__widget-title-text">{trackTitle}</span>
+        </div>
+      )}
+
+      {(isWidget || layout.mode === "compact") && (
+        <div
+          className={`mini-view__controls mini-view__controls--floating${controlsShown ? " mini-view__controls--visible" : ""}`}
+        >
+          <Controls
+            isPlaying={isPlaying}
+            canControl={effectivePlayback.canControl}
+            canSkip={effectivePlayback.canSkip}
+            onPlay={handlePlay}
+            onPause={handlePause}
+            onNext={handleNext}
+            onPrevious={handlePrevious}
+            showTooltips={false}
+          />
+        </div>
+      )}
 
       <button
-        className={`mini-view__return${controlsVisible ? " mini-view__return--visible" : ""}`}
+        className={`mini-view__return${controlsShown ? " mini-view__return--visible" : ""}`}
         type="button"
         aria-label="Return to main window"
         onClick={(event) => {
           event.stopPropagation();
-          void setNativeWindowMode("main");
+          handleReturnToMain();
         }}
       >
         <svg
@@ -223,110 +457,240 @@ export function MiniView() {
           />
         </svg>
       </button>
+
+      <AppContextMenu actions={contextMenuActions} />
     </main>
   );
 }
 
-function useMiniResizeMetrics() {
-  const [metrics, setMetrics] = useState(readMiniResizeMetrics);
+function useMiniLayout(isWidget: boolean): MiniLayoutMetrics {
+  const [size, setSize] = useState(readViewportSize);
 
   useEffect(() => {
-    function updateMetrics() {
-      setMetrics(readMiniResizeMetrics());
+    let rafId: number | null = null;
+
+    function updateSize() {
+      rafId = null;
+      const next = readViewportSize();
+      setSize((prev) =>
+        prev.width === next.width && prev.height === next.height ? prev : next,
+      );
     }
 
-    updateMetrics();
-    window.addEventListener("resize", updateMetrics);
-    return () => window.removeEventListener("resize", updateMetrics);
+    function handleResize() {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateSize);
+    }
+
+    updateSize();
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
   }, []);
 
-  return metrics;
+  return useMemo(
+    () => computeMiniLayout(size.width, size.height, isWidget),
+    [size.height, size.width, isWidget],
+  );
 }
 
-function readMiniResizeMetrics() {
+function readViewportSize() {
   if (typeof window === "undefined") {
-    return {
-      scale: 1,
-      vinylSize: MINI_BASE_VINYL_SIZE,
-      isCompact: false,
-    };
+    return { width: 280, height: 280 };
   }
-
-  const side = Math.min(window.innerWidth, window.innerHeight, MINI_BASE_SIZE);
-  const scale = side / MINI_BASE_SIZE;
-
   return {
-    scale,
-    vinylSize: Math.round(MINI_BASE_VINYL_SIZE * scale),
-    isCompact: side < MINI_COMPACT_TRACK_THRESHOLD,
+    width: clamp(window.innerWidth, MINI_MIN_AXIS, MINI_MAX_AXIS),
+    height: clamp(window.innerHeight, MINI_MIN_AXIS, MINI_MAX_AXIS),
   };
 }
 
-function useMiniCornerSnap() {
-  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const snappingRef = useRef(false);
+function computeMiniLayout(
+  width: number,
+  height: number,
+  isWidget: boolean,
+): MiniLayoutMetrics {
+  const minSide = Math.min(width, height);
+  const returnSize = Math.round(clamp(minSide * 0.11, 24, 36));
+  const returnOffset = Math.round(clamp(minSide * 0.036, 6, 16));
+  const titleSize = Math.round(clamp(minSide * 0.064, 14, 24));
+  const artistSize = Math.round(clamp(minSide * 0.04, 10, 13));
+  const albumSize = Math.round(clamp(minSide * 0.032, 9, 11));
 
-  useEffect(() => {
-    if (!isTauri()) return;
+  if (isWidget) {
+    const padX = Math.max(10, Math.round(minSide * 0.06));
+    const padY = padX;
+    const vinylSize = Math.round(Math.min(width - padX * 2, height - padY * 2));
+    const controlsScale = clamp(
+      Math.min(
+        (width - 16) / CONTROLS_BASE_WIDTH,
+        (height * 0.34) / CONTROLS_BASE_HEIGHT,
+        minSide / 390,
+      ),
+      0.58,
+      1.0,
+    );
+    const controlsH = Math.round(CONTROLS_BASE_HEIGHT * controlsScale);
+    const controlsBottom = Math.round(clamp(height * 0.04, 6, 18));
+    const controlsClearance = controlsH + controlsBottom;
+    const spaceBelowLabel = height / 2 - vinylSize * 0.19;
+    const showWidgetTitle =
+      width >= 220 && spaceBelowLabel >= controlsClearance + 34;
 
-    const appWindow = getCurrentWindow();
-    if (appWindow.label !== "mini") return;
-
-    let unlisten: (() => void) | undefined;
-
-    async function installMovedListener() {
-      unlisten = await appWindow.onMoved(() => {
-        if (snappingRef.current) return;
-        if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
-        snapTimerRef.current = setTimeout(() => {
-          void snapNearCorner();
-        }, MINI_SNAP_SETTLE_MS);
-      });
-    }
-
-    async function snapNearCorner() {
-      const monitor = await currentMonitor();
-      if (!monitor) return;
-
-      const position = await appWindow.outerPosition();
-      const size = await appWindow.outerSize();
-      const area = monitor.workArea;
-      const left = area.position.x + MINI_SNAP_MARGIN_PX;
-      const top = area.position.y + MINI_SNAP_MARGIN_PX;
-      const right =
-        area.position.x + area.size.width - size.width - MINI_SNAP_MARGIN_PX;
-      const bottom =
-        area.position.y + area.size.height - size.height - MINI_SNAP_MARGIN_PX;
-      const snapX =
-        Math.abs(position.x - left) <= MINI_SNAP_THRESHOLD_PX
-          ? left
-          : Math.abs(position.x - right) <= MINI_SNAP_THRESHOLD_PX
-            ? right
-            : null;
-      const snapY =
-        Math.abs(position.y - top) <= MINI_SNAP_THRESHOLD_PX
-          ? top
-          : Math.abs(position.y - bottom) <= MINI_SNAP_THRESHOLD_PX
-            ? bottom
-            : null;
-
-      if (snapX === null || snapY === null) return;
-
-      snappingRef.current = true;
-      try {
-        await appWindow.setPosition(new PhysicalPosition(snapX, snapY));
-      } finally {
-        window.setTimeout(() => {
-          snappingRef.current = false;
-        }, MINI_SNAP_SETTLE_MS);
-      }
-    }
-
-    void installMovedListener();
-
-    return () => {
-      if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
-      unlisten?.();
+    return {
+      width,
+      height,
+      mode: "widget",
+      vinylSize,
+      controlsScale,
+      showTrack: false,
+      showAlbum: false,
+      showWidgetTitle,
+      padX,
+      padY,
+      gap: 0,
+      titleSize,
+      artistSize,
+      albumSize,
+      returnSize,
+      returnOffset,
+      controlsBottom,
+      widgetTitleBottom: controlsClearance + 8,
     };
-  }, []);
+  }
+
+  const isHorizontal = width >= 280 && width >= height * 1.25;
+  if (isHorizontal) {
+    const padX = Math.round(clamp(width * 0.04, 10, 24));
+    const padY = Math.round(clamp(height * 0.06, 8, 22));
+    const gap = Math.round(clamp(width * 0.035, 10, 24));
+    const vinylSize = Math.round(
+      Math.min(height - padY * 2, width * 0.42),
+    );
+    const rightColW = width - padX * 2 - vinylSize - gap;
+    const rightColH = height - padY * 2;
+    const controlsScale = clamp(
+      Math.min(
+        rightColW / CONTROLS_BASE_WIDTH,
+        (rightColH * 0.56) / CONTROLS_BASE_HEIGHT,
+        minSide / 340,
+      ),
+      0.56,
+      0.96,
+    );
+    const controlsH = Math.round(CONTROLS_BASE_HEIGHT * controlsScale);
+    const hTitleSize = Math.round(clamp(minSide * 0.085, 14, 22));
+    const hArtistSize = Math.round(clamp(minSide * 0.052, 10, 13));
+    const hAlbumSize = Math.round(clamp(minSide * 0.042, 9, 11));
+    const showTrack = rightColW >= 110 && rightColH >= controlsH + 38;
+    const showAlbum =
+      showTrack && height >= 210 && rightColH >= controlsH + 68;
+
+    return {
+      width,
+      height,
+      mode: "horizontal",
+      vinylSize,
+      controlsScale,
+      showTrack,
+      showAlbum,
+      showWidgetTitle: false,
+      padX,
+      padY,
+      gap: Math.round(clamp(height * 0.05, 6, 14)),
+      titleSize: hTitleSize,
+      artistSize: hArtistSize,
+      albumSize: hAlbumSize,
+      returnSize,
+      returnOffset,
+      controlsBottom: 0,
+      widgetTitleBottom: 0,
+    };
+  }
+
+  const padX = Math.round(clamp(width * 0.05, 8, 24));
+  const padY = Math.round(clamp(height * 0.045, 8, 22));
+  const gap = Math.round(clamp(height * 0.025, 6, 14));
+  const controlsScale = clamp(
+    Math.min(
+      (width - padX * 2) / CONTROLS_BASE_WIDTH,
+      (height * 0.3) / CONTROLS_BASE_HEIGHT,
+      minSide / 380,
+    ),
+    0.58,
+    1.0,
+  );
+  const controlsH = Math.round(CONTROLS_BASE_HEIGHT * controlsScale);
+  const trackNeededH = Math.round(titleSize * 1.25 + artistSize * 1.25 + 6);
+  const albumNeededH = Math.round(albumSize * 1.25 + 3);
+  const minDisc = Math.min(116, Math.round((width - padX * 2) * 0.72));
+  const availableForDisc =
+    height - padY * 2 - controlsH - trackNeededH - gap * 2;
+  const showTrack = height >= 220 && availableForDisc >= minDisc;
+
+  if (showTrack) {
+    const showAlbum =
+      height >= 330 && availableForDisc - albumNeededH >= 160;
+    const vinylSize = Math.round(
+      Math.min(
+        width - padX * 2,
+        availableForDisc - (showAlbum ? albumNeededH : 0),
+      ),
+    );
+
+    return {
+      width,
+      height,
+      mode: "stacked",
+      vinylSize,
+      controlsScale,
+      showTrack: true,
+      showAlbum,
+      showWidgetTitle: false,
+      padX,
+      padY,
+      gap,
+      titleSize,
+      artistSize,
+      albumSize,
+      returnSize,
+      returnOffset,
+      controlsBottom: 0,
+      widgetTitleBottom: 0,
+    };
+  }
+
+  const vinylSize = Math.round(
+    Math.min(width - padX * 2, height - padY * 2) * 0.76,
+  );
+  const controlsBottom = Math.round(clamp(height * 0.04, 6, 14));
+
+  return {
+    width,
+    height,
+    mode: "compact",
+    vinylSize,
+    controlsScale,
+    showTrack: false,
+    showAlbum: false,
+    showWidgetTitle: false,
+    padX,
+    padY,
+    gap: 0,
+    titleSize,
+    artistSize,
+    albumSize,
+    returnSize,
+    returnOffset,
+    controlsBottom,
+    widgetTitleBottom: 0,
+  };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }

@@ -1,10 +1,44 @@
 // src/hooks/useVinylRotation.ts
-// RAF-based rotation with inertia on pause.
-// Direct DOM mutation (no React state) = zero re-renders.
-// Caches #vinyl-disc ref and pauses automatically when window is hidden/minimized.
+// Hybrid rotation controller: RAF drives startup/braking inertia, skips, Eco
+// throttling, and active shader callbacks; settled Full CSS-only playback hands
+// off to a compositor Web Animations API loop with zero per-frame RAF writes.
 
 import { useEffect, useRef } from "react";
 import type { TrackChangeDirection } from "../lib/trackTransition/types";
+
+const REFERENCE_FRAME_MS = 1000 / 60;
+const ECO_FRAME_INTERVAL_MS = 30;
+const MAX_FRAME_DELTA_MS = 50;
+const SKIP_DECAY_PER_FRAME = 0.88;
+const VELOCITY_EPSILON = 0.0001;
+const SKIP_EPSILON = 0.0005;
+
+function isEcoQuality(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    document.documentElement.getAttribute("data-quality") === "eco"
+  );
+}
+
+function readCurrentTimeMs(animation: Animation): number {
+  const raw = animation.currentTime;
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) ? raw : 0;
+  }
+  if (raw && typeof raw === "object" && "value" in raw) {
+    const value = Number((raw as { value: unknown }).value);
+    return Number.isFinite(value) ? value : 0;
+  }
+  return 0;
+}
+
+interface ActiveWaapiSpin {
+  anim: Animation;
+  disc: HTMLElement;
+  startAngle: number;
+  durationMs: number;
+  degreesPerMs: number;
+}
 
 export interface VinylRotationFrame {
   rotation: number;
@@ -29,6 +63,8 @@ export function useVinylRotation({
 }: UseVinylRotationOptions): void {
   const rafRef = useRef<number | null>(null);
   const discElRef = useRef<HTMLElement | null>(null);
+  const waapiRef = useRef<ActiveWaapiSpin | null>(null);
+  const discObserverRef = useRef<MutationObserver | null>(null);
   const rotationRef = useRef<number>(0);
   const velocityRef = useRef<number>(0);
   const lastTimestampRef = useRef<number | null>(null);
@@ -39,7 +75,9 @@ export function useVinylRotation({
   const onFrameRef = useRef<typeof onFrame>(onFrame);
 
   // degreesPerMs at 33.33 RPM: (33.33 / 60) * (360 / 1000) ~= 0.19998 deg/ms
-  const degreesPerMs = (rpm / 60) * (360 / 1000);
+  const degreesPerMs =
+    Number.isFinite(rpm) && rpm > 0 ? (rpm / 60) * (360 / 1000) : 0;
+  const hasOnFrame = Boolean(onFrame);
 
   useEffect(() => {
     onFrameRef.current = onFrame;
@@ -48,18 +86,188 @@ export function useVinylRotation({
   function getDiscElement(): HTMLElement | null {
     const cached = discElRef.current;
     if (cached && cached.isConnected) return cached;
+    if (typeof document === "undefined") return null;
     const found = document.getElementById("vinyl-disc");
     discElRef.current = found;
     return found;
   }
 
+  function disconnectDiscObserver() {
+    if (discObserverRef.current) {
+      discObserverRef.current.disconnect();
+      discObserverRef.current = null;
+    }
+  }
+
+  function observeDiscParent(disc: HTMLElement) {
+    disconnectDiscObserver();
+    if (typeof MutationObserver === "undefined") return;
+    const parent = disc.parentElement;
+    if (!parent) return;
+    const observer = new MutationObserver(() => {
+      syncDiscElement();
+    });
+    observer.observe(parent, { childList: true });
+    discObserverRef.current = observer;
+  }
+
+  function cancelWaapi(preserveAngle: boolean) {
+    const active = waapiRef.current;
+    if (!active) return;
+    waapiRef.current = null;
+    disconnectDiscObserver();
+
+    if (preserveAngle) {
+      const currentTimeMs = readCurrentTimeMs(active.anim);
+      const elapsedRevs =
+        active.durationMs > 0 ? currentTimeMs / active.durationMs : 0;
+      const nextAngle = (active.startAngle + elapsedRevs * 360) % 360;
+      rotationRef.current = Number.isFinite(nextAngle) ? nextAngle : 0;
+      velocityRef.current = active.degreesPerMs;
+
+      if (active.disc.isConnected) {
+        active.disc.style.transform = `rotate3d(0, 0, 1, ${rotationRef.current.toFixed(3)}deg)`;
+      }
+    }
+
+    try {
+      active.anim.cancel();
+    } catch {
+      // Ignore cancellation errors on detached or mocked elements.
+    }
+  }
+
+  function stopLoop() {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    lastTimestampRef.current = null;
+  }
+
+  function wakeLoop() {
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (waapiRef.current) return;
+    if (rafRef.current === null) {
+      lastTimestampRef.current = null;
+      rafRef.current = requestAnimationFrame(tick);
+    }
+  }
+
+  function isSettledForWaapi(): boolean {
+    if (!isPlayingRef.current) return false;
+    if (isEcoQuality()) return false;
+    if (onFrameRef.current) return false;
+    if (typeof document !== "undefined" && document.hidden) return false;
+    const target = targetVelocityRef.current;
+    if (!Number.isFinite(target) || target <= 0) return false;
+    if (skipImpulseRef.current !== 0) return false;
+    const settleThreshold = Math.max(VELOCITY_EPSILON, target * 0.001);
+    return Math.abs(velocityRef.current - target) <= settleThreshold;
+  }
+
+  function trySettleToWaapi(): boolean {
+    if (waapiRef.current) return true;
+    if (!isSettledForWaapi()) return false;
+
+    const disc = getDiscElement();
+    if (!disc || typeof disc.animate !== "function") return false;
+
+    const target = targetVelocityRef.current;
+    const durationMs = 360 / target;
+    if (!Number.isFinite(durationMs) || durationMs <= 0) return false;
+
+    const rawStart = Number(rotationRef.current.toFixed(3));
+    const startAngle =
+      Object.is(rawStart, -0) || !Number.isFinite(rawStart) ? 0 : rawStart;
+    const endAngle = startAngle + 360;
+    const startTransform = `rotate3d(0, 0, 1, ${startAngle.toFixed(3)}deg)`;
+    const endTransform = `rotate3d(0, 0, 1, ${endAngle.toFixed(3)}deg)`;
+
+    disc.style.transform = startTransform;
+
+    let anim: Animation;
+    try {
+      anim = disc.animate(
+        [{ transform: startTransform }, { transform: endTransform }],
+        {
+          duration: durationMs,
+          iterations: Infinity,
+          easing: "linear",
+        },
+      );
+    } catch {
+      return false;
+    }
+
+    if (!anim || typeof anim.cancel !== "function") {
+      return false;
+    }
+
+    velocityRef.current = target;
+    waapiRef.current = {
+      anim,
+      disc,
+      startAngle,
+      durationMs,
+      degreesPerMs: target,
+    };
+    observeDiscParent(disc);
+    stopLoop();
+    return true;
+  }
+
+  function syncDiscElement() {
+    const active = waapiRef.current;
+    if (!active) {
+      if (rafRef.current === null && rotationRef.current !== 0) {
+        const currentDisc = getDiscElement();
+        if (currentDisc && !currentDisc.style.transform) {
+          currentDisc.style.transform = `rotate3d(0, 0, 1, ${rotationRef.current.toFixed(3)}deg)`;
+        }
+      }
+      return;
+    }
+
+    const currentDisc = getDiscElement();
+    const state = active.anim.playState;
+    const animStopped = state === "idle" || state === "finished";
+    if (
+      currentDisc === active.disc &&
+      active.disc.isConnected &&
+      !animStopped
+    ) {
+      return;
+    }
+
+    cancelWaapi(true);
+
+    if (typeof document !== "undefined" && document.hidden) {
+      return;
+    }
+
+    if (trySettleToWaapi()) {
+      return;
+    }
+
+    if (
+      isPlayingRef.current ||
+      Math.abs(velocityRef.current) > VELOCITY_EPSILON ||
+      Math.abs(skipImpulseRef.current) > SKIP_EPSILON
+    ) {
+      wakeLoop();
+    }
+  }
+
   function applyFrame(delta: number) {
+    const frames = delta / REFERENCE_FRAME_MS;
     const target = targetVelocityRef.current;
     const current = velocityRef.current;
-    const lerpFactor = target > current ? 0.06 : 0.018;
+    const baseLerp = target > current ? 0.06 : 0.018;
+    const lerpFactor = 1 - Math.pow(1 - baseLerp, frames);
     velocityRef.current = current + (target - current) * lerpFactor;
-    skipImpulseRef.current *= 0.88;
-    if (Math.abs(skipImpulseRef.current) < 0.0005) {
+    skipImpulseRef.current *= Math.pow(SKIP_DECAY_PER_FRAME, frames);
+    if (Math.abs(skipImpulseRef.current) < SKIP_EPSILON) {
       skipImpulseRef.current = 0;
     }
     rotationRef.current =
@@ -79,72 +287,153 @@ export function useVinylRotation({
     });
   }
 
-  function stopLoop() {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-      lastTimestampRef.current = null;
-    }
-  }
-
-  function wakeLoop() {
-    if (typeof document !== "undefined" && document.hidden) return;
-    if (rafRef.current === null) {
-      lastTimestampRef.current = null;
-      rafRef.current = requestAnimationFrame(tick);
-    }
-  }
-
   function tick(timestamp: number) {
+    rafRef.current = null;
+
     if (typeof document !== "undefined" && document.hidden) {
-      stopLoop();
+      lastTimestampRef.current = null;
       return;
     }
 
     if (lastTimestampRef.current === null) {
       lastTimestampRef.current = timestamp;
+      applyFrame(0);
+    } else {
+      const elapsed = timestamp - lastTimestampRef.current;
+      if (isEcoQuality() && elapsed >= 0 && elapsed < ECO_FRAME_INTERVAL_MS) {
+        if (rafRef.current === null) {
+          rafRef.current = requestAnimationFrame(tick);
+        }
+        return;
+      }
+
+      const delta = Math.min(Math.max(elapsed, 0), MAX_FRAME_DELTA_MS);
+      lastTimestampRef.current = timestamp;
+      applyFrame(delta);
     }
 
-    const delta = Math.min(timestamp - lastTimestampRef.current, 50);
-    lastTimestampRef.current = timestamp;
-    applyFrame(delta);
+    if (trySettleToWaapi()) {
+      return;
+    }
 
     if (
-      Math.abs(velocityRef.current) < 0.0001 &&
-      Math.abs(skipImpulseRef.current) < 0.0001 &&
+      Math.abs(velocityRef.current) < VELOCITY_EPSILON &&
+      Math.abs(skipImpulseRef.current) < SKIP_EPSILON &&
       !isPlayingRef.current
     ) {
       stopLoop();
       return;
     }
 
-    rafRef.current = requestAnimationFrame(tick);
+    if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(tick);
+    }
   }
 
-  // Pause 60fps rotation loop completely when window is hidden/minimized to tray
+  // Pause rotation when window is hidden/minimized and react to html[data-quality] changes.
   useEffect(() => {
+    if (typeof document === "undefined") return;
+
     function handleVisibilityChange() {
       if (document.hidden) {
+        cancelWaapi(true);
         stopLoop();
+      } else if (trySettleToWaapi()) {
+        return;
       } else if (
         isPlayingRef.current ||
-        Math.abs(velocityRef.current) > 0.0001 ||
-        Math.abs(skipImpulseRef.current) > 0.0001
+        Math.abs(velocityRef.current) > VELOCITY_EPSILON ||
+        Math.abs(skipImpulseRef.current) > SKIP_EPSILON
       ) {
         wakeLoop();
       }
     }
+
+    function handleQualityChange() {
+      if (isEcoQuality()) {
+        if (waapiRef.current) {
+          cancelWaapi(true);
+          if (
+            !document.hidden &&
+            (isPlayingRef.current ||
+              Math.abs(velocityRef.current) > VELOCITY_EPSILON ||
+              Math.abs(skipImpulseRef.current) > SKIP_EPSILON)
+          ) {
+            wakeLoop();
+          }
+        }
+        return;
+      }
+
+      if (trySettleToWaapi()) {
+        return;
+      }
+
+      if (
+        !document.hidden &&
+        (isPlayingRef.current ||
+          Math.abs(velocityRef.current) > VELOCITY_EPSILON ||
+          Math.abs(skipImpulseRef.current) > SKIP_EPSILON)
+      ) {
+        wakeLoop();
+      }
+    }
+
     document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    const qualityObserver =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(handleQualityChange)
+        : null;
+    qualityObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-quality"],
+    });
+
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      qualityObserver?.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
+    if (hasOnFrame) {
+      if (waapiRef.current) {
+        cancelWaapi(true);
+      }
+      if (
+        typeof document !== "undefined" &&
+        !document.hidden &&
+        (isPlayingRef.current ||
+          Math.abs(velocityRef.current) > VELOCITY_EPSILON ||
+          Math.abs(skipImpulseRef.current) > SKIP_EPSILON)
+      ) {
+        wakeLoop();
+      }
+    } else {
+      trySettleToWaapi();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasOnFrame]);
+
+  useEffect(() => {
     isPlayingRef.current = isPlaying;
     targetVelocityRef.current = isPlaying ? degreesPerMs : 0;
-    if (isPlaying || Math.abs(velocityRef.current) > 0.0001) wakeLoop();
+
+    if (
+      waapiRef.current &&
+      (!isPlaying || waapiRef.current.degreesPerMs !== degreesPerMs)
+    ) {
+      cancelWaapi(true);
+    }
+
+    if (
+      !waapiRef.current &&
+      (isPlaying || Math.abs(velocityRef.current) > VELOCITY_EPSILON)
+    ) {
+      wakeLoop();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, degreesPerMs]);
 
@@ -156,14 +445,26 @@ export function useVinylRotation({
     } else if (skipDirection === "previous") {
       skipImpulseRef.current -= degreesPerMs * 2.15;
     }
-    if (Math.abs(skipImpulseRef.current) > 0) wakeLoop();
+    if (Math.abs(skipImpulseRef.current) > 0) {
+      if (waapiRef.current) {
+        cancelWaapi(true);
+      }
+      wakeLoop();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skipDirection, skipNonce, degreesPerMs]);
 
   useEffect(() => {
+    syncDiscElement();
+  });
+
+  useEffect(() => {
     return () => {
+      cancelWaapi(true);
       stopLoop();
+      disconnectDiscObserver();
       discElRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

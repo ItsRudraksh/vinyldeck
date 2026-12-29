@@ -16,14 +16,15 @@
 - Tauri mode uses `TauriSource` over Rust SMTC commands and events.
 - React consumes `PlaybackState`; Rust owns Windows media integration.
 - Rust owns persisted settings and emits backend-approved settings snapshots.
-- Realtime lyrics resolve through a Rust-backed multi-tier cascade (`cmd_lyrics_fetch`: LyricsPlus -> BetterLyrics TTML -> LRCLIB) with zero-flicker 2-layer 60fps DOM-ref word sweep, 3-dot instrumental gap interludes, tucked background vocals, damped-spring scrolling, and automatic collapse on instrumental/no-lyrics tracks.
+- Realtime lyrics resolve through a Rust-backed multi-tier cascade (`cmd_lyrics_fetch`, LyricsPlus, BetterLyrics TTML, LRCLIB) with 2-layer word sweep, 3-dot instrumental gap interludes, background vocals, damped-spring scrolling, kinetic motion with reduced-motion and Eco fallback, and automatic collapse on instrumental or missing-lyrics tracks.
 - Free zero-key Romanization replaces primary lyrics in-place (preserving karaoke word sweep) using native Apple Music TTML `<iTunesMetadata>` syllable-timed transliterations, instant offline romanizers (Korean Hangul, Japanese Kana, Punjabi Gurmukhi, Hindi Devanagari), and per-line bounded-concurrency Rust enrichment (`cmd_lyrics_enrich`), with opt-in Auto-Romanize (never auto-translates) and customizable font family, font size, and Split View side.
-- Settings includes a dedicated `LYRICS` tab (`LOOK | VINYL | LYRICS | DISPLAY | OTHER | ABOUT`); the right-click context menu stays slim and essential-only.
+- Settings includes a dedicated `LYRICS` tab (`LOOK | VINYL | LYRICS | DISPLAY | OTHER | ABOUT`). Main has a slim context menu and Mini has a context menu for surface mode, lock, snap, and returning to Main.
 - Start With Windows is a Rust-owned persisted setting backed by Tauri autostart.
-- Mini Transparency is a Rust-owned persisted setting; it applies native Acrylic only to the Mini window.
+- Mini supports Standard, Acrylic, and Widget surfaces, `160` to `600` resizing per axis, position lock, independent edge and corner snapping, and saved monitor placement.
+- Vinyl supports Auto plus 9 pressing overrides (`black`, `clear`, `smoke`, `marble`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`) and `auto`, `eco`, and `full` render quality.
 - Active visual shells are Noir and Glass.
 - CSS vinyl renderer is active.
-- Album art drives ambient color and vinyl material styling.
+- Album art drives Oklab color extraction, ambient glow, and vinyl material styling.
 
 ## Important Paths
 - `src/App.tsx`: app boot and render-mode routing
@@ -36,7 +37,8 @@
 - `src-tauri/src/lyrics/`: Rust lyrics fetch and per-line romanization/translation enrichment commands
 - `src-tauri/src/media/`: SMTC integration
 - `src-tauri/src/settings/`: settings authority
-- `src-tauri/src/window/`: window modes
+- `src/lib/vinyl/`: Oklab artwork palette extraction and deterministic vinyl pressing engine
+- `src-tauri/src/window/`: window modes and Mini monitor placement persistence
 - `src-tauri/src/tray.rs`: tray lifecycle
 
 ## Verification
@@ -47,5 +49,3 @@ npm run fmt:rust
 npm run clippy:rust
 npm run test:rust
 ```
-
-- **v2.3.0**: On-disk Rust LRU lyrics cache (`0ms` reload across restarts), subtle depth-of-field lyric focus blur, zero-shift karaoke wrapping for overlapping background vocals, high-contrast Glass & Noir Settings modal, and unified System Tray + Windows SMTC controls.

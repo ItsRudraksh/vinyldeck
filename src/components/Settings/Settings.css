@@ -2048,3 +2048,528 @@
 .settings-custom-select__option {
   box-sizing: border-box;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   Static Ambient Dust Layer (replaces RAF canvas SettingsParticles)
+   ═══════════════════════════════════════════════════════════════ */
+.settings-particles {
+  background-image:
+    radial-gradient(circle at 12% 24%, rgba(255, 255, 255, 0.14) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 28% 76%, rgba(255, 255, 255, 0.1) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 46% 18%, rgba(255, 255, 255, 0.12) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 64% 62%, rgba(255, 255, 255, 0.11) 0 1.2px, transparent 1.7px),
+    radial-gradient(circle at 79% 28%, rgba(255, 255, 255, 0.13) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 88% 74%, rgba(255, 255, 255, 0.09) 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 18% 58%, rgba(255, 255, 255, 0.08) 0 0.9px, transparent 1.4px),
+    radial-gradient(circle at 55% 86%, rgba(255, 255, 255, 0.1) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 92% 14%, rgba(255, 255, 255, 0.11) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 37% 41%, rgba(255, 255, 255, 0.07) 0 0.8px, transparent 1.3px);
+  opacity: 0.55;
+}
+
+[data-theme="glass"] .settings-particles {
+  opacity: 0.24;
+  mix-blend-mode: soft-light;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Vinyl Pressing Swatch Gallery (VINYL tab)
+   Pure CSS miniature records mirroring pressings.css, no hole.
+   ═══════════════════════════════════════════════════════════════ */
+.settings-vinyl {
+  margin-top: 20px;
+}
+
+.settings-pressing-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 46%, transparent);
+}
+
+.settings-pressing-section__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-pressing-section__header .settings-toggle-row__description {
+  max-width: none;
+}
+
+.settings-pressing-section__value {
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+[data-theme="noir"] .settings-panel {
+  --ui-text-secondary: rgba(235, 233, 229, 0.72);
+}
+
+.settings-pressing-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-pressing-card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  min-width: 0;
+  padding: 10px 4px 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 78%, transparent);
+  background: color-mix(in srgb, var(--ui-text-primary) 3.5%, transparent);
+  color: var(--ui-text-secondary);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform 180ms cubic-bezier(0.25, 1, 0.5, 1),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.settings-pressing-card:hover {
+  transform: translateY(-1px);
+  color: var(--ui-text-primary);
+  border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
+}
+
+.settings-pressing-card:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.settings-pressing-card:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.settings-pressing-card--active {
+  color: var(--ui-text-primary);
+  border-color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ui-accent) 52%, transparent),
+    0 8px 20px rgba(0, 0, 0, 0.24);
+}
+
+.settings-pressing-card__label {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-pressing-card__check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #0b0c0e;
+  background: var(--ui-accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.settings-pressing-card__check svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+}
+
+/* Base miniature record swatch — NO center spindle hole */
+.settings-pressing-swatch {
+  --sw-primary: var(--pressing-primary, #4e7da8);
+  --sw-secondary: var(--pressing-secondary, #d7b278);
+  --sw-accent: var(--pressing-accent, #c96859);
+  --sw-deep: var(--pressing-deep, #182534);
+  --sw-highlight: var(--pressing-highlight, #97b9d9);
+  --sw-edge: var(--pressing-edge, #0d1520);
+  --sw-pearl: var(--pressing-pearl, #f0ebe2);
+  --sw-label-bg: color-mix(in oklab, var(--sw-primary) 34%, #181a1f);
+  --sw-groove-alpha: 20%;
+
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(
+    142deg,
+    color-mix(in oklab, var(--sw-primary) 82%, var(--sw-highlight)),
+    var(--sw-primary) 50%,
+    var(--sw-deep)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.18),
+    inset 0 0 6px rgba(0, 0, 0, 0.36),
+    0 3px 10px rgba(0, 0, 0, 0.5);
+  transition: transform 220ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.settings-pressing-card:hover .settings-pressing-swatch {
+  transform: scale(1.05);
+}
+
+/* Fallback palette when no pressing is applied or Classic Black is active,
+   so all swatches remain distinct and high-contrast instead of collapsing dark. */
+:root:not([data-vinyl-recipe]) .settings-pressing-swatch,
+[data-vinyl-recipe="audiophile-black"] .settings-pressing-swatch {
+  --sw-primary: #4e7da8;
+  --sw-secondary: #d7b278;
+  --sw-accent: #c96859;
+  --sw-deep: #182534;
+  --sw-highlight: #97b9d9;
+  --sw-edge: #0d1520;
+  --sw-pearl: #f0ebe2;
+}
+
+/* Subtle concentric micro-grooves + diagonal studio highlight */
+.settings-pressing-swatch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      from 30deg,
+      transparent 0deg,
+      rgba(255, 255, 255, 0.16) 28deg,
+      transparent 68deg 182deg,
+      rgba(255, 255, 255, 0.12) 216deg,
+      transparent 254deg 360deg
+    ),
+    repeating-radial-gradient(
+      circle at center,
+      transparent 0px,
+      transparent 1.4px,
+      color-mix(in srgb, #ffffff var(--sw-groove-alpha), transparent) 1.9px,
+      color-mix(in srgb, #000000 22%, transparent) 2.5px,
+      transparent 3.2px
+    );
+  pointer-events: none;
+}
+
+/* Solid printed center label — intentionally NO spindle hole */
+.settings-pressing-swatch::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34%;
+  height: 34%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 34% 28%,
+      rgba(255, 255, 255, 0.34),
+      transparent 55%
+    ),
+    var(--sw-label-bg);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.24),
+    inset 0 0 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+/* 1. Auto: split matte-black + live artwork-tinted prism */
+.settings-pressing-swatch--auto {
+  --sw-label-bg: color-mix(in oklab, var(--sw-secondary) 36%, #202226);
+  background:
+    conic-gradient(
+      from -35deg,
+      #1a1a1d 0deg 148deg,
+      color-mix(in oklab, var(--sw-primary) 92%, var(--sw-highlight)) 156deg 224deg,
+      var(--sw-secondary) 232deg 296deg,
+      var(--sw-accent) 304deg 352deg,
+      #1a1a1d 360deg
+    );
+}
+
+/* 2. Classic Black: heavyweight audiophile gloss black */
+.settings-pressing-swatch--black {
+  --sw-groove-alpha: 24%;
+  --sw-label-bg: linear-gradient(145deg, #2d2d30, #161618);
+  background: linear-gradient(
+    148deg,
+    #353538 0%,
+    #18181b 34%,
+    #08080a 72%,
+    #29292d 100%
+  );
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* 3. Clear: translucent glass-tint rim + refraction sheen */
+.settings-pressing-swatch--clear {
+  --sw-groove-alpha: 14%;
+  --sw-label-bg: color-mix(in oklab, var(--sw-pearl) 68%, var(--sw-primary));
+  background:
+    radial-gradient(
+      circle closest-side,
+      transparent 72%,
+      color-mix(in srgb, var(--sw-primary) 42%, transparent) 88%,
+      color-mix(in srgb, var(--sw-edge) 74%, transparent) 97%,
+      color-mix(in srgb, var(--sw-pearl) 72%, transparent) 100%
+    ),
+    linear-gradient(
+      128deg,
+      color-mix(in srgb, var(--sw-pearl) 62%, transparent),
+      color-mix(in srgb, var(--sw-primary) 34%, transparent) 34%,
+      color-mix(in srgb, var(--sw-pearl) 20%, transparent) 64%,
+      color-mix(in srgb, var(--sw-deep) 44%, transparent)
+    );
+  border-color: color-mix(in srgb, var(--sw-pearl) 64%, rgba(255, 255, 255, 0.25));
+}
+
+/* 4. Smoke: translucent body with wispy ink clouds */
+.settings-pressing-swatch--smoke {
+  --sw-groove-alpha: 16%;
+  --sw-label-bg: color-mix(in oklab, var(--sw-edge) 62%, #4a4e54);
+  background:
+    radial-gradient(ellipse 56% 19% at 28% 66%, color-mix(in srgb, var(--sw-edge) 84%, transparent) 12%, transparent 80%),
+    radial-gradient(ellipse 64% 24% at 70% 36%, color-mix(in srgb, var(--sw-edge) 80%, transparent) 10%, transparent 84%),
+    radial-gradient(ellipse 46% 14% at 68% 40%, color-mix(in srgb, var(--sw-secondary) 52%, transparent) 6%, transparent 88%),
+    radial-gradient(ellipse 52% 15% at 32% 28%, color-mix(in srgb, var(--sw-edge) 78%, transparent) 6%, transparent 78%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--sw-pearl) 42%, transparent),
+      color-mix(in srgb, var(--sw-primary) 32%, transparent) 55%,
+      color-mix(in srgb, var(--sw-deep) 56%, transparent)
+    );
+}
+
+/* 5. Marble: swirling organic veins over primary wax */
+.settings-pressing-swatch--marble {
+  --sw-groove-alpha: 14%;
+  --sw-label-bg: color-mix(in oklab, var(--sw-accent) 44%, var(--sw-deep));
+  background:
+    radial-gradient(ellipse 66% 30% at 14% 22%, transparent 56%, color-mix(in oklab, var(--sw-accent) 82%, transparent) 68%, transparent 82%),
+    radial-gradient(ellipse 74% 46% at 84% 68%, transparent 32%, color-mix(in oklab, var(--sw-secondary) 72%, transparent) 48%, color-mix(in oklab, var(--sw-deep) 54%, transparent) 58%, transparent 74%),
+    radial-gradient(ellipse 80% 42% at 30% 62%, transparent 40%, color-mix(in oklab, var(--sw-secondary) 64%, transparent) 56%, color-mix(in oklab, var(--sw-accent) 68%, transparent) 64%, transparent 84%),
+    linear-gradient(
+      142deg,
+      color-mix(in oklab, var(--sw-primary) 82%, var(--sw-highlight)),
+      var(--sw-primary) 50%,
+      var(--sw-deep)
+    );
+}
+
+/* 6. Splatter: radial pigment droplets radiating from center */
+.settings-pressing-swatch--splatter {
+  --sw-groove-alpha: 12%;
+  --sw-label-bg: color-mix(in oklab, var(--sw-primary) 42%, var(--sw-deep));
+  background:
+    radial-gradient(ellipse 7% 13% at 52% 14%, var(--sw-secondary) 64%, transparent 100%),
+    radial-gradient(ellipse 13% 6% at 82% 38%, var(--sw-accent) 64%, transparent 100%),
+    radial-gradient(ellipse 6% 14% at 72% 76%, var(--sw-secondary) 62%, transparent 100%),
+    radial-gradient(ellipse 12% 6% at 24% 72%, var(--sw-accent) 62%, transparent 100%),
+    radial-gradient(ellipse 6% 12% at 18% 34%, var(--sw-secondary) 62%, transparent 100%),
+    radial-gradient(circle at 36% 18%, var(--sw-accent) 0 4.2%, transparent 6%),
+    radial-gradient(circle at 76% 20%, var(--sw-secondary) 0 3.6%, transparent 5.5%),
+    radial-gradient(circle at 86% 62%, var(--sw-secondary) 0 4%, transparent 5.8%),
+    radial-gradient(circle at 46% 88%, var(--sw-accent) 0 4.2%, transparent 6%),
+    radial-gradient(circle at 12% 52%, var(--sw-accent) 0 3.5%, transparent 5.4%),
+    radial-gradient(circle at 30% 84%, var(--sw-secondary) 0 3.2%, transparent 5%),
+    radial-gradient(circle at 64% 86%, var(--sw-secondary) 0 2.8%, transparent 4.8%),
+    radial-gradient(circle at 22% 18%, var(--sw-pearl) 0 2.4%, transparent 4.2%),
+    linear-gradient(142deg, color-mix(in oklab, var(--sw-primary) 62%, #1d222b), var(--sw-deep));
+}
+
+/* 7. Split: dual-tone diagonal A/B merge */
+.settings-pressing-swatch--split {
+  --sw-groove-alpha: 15%;
+  --sw-label-bg: linear-gradient(135deg, color-mix(in oklab, var(--sw-primary) 65%, #16181d) 50%, color-mix(in oklab, var(--sw-secondary) 72%, #16181d) 50%);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--sw-primary) 88%, var(--sw-highlight)) 0%,
+      var(--sw-primary) 46%,
+      color-mix(in oklab, var(--sw-secondary) 82%, var(--sw-accent)) 51%,
+      color-mix(in oklab, var(--sw-secondary) 78%, var(--sw-deep)) 100%
+    );
+}
+
+/* 8. Core: color-in-color organic pool inside translucent rim */
+.settings-pressing-swatch--core {
+  --sw-groove-alpha: 13%;
+  --sw-label-bg: color-mix(in oklab, var(--sw-accent) 52%, var(--sw-secondary));
+  background:
+    radial-gradient(
+      ellipse 34% 29% at 48% 50%,
+      color-mix(in oklab, var(--sw-secondary) 88%, var(--sw-accent)) 58%,
+      color-mix(in oklab, var(--sw-secondary) 80%, var(--sw-accent)) 84%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 22% 24% at 41% 58%,
+      color-mix(in oklab, var(--sw-accent) 82%, var(--sw-secondary)) 68%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 25% 28% at 58% 41%,
+      color-mix(in oklab, var(--sw-secondary) 82%, var(--sw-accent)) 60%,
+      transparent 96%
+    ),
+    radial-gradient(
+      circle closest-side,
+      transparent 76%,
+      color-mix(in srgb, var(--sw-primary) 42%, transparent) 91%,
+      color-mix(in srgb, var(--sw-edge) 72%, transparent) 99%
+    ),
+    linear-gradient(
+      130deg,
+      color-mix(in srgb, var(--sw-pearl) 44%, transparent),
+      color-mix(in srgb, var(--sw-primary) 42%, transparent) 55%,
+      color-mix(in srgb, var(--sw-deep) 52%, transparent)
+    );
+}
+
+/* 9. Galaxy: cosmic deep nebula + fine pearl stardust */
+.settings-pressing-swatch--galaxy {
+  --sw-groove-alpha: 11%;
+  --sw-label-bg: linear-gradient(145deg, #1b1824, color-mix(in oklab, var(--sw-edge) 70%, #0e0d14));
+  background:
+    radial-gradient(circle at 26% 24%, var(--sw-pearl) 0 1.3px, transparent 2.2px),
+    radial-gradient(circle at 74% 22%, var(--sw-pearl) 0 1.1px, transparent 2px),
+    radial-gradient(circle at 82% 58%, var(--sw-pearl) 0 1.2px, transparent 2.1px),
+    radial-gradient(circle at 20% 66%, var(--sw-pearl) 0 1.1px, transparent 2px),
+    radial-gradient(circle at 56% 84%, var(--sw-pearl) 0 1.2px, transparent 2.1px),
+    radial-gradient(circle at 42% 16%, var(--sw-pearl) 0 0.9px, transparent 1.8px),
+    radial-gradient(circle at 66% 74%, var(--sw-pearl) 0 0.9px, transparent 1.8px),
+    radial-gradient(ellipse 68% 22% at 34% 44%, color-mix(in srgb, var(--sw-secondary) 72%, transparent), transparent 86%),
+    radial-gradient(ellipse 76% 30% at 64% 66%, color-mix(in srgb, var(--sw-primary) 66%, transparent), transparent 82%),
+    radial-gradient(ellipse 58% 24% at 72% 40%, color-mix(in srgb, var(--sw-accent) 52%, transparent), transparent 72%),
+    radial-gradient(circle at 38% 45%, color-mix(in oklab, var(--sw-deep) 82%, #151319), #0c0b11 76%);
+}
+
+/* 10. Pinwheel: bold 8-sector geometric starburst */
+.settings-pressing-swatch--pinwheel {
+  --sw-groove-alpha: 11%;
+  --sw-label-bg: color-mix(in oklab, var(--sw-primary) 42%, var(--sw-deep));
+  background: conic-gradient(
+    from 14deg,
+    var(--sw-primary) 0deg 42deg,
+    var(--sw-secondary) 48deg 102deg,
+    var(--sw-accent) 110deg 152deg,
+    var(--sw-primary) 160deg 208deg,
+    var(--sw-secondary) 216deg 268deg,
+    var(--sw-accent) 276deg 326deg,
+    var(--sw-primary) 334deg 360deg
+  );
+}
+
+/* Glass shell styling for pressing gallery */
+[data-theme="glass"] .settings-pressing-section {
+  border-bottom-color: rgba(24, 48, 74, 0.14);
+}
+
+[data-theme="glass"] .settings-pressing-card {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: rgba(24, 48, 74, 0.15);
+  color: rgba(36, 50, 66, 0.84);
+  box-shadow:
+    0 6px 16px rgba(24, 44, 68, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+[data-theme="glass"] .settings-pressing-card:hover {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(0, 112, 217, 0.42);
+  color: rgba(14, 22, 32, 0.96);
+}
+
+[data-theme="glass"] .settings-pressing-card--active {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(0, 112, 217, 0.68);
+  color: rgba(14, 22, 32, 0.98);
+  box-shadow:
+    0 0 0 1.5px rgba(0, 112, 217, 0.36),
+    0 10px 22px rgba(24, 44, 68, 0.1);
+}
+
+[data-theme="glass"] .settings-pressing-card__check {
+  color: #ffffff;
+  background: #0070d9;
+  box-shadow: 0 2px 6px rgba(0, 80, 160, 0.28);
+}
+
+[data-theme="glass"] .settings-pressing-swatch {
+  border-color: rgba(24, 48, 74, 0.2);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.26),
+    0 3px 10px rgba(24, 44, 68, 0.18);
+}
+
+[data-theme="glass"] .settings-pressing-swatch--clear {
+  border-color: rgba(24, 48, 74, 0.28);
+}
+
+[data-theme="glass"] .settings-pressing-section__value {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(24, 48, 74, 0.18);
+  color: rgba(14, 22, 32, 0.92);
+}
+
+/* Keep 700x560 desktop minimum crisp with 5 swatches per row and zero clipping */
+@media (min-width: 681px) and (max-width: 780px) {
+  .settings-panel,
+  [data-theme="glass"] .settings-panel {
+    width: min(760px, calc(100vw - 32px));
+    height: min(600px, calc(100vh - 44px));
+    max-height: calc(100vh - 44px);
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+
+  .settings-panel__sidebar,
+  [data-theme="glass"] .settings-panel__sidebar {
+    padding: 24px 16px;
+  }
+
+  .settings-panel__content,
+  [data-theme="glass"] .settings-panel__content {
+    padding: 26px 24px;
+  }
+
+  .settings-pressing-swatch {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (max-width: 440px) {
+  .settings-pressing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .settings-pressing-swatch {
+    width: 40px;
+    height: 40px;
+  }
+}

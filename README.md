@@ -31,10 +31,10 @@ Built with Tauri, Rust, React, and Windows media integration, VinylDeck is desig
 ## Highlights
 
 - **Works with system media** - reads Windows media sessions from apps such as Spotify, browsers, and VLC.
-- **Cinematic vinyl rendering** - animated record motion, album-art label, physical tonearm, ambient bloom, film grain, and Glass/Noir shells.
-- **Realtime synced lyrics** - zero-flicker 60fps word-by-word karaoke sweep, 3-dot instrumental gap interludes, tucked background vocals, damped-spring line scrolling in Split View or Compact Strip, click-to-seek, automatic hide on instrumentals, and customizable font styles/sizes, left/right Split View side, Auto-Romanize for foreign scripts (with native Apple Music TTML syllable-timed romaji), and manual Translated subtitles (12 languages).
-- **Native desktop feel** - main, fullscreen, and resizable mini-player modes with Lean-Back idle choreography and tray lifecycle.
-- **Mini transparency** - optional Mini-only Windows Acrylic mode lets the desktop blur through behind the vinyl and controls.
+- **Cinematic vinyl rendering** - animated record motion, album-art label, physical tonearm, ambient bloom, film grain, Glass and Noir shells, auto or 9 manual vinyl pressings, and render quality modes.
+- **Realtime synced lyrics** - word-by-word karaoke sweep, 3-dot instrumental gap interludes, background vocals, damped-spring scrolling in Split View or Compact Strip, kinetic motion that respects reduced motion and Eco quality, click-to-seek, automatic hide on instrumentals, customizable font styles and sizes, left or right Split View side, Auto-Romanize for foreign scripts (with native Apple Music TTML syllable-timed romaji), and manual Translated subtitles in 12 languages.
+- **Native desktop feel** - main, fullscreen, and resizable mini-player modes (`160` to `600` per axis) with saved monitor placement, edge and corner snapping, position lock, Lean-Back idle choreography, and tray lifecycle.
+- **Mini surfaces** - choose Standard, Acrylic blur, or floating frameless Widget in Mini mode, with a right-click context menu for quick switching.
 - **Opt-in startup** - launch with Windows when you want VinylDeck ready as a quiet companion.
 - **Real media controls** - play, pause, previous, next, and seek flow through Windows SMTC when supported by the active source.
 - **Persistent settings** - visual, lyrics, and behavior preferences sync across app windows through the Rust backend.
@@ -133,7 +133,7 @@ Shortcuts can be turned off in Settings. Escape remains available for closing Se
 - React 19 + TypeScript visual engine
 - Zustand v5 state cache
 - `motion/react` v12 animation
-- `fast-average-color` album-art color extraction
+- Built-in Oklab album-art color extraction
 - Pure CSS theme system with custom properties
 
 ## Project Status
@@ -143,5 +143,3 @@ VinylDeck is actively developed for Windows. The current version is `2.3.2`. Rea
 ## License
 
 No license file is currently published.
-
-- **v2.3.0**: On-disk Rust LRU lyrics cache (`0ms` reload across restarts), subtle depth-of-field lyric focus blur, zero-shift karaoke wrapping for overlapping background vocals, high-contrast Glass & Noir Settings modal, and unified System Tray + Windows SMTC controls.

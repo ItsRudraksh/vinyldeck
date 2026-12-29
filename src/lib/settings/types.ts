@@ -33,6 +33,23 @@ export type {
   WindowMode,
 };
 
+export const VINYL_PRESSINGS = [
+  "auto",
+  "black",
+  "clear",
+  "smoke",
+  "marble",
+  "splatter",
+  "split",
+  "core",
+  "galaxy",
+  "pinwheel",
+] as const;
+export type VinylPressing = (typeof VINYL_PRESSINGS)[number];
+
+export const RENDER_QUALITIES = ["auto", "eco", "full"] as const;
+export type RenderQuality = (typeof RENDER_QUALITIES)[number];
+
 export interface PersistedSettings {
   version: 2;
   theme: ThemeId;
@@ -56,6 +73,18 @@ export interface PersistedSettings {
    * shows through behind the vinyl/controls. Has no effect on Main/Fullscreen.
    */
   miniTransparentMode: boolean;
+  /** Mini-only. Floating frameless widget surface; overrides acrylic when enabled. */
+  miniWidget: boolean;
+  /** Mini-only. Prevents dragging or resizing the mini window. */
+  miniLocked: boolean;
+  /** Mini-only. Softly snaps the mini window to screen work-area corners. */
+  miniSnap: boolean;
+  /** Deterministic vinyl pressing style override. */
+  vinylPressing: VinylPressing;
+  /** Enables kinetic entrance and pulse motion on synced lyrics. */
+  lyricMotion: boolean;
+  /** Rendering quality tier for visual effects. */
+  renderQuality: RenderQuality;
   /** Main/Fullscreen realtime lyrics visibility. */
   lyricsEnabled: boolean;
   /** Main/Fullscreen realtime lyrics layout: side-by-side split or compact strip. */
@@ -92,6 +121,12 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   startWithWindows: false,
   windowMode: "main",
   miniTransparentMode: false,
+  miniWidget: false,
+  miniLocked: false,
+  miniSnap: true,
+  vinylPressing: "auto",
+  lyricMotion: true,
+  renderQuality: "auto",
   lyricsEnabled: true,
   lyricsLayout: "split",
   lyricsRomanized: false,

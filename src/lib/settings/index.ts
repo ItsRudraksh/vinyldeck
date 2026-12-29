@@ -18,6 +18,8 @@ import {
   LYRICS_LAYOUTS,
   LYRICS_SIDES,
   LYRICS_TARGET_LANGS,
+  RENDER_QUALITIES,
+  VINYL_PRESSINGS,
   WINDOW_MODES,
 } from "./types";
 import type {
@@ -27,6 +29,8 @@ import type {
   LyricsSide,
   LyricsTargetLang,
   PersistedSettings,
+  RenderQuality,
+  VinylPressing,
 } from "./types";
 import type { AmbientModeId, LegacyThemeId, ThemeId } from "../themes/applier";
 
@@ -71,6 +75,12 @@ export function validateSettings(value: unknown): PersistedSettings {
   const lyricsSide = isLyricsSide(raw.lyricsSide)
     ? raw.lyricsSide
     : DEFAULT_SETTINGS.lyricsSide;
+  const vinylPressing = isVinylPressing(raw.vinylPressing)
+    ? raw.vinylPressing
+    : DEFAULT_SETTINGS.vinylPressing;
+  const renderQuality = isRenderQuality(raw.renderQuality)
+    ? raw.renderQuality
+    : DEFAULT_SETTINGS.renderQuality;
 
   return {
     version: 2,
@@ -97,6 +107,12 @@ export function validateSettings(value: unknown): PersistedSettings {
       raw.miniTransparentMode,
       DEFAULT_SETTINGS.miniTransparentMode,
     ),
+    miniWidget: readBoolean(raw.miniWidget, DEFAULT_SETTINGS.miniWidget),
+    miniLocked: readBoolean(raw.miniLocked, DEFAULT_SETTINGS.miniLocked),
+    miniSnap: readBoolean(raw.miniSnap, DEFAULT_SETTINGS.miniSnap),
+    vinylPressing,
+    lyricMotion: readBoolean(raw.lyricMotion, DEFAULT_SETTINGS.lyricMotion),
+    renderQuality,
     lyricsEnabled: readBoolean(
       raw.lyricsEnabled,
       DEFAULT_SETTINGS.lyricsEnabled,
@@ -244,6 +260,20 @@ function isLyricsSide(value: unknown): value is LyricsSide {
   return (
     typeof value === "string" &&
     LYRICS_SIDES.includes(value as LyricsSide)
+  );
+}
+
+function isVinylPressing(value: unknown): value is VinylPressing {
+  return (
+    typeof value === "string" &&
+    VINYL_PRESSINGS.includes(value as VinylPressing)
+  );
+}
+
+function isRenderQuality(value: unknown): value is RenderQuality {
+  return (
+    typeof value === "string" &&
+    RENDER_QUALITIES.includes(value as RenderQuality)
   );
 }
 

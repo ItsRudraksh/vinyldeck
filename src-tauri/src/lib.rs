@@ -8,6 +8,7 @@ mod window;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(window::WindowModeState::default())
         .manage(media::MediaState::new())
         .manage(settings::SettingsState::new())
         .manage(lyrics::LyricsState::new())

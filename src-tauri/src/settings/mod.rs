@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::RwLock;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_store::StoreExt;
@@ -15,6 +16,10 @@ const VERSION: u8 = 2;
 
 const SHELL_THEMES: &[&str] = &["noir", "glass"];
 const LEGACY_THEMES: &[&str] = &["noir", "glass", "aurora", "vapor", "paper"];
+const PRESSINGS: &[&str] = &[
+    "auto", "black", "clear", "smoke", "marble", "splatter", "split", "core", "galaxy", "pinwheel",
+];
+const RENDER_QUALITY: &[&str] = &["auto", "eco", "full"];
 const WINDOW_MODES: &[&str] = &["main", "fullscreen", "mini"];
 const LYRICS_LAYOUTS: &[&str] = &["split", "strip"];
 const LYRICS_FONT_FAMILIES: &[&str] = &["display", "sans", "serif", "mono"];
@@ -74,6 +79,12 @@ pub struct PersistedSettings {
     /// Mini-only: applies a native Windows Acrylic blur-through effect on the
     /// Mini window and lets its own background go fully transparent.
     pub mini_transparent_mode: bool,
+    pub mini_widget: bool,
+    pub mini_locked: bool,
+    pub mini_snap: bool,
+    pub vinyl_pressing: String,
+    pub lyric_motion: bool,
+    pub render_quality: String,
     #[serde(default = "default_lyrics_enabled")]
     pub lyrics_enabled: bool,
     #[serde(default = "default_lyrics_layout")]
@@ -112,6 +123,12 @@ impl Default for PersistedSettings {
             start_with_windows: false,
             window_mode: "main".to_string(),
             mini_transparent_mode: false,
+            mini_widget: false,
+            mini_locked: false,
+            mini_snap: true,
+            vinyl_pressing: "auto".to_string(),
+            lyric_motion: true,
+            render_quality: "auto".to_string(),
             lyrics_enabled: true,
             lyrics_layout: "split".to_string(),
             lyrics_romanized: false,
@@ -142,6 +159,12 @@ pub struct SettingsPatch {
     pub start_with_windows: Option<bool>,
     pub window_mode: Option<String>,
     pub mini_transparent_mode: Option<bool>,
+    pub mini_widget: Option<bool>,
+    pub mini_locked: Option<bool>,
+    pub mini_snap: Option<bool>,
+    pub vinyl_pressing: Option<String>,
+    pub lyric_motion: Option<bool>,
+    pub render_quality: Option<String>,
     pub lyrics_enabled: Option<bool>,
     pub lyrics_layout: Option<String>,
     pub lyrics_romanized: Option<bool>,
@@ -154,31 +177,41 @@ pub struct SettingsPatch {
 }
 
 pub struct SettingsState {
-    settings: Mutex<PersistedSettings>,
+    settings: RwLock<PersistedSettings>,
+    writer: Mutex<()>,
 }
 
 impl SettingsState {
     pub fn new() -> Self {
         Self {
-            settings: Mutex::new(PersistedSettings::default()),
+            settings: RwLock::new(PersistedSettings::default()),
+            writer: Mutex::new(()),
         }
     }
 
-    pub async fn snapshot(&self) -> PersistedSettings {
-        self.settings.lock().await.clone()
+    pub fn snapshot(&self) -> PersistedSettings {
+        self.settings
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
-    async fn replace(&self, settings: PersistedSettings) {
-        *self.settings.lock().await = settings;
+    fn replace(&self, settings: PersistedSettings) {
+        *self.settings.write().unwrap_or_else(|e| e.into_inner()) = settings;
     }
 }
 
 pub async fn initialize_settings(app: AppHandle) -> Result<(), String> {
-    let settings = load_settings(&app)?;
+    let store = app
+        .store_builder(STORE_FILE)
+        .disable_auto_save()
+        .build()
+        .map_err(|e| e.to_string())?;
+    let settings = validate_settings(store.get(STORE_KEY));
     if let Err(error) = sync_start_with_windows(&app, settings.start_with_windows) {
         eprintln!("[VinylDeck settings] Failed to restore autostart: {error}");
     }
-    app.state::<SettingsState>().replace(settings.clone()).await;
+    app.state::<SettingsState>().replace(settings.clone());
     save_settings(&app, &settings)?;
     Ok(())
 }
@@ -187,7 +220,7 @@ pub async fn initialize_settings(app: AppHandle) -> Result<(), String> {
 pub async fn cmd_settings_snapshot(
     state: State<'_, SettingsState>,
 ) -> Result<PersistedSettings, String> {
-    Ok(state.snapshot().await)
+    Ok(state.snapshot())
 }
 
 #[tauri::command]
@@ -196,16 +229,10 @@ pub async fn cmd_settings_update(
     state: State<'_, SettingsState>,
     patch: SettingsPatch,
 ) -> Result<PersistedSettings, String> {
-    let current = state.snapshot().await;
-    let settings = apply_patch(&current, patch);
-    if settings.start_with_windows != current.start_with_windows {
-        sync_start_with_windows(&app, settings.start_with_windows)?;
-    }
-    state.replace(settings.clone()).await;
-    save_settings(&app, &settings)?;
-    sync_mini_transparency(&app, &settings, &current);
-    emit_settings_changed(&app, &settings);
-    Ok(settings)
+    let _writer = state.writer.lock().await;
+    let current = state.snapshot();
+    let next = apply_patch(&current, patch);
+    commit_settings(&app, &state, current, next)
 }
 
 #[tauri::command]
@@ -213,47 +240,59 @@ pub async fn cmd_settings_reset(
     app: AppHandle,
     state: State<'_, SettingsState>,
 ) -> Result<PersistedSettings, String> {
-    let current = state.snapshot().await;
-    let settings = PersistedSettings::default();
-    sync_start_with_windows(&app, settings.start_with_windows)?;
-    state.replace(settings.clone()).await;
-    save_settings(&app, &settings)?;
-    sync_mini_transparency(&app, &settings, &current);
-    emit_settings_changed(&app, &settings);
-    Ok(settings)
+    let _writer = state.writer.lock().await;
+    commit_settings(&app, &state, state.snapshot(), PersistedSettings::default())
 }
 
-fn load_settings(app: &AppHandle) -> Result<PersistedSettings, String> {
-    let store = app.store(STORE_FILE).map_err(|error| error.to_string())?;
-    Ok(validate_settings(store.get(STORE_KEY)))
+fn commit_settings(
+    app: &AppHandle,
+    state: &SettingsState,
+    current: PersistedSettings,
+    next: PersistedSettings,
+) -> Result<PersistedSettings, String> {
+    if next == current {
+        return Ok(current);
+    }
+    let autostart_changed = next.start_with_windows != current.start_with_windows;
+    if autostart_changed {
+        sync_start_with_windows(app, next.start_with_windows)?;
+    }
+    if let Err(error) = save_settings(app, &next) {
+        if autostart_changed {
+            let _ = sync_start_with_windows(app, current.start_with_windows);
+        }
+        return Err(error);
+    }
+    state.replace(next.clone());
+    if let Some(mini) = app.get_webview_window(MINI_LABEL) {
+        window::sync_mini_preferences(&mini, &next, &current);
+    }
+    emit_settings_changed(app, &next);
+    Ok(next)
 }
 
 fn save_settings(app: &AppHandle, settings: &PersistedSettings) -> Result<(), String> {
     let store = app.store(STORE_FILE).map_err(|error| error.to_string())?;
     let value = serde_json::to_value(settings).map_err(|error| error.to_string())?;
+    let previous = store.get(STORE_KEY);
+    if previous.as_ref() == Some(&value) {
+        return Ok(());
+    }
     store.set(STORE_KEY, value);
-    store.save().map_err(|error| error.to_string())
+    if let Err(error) = store.save() {
+        match previous {
+            Some(value) => store.set(STORE_KEY, value),
+            None => {
+                store.delete(STORE_KEY);
+            }
+        }
+        return Err(error.to_string());
+    }
+    Ok(())
 }
 
 fn emit_settings_changed(app: &AppHandle, settings: &PersistedSettings) {
     let _ = app.emit(SETTINGS_CHANGED_EVENT, settings);
-}
-
-/// Keeps the live Mini window's Acrylic effect in sync with the persisted
-/// setting. No-op if Mini is not currently open, and only touches the OS
-/// window when the value actually changed.
-fn sync_mini_transparency(
-    app: &AppHandle,
-    settings: &PersistedSettings,
-    previous: &PersistedSettings,
-) {
-    if settings.mini_transparent_mode == previous.mini_transparent_mode {
-        return;
-    }
-
-    if let Some(mini) = app.get_webview_window(MINI_LABEL) {
-        window::apply_mini_transparency(&mini, settings.mini_transparent_mode);
-    }
 }
 
 fn validate_settings(value: Option<Value>) -> PersistedSettings {
@@ -276,15 +315,12 @@ fn validate_settings(value: Option<Value>) -> PersistedSettings {
         .unwrap_or_else(|| defaults.window_mode.clone());
     let lyrics_layout = read_string_choice(raw.get("lyricsLayout"), LYRICS_LAYOUTS)
         .unwrap_or_else(|| defaults.lyrics_layout.clone());
-    let lyrics_target_lang =
-        read_string_choice(raw.get("lyricsTargetLang"), LYRICS_TARGET_LANGS)
-            .unwrap_or_else(|| defaults.lyrics_target_lang.clone());
-    let lyrics_font_family =
-        read_string_choice(raw.get("lyricsFontFamily"), LYRICS_FONT_FAMILIES)
-            .unwrap_or_else(|| defaults.lyrics_font_family.clone());
-    let lyrics_font_size =
-        read_string_choice(raw.get("lyricsFontSize"), LYRICS_FONT_SIZES)
-            .unwrap_or_else(|| defaults.lyrics_font_size.clone());
+    let lyrics_target_lang = read_string_choice(raw.get("lyricsTargetLang"), LYRICS_TARGET_LANGS)
+        .unwrap_or_else(|| defaults.lyrics_target_lang.clone());
+    let lyrics_font_family = read_string_choice(raw.get("lyricsFontFamily"), LYRICS_FONT_FAMILIES)
+        .unwrap_or_else(|| defaults.lyrics_font_family.clone());
+    let lyrics_font_size = read_string_choice(raw.get("lyricsFontSize"), LYRICS_FONT_SIZES)
+        .unwrap_or_else(|| defaults.lyrics_font_size.clone());
     let lyrics_side = read_string_choice(raw.get("lyricsSide"), LYRICS_SIDES)
         .unwrap_or_else(|| defaults.lyrics_side.clone());
 
@@ -310,10 +346,21 @@ fn validate_settings(value: Option<Value>) -> PersistedSettings {
             raw.get("miniTransparentMode"),
             defaults.mini_transparent_mode,
         ),
+        mini_widget: read_bool(raw.get("miniWidget"), defaults.mini_widget),
+        mini_locked: read_bool(raw.get("miniLocked"), defaults.mini_locked),
+        mini_snap: read_bool(raw.get("miniSnap"), defaults.mini_snap),
+        vinyl_pressing: read_string_choice(raw.get("vinylPressing"), PRESSINGS)
+            .unwrap_or(defaults.vinyl_pressing),
+        lyric_motion: read_bool(raw.get("lyricMotion"), defaults.lyric_motion),
+        render_quality: read_string_choice(raw.get("renderQuality"), RENDER_QUALITY)
+            .unwrap_or(defaults.render_quality),
         lyrics_enabled: read_bool(raw.get("lyricsEnabled"), defaults.lyrics_enabled),
         lyrics_layout,
         lyrics_romanized: read_bool(raw.get("lyricsRomanized"), defaults.lyrics_romanized),
-        lyrics_auto_romanize: read_bool(raw.get("lyricsAutoRomanize"), defaults.lyrics_auto_romanize),
+        lyrics_auto_romanize: read_bool(
+            raw.get("lyricsAutoRomanize"),
+            defaults.lyrics_auto_romanize,
+        ),
         lyrics_translated: read_bool(raw.get("lyricsTranslated"), defaults.lyrics_translated),
         lyrics_target_lang,
         lyrics_font_family,
@@ -377,6 +424,30 @@ fn apply_patch(current: &PersistedSettings, patch: SettingsPatch) -> PersistedSe
     if let Some(value) = patch.mini_transparent_mode {
         next.mini_transparent_mode = value;
     }
+    if let Some(value) = patch.mini_widget {
+        next.mini_widget = value;
+    }
+    if let Some(value) = patch.mini_locked {
+        next.mini_locked = value;
+    }
+    if let Some(value) = patch.mini_snap {
+        next.mini_snap = value;
+    }
+    if let Some(value) = patch
+        .vinyl_pressing
+        .filter(|v| PRESSINGS.contains(&v.as_str()))
+    {
+        next.vinyl_pressing = value;
+    }
+    if let Some(value) = patch.lyric_motion {
+        next.lyric_motion = value;
+    }
+    if let Some(value) = patch
+        .render_quality
+        .filter(|v| RENDER_QUALITY.contains(&v.as_str()))
+    {
+        next.render_quality = value;
+    }
     if let Some(value) = patch.lyrics_enabled {
         next.lyrics_enabled = value;
     }
@@ -427,6 +498,9 @@ fn apply_patch(current: &PersistedSettings, patch: SettingsPatch) -> PersistedSe
 
 fn sync_start_with_windows(app: &AppHandle, enabled: bool) -> Result<(), String> {
     let autostart = app.autolaunch();
+    if autostart.is_enabled().map_err(|error| error.to_string())? == enabled {
+        return Ok(());
+    }
     if enabled {
         autostart.enable()
     } else {
@@ -648,6 +722,27 @@ mod tests {
         );
 
         assert!(settings.mini_transparent_mode);
+    }
+
+    #[test]
+    fn migrates_and_roundtrips_mini_and_render_preferences() {
+        let old = validate_settings(Some(
+            json!({"miniTransparentMode": true, "renderQuality":"invalid", "vinylPressing": "invalid"}),
+        ));
+        assert!(old.mini_transparent_mode && old.mini_snap && old.lyric_motion);
+        assert!(!old.mini_widget && !old.mini_locked);
+        assert_eq!(old.render_quality, "auto");
+        assert_eq!(old.vinyl_pressing, "auto");
+        let patch = serde_json::from_value(json!({"miniWidget":true,"miniLocked":true,"miniSnap":false,"vinylPressing":"galaxy","renderQuality":"eco","lyricMotion":false})).unwrap();
+        let updated = apply_patch(&old, patch);
+        assert!(updated.mini_widget && updated.mini_locked && updated.mini_transparent_mode);
+        assert!(!updated.lyric_motion && !updated.mini_snap);
+        assert_eq!(updated.vinyl_pressing, "galaxy");
+        assert_eq!(updated.render_quality, "eco");
+        assert_eq!(
+            validate_settings(Some(serde_json::to_value(&updated).unwrap())),
+            updated
+        );
     }
 
     #[test]

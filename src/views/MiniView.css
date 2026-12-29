@@ -3,6 +3,7 @@
   width: 100vw;
   height: 100vh;
   overflow: hidden;
+  outline: none;
   background:
     radial-gradient(
       circle at 50% 48%,
@@ -12,86 +13,198 @@
     var(--bg, #000000);
 }
 
-.mini-view .ambient-layer,
-.mini-view .vapor-grid {
+.mini-view .ambient-layer {
   z-index: 0;
 }
 
-.mini-view__centerpiece {
-  position: absolute;
-  left: 50%;
-  top: 46%;
+.mini-view__stage {
+  position: relative;
   z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: var(--mini-pad-y, 12px) var(--mini-pad-x, 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mini-gap, 8px);
+}
+
+.mini-view--layout-horizontal .mini-view__stage {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 3.5vw, 24px);
+}
+
+.mini-view__centerpiece {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translate3d(-50%, -50%, 0);
+}
+
+.mini-view__details {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mini-gap, 8px);
+  min-width: 0;
+  width: 100%;
+}
+
+.mini-view--layout-stacked {
+  --mini-idle-shift: calc(
+    (74px * var(--mini-controls-scale, 0.72) + var(--mini-gap, 8px)) / 2
+  );
+  --mini-idle-disc-scale: 1;
+}
+
+@media (min-aspect-ratio: 4/5) {
+  .mini-view--layout-stacked {
+    --mini-idle-disc-scale: 1.08;
+  }
+}
+
+.mini-view--layout-stacked .mini-view__centerpiece {
+  transform-origin: center bottom;
+  transform: translate3d(0, var(--mini-idle-shift), 0)
+    scale(var(--mini-idle-disc-scale));
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mini-view--layout-stacked .mini-view__details {
+  transform: translate3d(0, var(--mini-idle-shift), 0);
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mini-view--layout-stacked:has(
+    .mini-view__controls--visible,
+    .mini-view__controls :focus-visible,
+    .mini-view__return:focus-visible
+  )
+  .mini-view__centerpiece,
+.mini-view--layout-stacked:has(
+    .mini-view__controls--visible,
+    .mini-view__controls :focus-visible,
+    .mini-view__return:focus-visible
+  )
+  .mini-view__details {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.mini-view--layout-horizontal .mini-view__details {
+  flex: 1 1 auto;
+  width: auto;
+  height: 100%;
+  padding-top: 12px;
 }
 
 .mini-view__track {
-  position: absolute;
-  left: 50%;
-  top: calc(46% + var(--mini-track-offset, 100px));
-  z-index: 3;
-  width: min(var(--mini-track-width, 230px), calc(100vw - var(--mini-track-gutter, 26px)));
-  opacity: 1;
-  transform: translateX(-50%) scale(var(--mini-track-scale, 0.72));
-  transform-origin: top center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   pointer-events: none;
-  transition:
-    opacity 180ms ease,
-    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.mini-view--compact .mini-view__track {
-  opacity: 0;
-  transform: translateX(-50%) scale(var(--mini-track-compact-scale, 0.64));
+.mini-view--layout-horizontal .mini-view__track {
+  padding-inline: 2px;
+  transform: translate3d(
+    0,
+    calc((74px * var(--mini-controls-scale, 0.72) + var(--mini-gap, 8px)) / 2),
+    0
+  );
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mini-view--layout-horizontal:has(
+    .mini-view__controls--visible,
+    .mini-view__controls :focus-visible,
+    .mini-view__return:focus-visible
+  )
+  .mini-view__track {
+  transform: translate3d(0, 0, 0);
 }
 
 .mini-view__track .track-info {
   padding: 0;
+  width: 100%;
+  max-width: 100%;
+  gap: 2px;
+}
+
+.mini-view__track .track-info__motion,
+.mini-view__track .track-info__tooltip-trigger {
+  gap: 2px;
 }
 
 .mini-view__track .track-info__title {
-  font-size: 18px;
+  font-size: var(--mini-title-size, 16px);
 }
 
 .mini-view__track .track-info__artist {
-  font-size: 11px;
+  font-size: var(--mini-artist-size, 11px);
+  letter-spacing: 0.1em;
 }
 
 .mini-view__track .track-info__album {
-  font-size: 9px;
+  font-size: var(--mini-album-size, 9px);
+}
+
+.mini-view__controls-slot {
+  position: relative;
+  z-index: 6;
+  width: calc(190px * var(--mini-controls-scale, 0.72));
+  height: calc(74px * var(--mini-controls-scale, 0.72));
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .mini-view__controls {
-  position: absolute;
-  left: 50%;
-  bottom: var(--mini-control-bottom, 13px);
+  position: relative;
   z-index: 6;
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(-50%, var(--mini-control-translate, 14px), 0)
-    scale(var(--mini-controls-scale, 0.68));
-  transform-origin: bottom center;
+  transform: translate3d(0, 8px, 0) scale(var(--mini-controls-scale, 0.72));
+  transform-origin: center center;
   transition:
-    opacity 260ms ease,
-    transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 220ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.mini-view__controls--visible {
+.mini-view__controls--floating {
+  position: absolute;
+  left: 50%;
+  bottom: var(--mini-controls-bottom, 10px);
+  transform: translate3d(-50%, 10px, 0) scale(var(--mini-controls-scale, 0.72));
+  transform-origin: bottom center;
+}
+
+.mini-view__controls--visible,
+.mini-view:has(.mini-view__controls :focus-visible, .mini-view__return:focus-visible) .mini-view__controls {
   opacity: 1;
   pointer-events: auto;
-  transform: translate3d(-50%, 0, 0)
-    scale(var(--mini-controls-scale, 0.68));
+  transform: translate3d(0, 0, 0) scale(var(--mini-controls-scale, 0.72));
 }
 
-.mini-view__controls .controls-pill {
-  padding:
-    var(--mini-control-pad-y, 8px)
-    var(--mini-control-pad-x, 14px);
+.mini-view__controls--floating.mini-view__controls--visible,
+.mini-view:has(.mini-view__controls :focus-visible, .mini-view__return:focus-visible) .mini-view__controls--floating {
+  transform: translate3d(-50%, 0, 0) scale(var(--mini-controls-scale, 0.72));
 }
 
+.mini-view__controls .controls-pill,
+.mini-view__controls .controls-pill.liquid-glass {
+  padding: 8px 14px;
+}
+
+/* ── Return to main button ─────────────────────────────────── */
 .mini-view__return {
   position: absolute;
   top: var(--mini-return-offset, 10px);
@@ -99,18 +212,17 @@
   z-index: 7;
   width: var(--mini-return-size, 30px);
   height: var(--mini-return-size, 30px);
+  overflow: hidden;
   color: var(--ui-text-primary);
-  background: color-mix(in srgb, var(--ui-bg) 72%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ui-border) 78%, transparent);
+  background: var(--surface-bg);
+  border: 1px solid var(--surface-border);
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(8px, -8px, 0) scale(0.88);
-  -webkit-backdrop-filter: blur(18px) saturate(1.35);
-  backdrop-filter: blur(18px) saturate(1.35);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 10px 24px rgba(0, 0, 0, 0.28);
+  transform: translate3d(6px, -6px, 0) scale(0.88);
+  -webkit-backdrop-filter: var(--surface-backdrop);
+  backdrop-filter: var(--surface-backdrop);
+  box-shadow: var(--surface-shadow);
   transition:
     opacity 220ms ease,
     transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -118,7 +230,8 @@
     border-color var(--theme-transition);
 }
 
-.mini-view__return--visible {
+.mini-view__return--visible,
+.mini-view:has(.mini-view__controls :focus-visible, .mini-view__return:focus-visible) .mini-view__return {
   opacity: 1;
   pointer-events: auto;
   transform: translate3d(0, 0, 0) scale(1);
@@ -133,16 +246,6 @@
   transform: translate3d(0, 0, 0) scale(0.94);
 }
 
-/* Liquid Glass material pass for mini return control. */
-.mini-view__return {
-  overflow: hidden;
-  background: var(--surface-bg);
-  border-color: var(--surface-border);
-  -webkit-backdrop-filter: var(--surface-backdrop);
-  backdrop-filter: var(--surface-backdrop);
-  box-shadow: var(--surface-shadow);
-}
-
 .mini-view__return > svg {
   position: relative;
   z-index: 1;
@@ -151,40 +254,256 @@
 }
 
 /* ══════════════════════════════════════════════════════════════
-   Mini Transparency — Mini-only Acrylic blur-through mode.
-   The native blur is applied by the Rust backend (window effects);
-   these rules just get every opaque paint layer out of the way so
-   the desktop behind the window is actually visible, with the
-   vinyl, track text, and controls floating on top of it.
+   Surface 2: Native Acrylic (settings.miniTransparentMode)
+   No ambient layer, translucent ink wash, fine luminous rim,
+   and crisp legible text over any desktop wallpaper.
    ══════════════════════════════════════════════════════════════ */
 
-.mini-view--transparent {
-  background: transparent !important;
+.mini-view--acrylic {
+  background:
+    radial-gradient(
+      ellipse at 50% 24%,
+      rgba(255, 255, 255, 0.065),
+      transparent 56%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(16, 19, 25, 0.34),
+      rgba(7, 9, 13, 0.5)
+    ) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
 
-.mini-view--transparent .ambient-layer {
-  background: transparent !important;
-}
-
-.mini-view--transparent .ambient-layer__base,
-.mini-view--transparent .ambient-layer__velvet,
-.mini-view--transparent .ambient-layer__vignette {
-  background: transparent !important;
-  opacity: 0 !important;
-}
-
-.mini-view--transparent .ambient-layer__readability {
-  opacity: 0 !important;
-}
-
-/* Album-art glow orbs stay: they already render as blend-mode gradients
-   with no opaque fill, so they read as color bloom over the desktop blur
-   instead of a solid backdrop. */
-
-.mini-view--transparent .mini-view__track .track-info__title,
-.mini-view--transparent .mini-view__track .track-info__artist,
-.mini-view--transparent .mini-view__track .track-info__album {
+.mini-view--acrylic .mini-view__track .track-info__title {
+  color: rgba(248, 250, 252, 0.96);
   text-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.5),
-    0 2px 14px rgba(0, 0, 0, 0.45);
+    0 1px 3px rgba(0, 0, 0, 0.72),
+    0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.mini-view--acrylic .mini-view__track .track-info__artist,
+.mini-view--acrylic .mini-view__track .track-info__album,
+.mini-view--acrylic .mini-view__track .track-info__empty {
+  color: rgba(232, 238, 246, 0.78);
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.7),
+    0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.mini-view.mini-view--acrylic .mini-view__return,
+.mini-view.mini-view--widget .mini-view__return {
+  color: rgba(246, 248, 252, 0.94);
+  background: linear-gradient(
+    180deg,
+    rgba(22, 25, 32, 0.72),
+    rgba(10, 12, 16, 0.78)
+  );
+  border-color: rgba(255, 255, 255, 0.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.mini-view.mini-view--acrylic .mini-view__return::before,
+.mini-view.mini-view--widget .mini-view__return::before {
+  display: none;
+  opacity: 0 !important;
+}
+
+.mini-view.mini-view--acrylic .controls-pill.liquid-glass,
+.mini-view.mini-view--widget .controls-pill.liquid-glass {
+  --liquid-refract-opacity: 0;
+  --liquid-bend-opacity: 0;
+  --liquid-specular-opacity: 0.14;
+  background: linear-gradient(
+    180deg,
+    rgba(22, 25, 32, 0.74),
+    rgba(10, 12, 16, 0.82)
+  );
+  border-color: rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(20px) saturate(1.25);
+  backdrop-filter: blur(20px) saturate(1.25);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.mini-view.mini-view--acrylic .controls-pill .liquid-glass__refract,
+.mini-view.mini-view--acrylic .controls-pill .liquid-glass__bend,
+.mini-view.mini-view--widget .controls-pill .liquid-glass__refract,
+.mini-view.mini-view--widget .controls-pill .liquid-glass__bend {
+  display: none;
+}
+
+.mini-view.mini-view--acrylic .controls-pill .liquid-glass__face,
+.mini-view.mini-view--widget .controls-pill .liquid-glass__face {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(0, 0, 0, 0.18)
+  );
+  opacity: 1;
+}
+
+.mini-view.mini-view--acrylic .controls-pill .liquid-glass__edge,
+.mini-view.mini-view--widget .controls-pill .liquid-glass__edge {
+  filter: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -12px 24px rgba(0, 0, 0, 0.36);
+}
+
+.mini-view.mini-view--acrylic .controls-btn-secondary,
+.mini-view.mini-view--widget .controls-btn-secondary {
+  color: rgba(236, 240, 248, 0.78);
+}
+
+.mini-view.mini-view--acrylic .controls-btn-secondary:not(:disabled):hover,
+.mini-view.mini-view--widget .controls-btn-secondary:not(:disabled):hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Surface 3: Widget (settings.miniWidget overrides)
+   No panel, background, or shadow rectangle — only the large
+   disc at rest, with floating controls and optional title on
+   hover/focus.
+   ══════════════════════════════════════════════════════════════ */
+
+.mini-view--widget {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.mini-view--widget .vinyl-glow {
+  display: none !important;
+}
+
+.mini-view--widget .vinyl-disc {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--pressing-highlight, #ffffff) 16%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, #ffffff 6%, transparent),
+    inset 0 0 22px color-mix(in srgb, var(--pressing-edge, #000000) 56%, transparent),
+    0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.mini-view__widget-title {
+  position: absolute;
+  left: 50%;
+  bottom: var(--mini-widget-title-bottom, 68px);
+  z-index: 6;
+  max-width: calc(100vw - 28px);
+  padding: 4px 11px;
+  border-radius: 9999px;
+  background: rgba(12, 14, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-50%, 8px, 0);
+  transition:
+    opacity 220ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mini-view__widget-title--visible,
+.mini-view:has(.mini-view__controls :focus-visible, .mini-view__return:focus-visible) .mini-view__widget-title {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+.mini-view__widget-title-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display, "Sora"), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: rgba(248, 250, 252, 0.96);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Scoped AppContextMenu fit & scroll inside smallest mini sizes
+   ══════════════════════════════════════════════════════════════ */
+
+.mini-view .app-context-menu {
+  width: min(216px, calc(100vw - 20px));
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 20px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+
+.mini-view .app-context-menu__item {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 11px;
+  gap: 8px;
+}
+
+.mini-view .app-context-menu__item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-view--narrow .app-context-menu__item .kbd {
+  display: none;
+}
+
+.mini-view.mini-view--acrylic .app-context-menu,
+.mini-view.mini-view--widget .app-context-menu {
+  background:
+    linear-gradient(180deg, rgba(28, 32, 40, 0.86), rgba(12, 14, 18, 0.92));
+  border-color: rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  backdrop-filter: blur(24px) saturate(1.3);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.mini-view.mini-view--acrylic .app-context-menu__item,
+.mini-view.mini-view--widget .app-context-menu__item {
+  color: rgba(236, 240, 248, 0.82);
+}
+
+.mini-view.mini-view--acrylic .app-context-menu__item:hover,
+.mini-view.mini-view--acrylic .app-context-menu__item--active,
+.mini-view.mini-view--widget .app-context-menu__item:hover,
+.mini-view.mini-view--widget .app-context-menu__item--active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.mini-view.mini-view--acrylic .app-context-menu__item + .app-context-menu__item::before,
+.mini-view.mini-view--widget .app-context-menu__item + .app-context-menu__item::before {
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-view--layout-stacked .mini-view__centerpiece,
+  .mini-view--layout-stacked .mini-view__details,
+  .mini-view--layout-horizontal .mini-view__track,
+  .mini-view__controls,
+  .mini-view__return {
+    transition: none;
+  }
 }

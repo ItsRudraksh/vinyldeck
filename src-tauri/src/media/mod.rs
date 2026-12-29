@@ -28,10 +28,15 @@ impl MediaState {
     }
 
     pub fn snapshot(&self) -> MediaSnapshot {
-        self.latest_snapshot
+        self.read_snapshot(Clone::clone)
+    }
+
+    pub fn read_snapshot<T>(&self, read: impl FnOnce(&MediaSnapshot) -> T) -> T {
+        let snapshot = self
+            .latest_snapshot
             .lock()
-            .map(|guard| guard.clone())
-            .unwrap_or_default()
+            .unwrap_or_else(|e| e.into_inner());
+        read(&snapshot)
     }
 
     pub fn set_snapshot(&self, snapshot: MediaSnapshot) {

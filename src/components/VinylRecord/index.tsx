@@ -1,18 +1,6 @@
 // src/components/VinylRecord/index.tsx
-// Layer stack (bottom → top):
-//   0: vinyl-glow (bloom behind disc)
-//   1: vinyl-counter-a (fixed-light conic reflection — outside disc)
-//   2: vinyl-counter-b (fixed-light conic reflection — outside disc)
-//   3: vinyl-disc (rotates via RAF)
-//       3a: vinyl-translucent-ghost blurred artwork visible through clear/smoke pressings
-//       3b: vinyl-pressing-base     album-derived colored wax material
-//       3c: vinyl-pressing-texture  marble / splatter / translucent / split personality
-//       3d: vinyl-pressing-depth    edge thickness + inner physical depth
-//       3e: vinyl-grooves           responsive record groove ridges
-//       3f: vinyl-sheen             mouse-driven specular highlight
-//       3g: vinyl-reflection        static studio-light reflection
-//       3h: vinyl-label-ring        softened print boundary
-//       3i: vinyl-label             album art or fallback
+// Pigments, grooves and printed label rotate together. Room light and cursor
+// reflections sit on the wrapper in screen space.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
@@ -48,6 +36,7 @@ export function VinylRecord({
   trackChangeNonce = 0,
 }: VinylRecordProps) {
   const sheenRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const shaderRef = useRef<VinylShaderHandle>(null);
   const mouseFrameRef = useRef<number | null>(null);
   const latestMouseRef = useRef<{ x: number; y: number } | null>(null);
@@ -58,10 +47,12 @@ export function VinylRecord({
     isPlaying,
     skipDirection: trackChangeDirection,
     skipNonce: trackChangeNonce,
-    onFrame: ({ rotation, velocity }) => {
-      if (!ENABLE_WEBGL_VINYL) return;
-      shaderRef.current?.setRotation(rotation, velocity);
-    },
+    onFrame:
+      ENABLE_WEBGL_VINYL && shaderReady
+        ? ({ rotation, velocity }) => {
+            shaderRef.current?.setRotation(rotation, velocity);
+          }
+        : undefined,
   });
 
   // Mouse-tracking specular highlight.
@@ -71,17 +62,17 @@ export function VinylRecord({
     const latestMouse = latestMouseRef.current;
     if (!latestMouse || !sheenRef.current) return;
 
-    const disc = document.getElementById("vinyl-disc");
-    if (!disc) return;
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
 
-    const rect = disc.getBoundingClientRect();
+    const rect = wrapper.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
     const angle =
       Math.atan2(latestMouse.y - centerY, latestMouse.x - centerX) *
       (180 / Math.PI);
 
-    sheenRef.current.style.setProperty("--vinyl-rotation", `${angle + 90}deg`);
+    sheenRef.current.style.transform = `rotate(${angle + 90}deg)`;
 
     if (ENABLE_WEBGL_VINYL) {
       const x = (latestMouse.x - rect.left) / Math.max(rect.width, 1);
@@ -91,7 +82,7 @@ export function VinylRecord({
   }, []);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!sheenRef.current) return;
+    if (!sheenRef.current || document.documentElement.dataset.quality === "eco") return;
     latestMouseRef.current = { x: e.clientX, y: e.clientY };
     if (mouseFrameRef.current === null) {
       mouseFrameRef.current = window.requestAnimationFrame(flushMouseSheen);
@@ -110,9 +101,6 @@ export function VinylRecord({
   }, [handleMouseMove]);
 
   // Empty app state uses a brand wordmark; artwork-missing tracks use first letter.
-  const ghostArtworkStyle = artworkDataUrl
-    ? ({ backgroundImage: `url(${artworkDataUrl})` } as CSSProperties)
-    : undefined;
   const fallbackLabel = trackTitle
     ? trackTitle.charAt(0).toUpperCase()
     : "VINYLDECK";
@@ -120,60 +108,11 @@ export function VinylRecord({
 
   return (
     <div
+      ref={wrapperRef}
       className={`vinyl-wrapper${isPlaying && vinylWobble ? " vinyl-wrapper--playing" : ""}${ENABLE_WEBGL_VINYL && shaderReady ? " vinyl-wrapper--shader-ready" : " vinyl-wrapper--css-renderer"}`}
       style={{ "--vinyl-size": `${size}px` } as CSSProperties}
       data-renderer={ENABLE_WEBGL_VINYL && shaderReady ? "webgl" : "css"}
     >
-      {/* SVG turbulence is static; CSS chooses when to use it for organic marble/wax texture. */}
-      <svg className="vinyl-filter-defs" aria-hidden="true" focusable="false">
-        <filter
-          id="vinyl-marble-turbulence"
-          x="-20%"
-          y="-20%"
-          width="140%"
-          height="140%"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.014 0.038"
-            numOctaves="5"
-            seed="7"
-            stitchTiles="stitch"
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale="24"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-        <filter
-          id="vinyl-splatter-warp"
-          x="-12%"
-          y="-12%"
-          width="124%"
-          height="124%"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.055 0.09"
-            numOctaves="3"
-            seed="11"
-            stitchTiles="stitch"
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale="10"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-      </svg>
-
       {/* Layer 0: Glow bloom — behind everything */}
       <div className={`vinyl-glow${isPlaying ? " playing" : ""}`} />
 
@@ -187,9 +126,6 @@ export function VinylRecord({
         id="vinyl-disc"
         aria-label={`Vinyl record${isPlaying ? " spinning" : " paused"}`}
       >
-        {artworkDataUrl && (
-          <div className="vinyl-translucent-ghost" style={ghostArtworkStyle} />
-        )}
         {/* DORMANT EXPERIMENT: WebGL vinyl renderer mount, gated hard-OFF above. */}
         {ENABLE_WEBGL_VINYL && (
           <VinylShaderCanvas
@@ -203,7 +139,6 @@ export function VinylRecord({
         <div className="vinyl-pressing-texture" />
         <div className="vinyl-pressing-depth" />
         <div className="vinyl-grooves" />
-        <div className="vinyl-sheen" ref={sheenRef} />
         <div className="vinyl-reflection" />
         <div className="vinyl-label-ring" />
 
@@ -219,6 +154,7 @@ export function VinylRecord({
           )}
         </div>
       </div>
+      <div className="vinyl-sheen" ref={sheenRef} />
     </div>
   );
 }

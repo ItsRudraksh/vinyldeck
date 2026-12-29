@@ -3,6 +3,17 @@
 **Current Phase:** Phase 1 (Windows Desktop MVP)
 **Current Stage:** V1 Windows distribution smoke validation passed; remaining public-release work is signing/WebView2/player-matrix polish
 
+## 2026-12-29 desktop refresh (unreleased)
+
+- Local clean reinstall verified at C:\Apps\VinylDeck. NSIS uses Win\RestartManager.nsh and the full installed executable path for process checks. Both app data folders were absent after installation and SHA-256 matched the new release binary. Version remains 2.3.2. Public distribution remains deferred.
+
+- This section supersedes earlier Mini limits, appearance, lyrics motion and quality notes below. Preserve Noir/Glass and CSS-only vinyl. Keep the landing page and distribution separate.
+- Rust still owns settings v2. New fields are miniWidget, miniLocked, miniSnap, vinylPressing, lyricMotion and renderQuality. Legacy miniTransparentMode still selects Acrylic. Widget wins over Acrylic. Native Mini is 160–600 logical pixels per axis. Windows WM_EXITSIZEMOVE snaps axes independently and stores monitor-relative bounds in mini-placement.json. No general window state plugin.
+- 72px Oklab analysis, bounded cache, artist/album seed, ten CSS recipes, Auto plus nine manual choices in the Vinyl gallery. Ambient light yields to detailed records. Settings uses static grain. Auto quality samples a bounded set of active frames. Eco limits rotation writes. Main, Mini and the card renderer load separately.
+- Full playback hands steady spin to Web Animations. Check continuous transform animations separately from finite pressing transitions on skip. Lyrics cache unchanged word styles and avoid inactive-line blur.
+- Right-click Main or Fullscreen to copy a local 1080px pressing graphic. Right-click Mini for surface, position lock, snap or return. Kinetic lyrics honor reduced motion and Eco. Settings writes and lyrics disk writes are serialized. The tray avoids copying artwork each refresh.
+- QA guidance in .agents/skills/vinyldeck-visual-qa/SKILL.md and docs/listening-experience.md. Windows smoke saw real media, switched Acrylic/Widget, locked and reopened. Browser tests covered all pressing choices, both shells, 160px Mini, wide Mini, keyboard lyric browsing, calm modes and a mocked clipboard. Tests passed (70 frontend, 46 Rust) plus rustfmt, Clippy and npm audit. Multi-monitor behavior has synthetic coverage. Physical multi-monitor, low-power hardware and battery testing remain open.
+
 ## Active Work
 LyricsPlus preserves literal parentheses in timed background vocals. The TTML parser still strips outer background-vocal parentheses.
 

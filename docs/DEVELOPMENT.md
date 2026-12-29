@@ -62,7 +62,9 @@ npm run tauri build -- --debug
 | `src-tauri/src/media/` | SMTC model, artwork handling, commands, poller |
 | `src-tauri/src/settings/` | Rust-owned settings validation and persistence |
 | `tauri-plugin-autostart` | Native Start With Windows registration |
-| `src-tauri/src/window/` | Window-mode service |
+| `src/lib/vinyl/` | Oklab artwork palette extraction and deterministic vinyl pressing engine |
+| `src/hooks/useRenderQuality.ts` | Effective render quality resolution (`auto`, `eco`, `full`) and `data-quality` / `data-visibility` attributes |
+| `src-tauri/src/window/` | Window-mode service and Mini monitor placement persistence (`placement.rs`) |
 | `src-tauri/src/tray.rs` | Tray menu and close/quit lifecycle |
 | `.agents/memory/` | Internal project memory for future agent sessions |
 
@@ -76,7 +78,7 @@ npm run tauri build -- --debug
 - CSS vinyl is the active renderer.
 - Do not restore the vinyl center spindle hole.
 - Preserve directional track text: next enters from left; previous enters from right.
-- Mini mode is a separate shrink-resizable, transparent-capable Tauri WebView. Keep Mini capped at the original `280x280` square, with a `140x140` minimum. Keep Mini Transparency scoped to `miniTransparentMode`, `MiniView`, and the Mini window service; do not make main/fullscreen transparent.
+- Mini mode is a separate resizable, transparent-capable Tauri WebView. Keep Mini between `160` and `600` logical pixels per axis, with monitor placement saved in `mini-placement.json`. Keep Standard, Acrylic, and Widget surfaces, `miniLocked`, and `miniSnap` scoped to Mini and the window service without making main or fullscreen transparent.
 
 ## Documentation Rules
 

@@ -83,7 +83,10 @@ flowchart LR
   Enrich -->|"in-place Rom + stacked Tr"| Stage
 ```
 
-- **Zero-Flicker 60fps Sync Hot Path**: `useLyricsSync` updates React state only when `activeLineIndex` changes; active-word karaoke fill (`--word-progress` and `data-word-state`) and 3-dot interlude fills (`--dot-0`, `--dot-1`, `--dot-2`) mutate DOM refs directly inside `requestAnimationFrame`. Words render with a permanent dim `.lyrics-word__base` layer and an alpha-masked `.lyrics-word__fill` overlay, preventing WebView2 GPU layer blanking.
+- **DOM-Ref Sync Hot Path**: `useLyricsSync` updates React state only when `activeLineIndex` changes. Active-word karaoke fill (`--word-progress` and `data-word-state`) and 3-dot interlude fills (`--dot-0`, `--dot-1`, `--dot-2`) mutate DOM refs directly inside `requestAnimationFrame`. Words render with a dim `.lyrics-word__base` layer and an alpha-masked `.lyrics-word__fill` overlay.
+- **Kinetic Lyrics & Calm Motion**: `LyricsStage` reads `settings.lyricMotion`, `prefers-reduced-motion: reduce`, and `html[data-quality="eco"]`. When any calm trigger applies, `data-motion` becomes `calm`, Split View scrolls directly without spring physics, and Compact Strip disables spring entry and layout transitions.
+- Steady Full playback uses a single linear Web Animations transform on the disc. The controller reads elapsed animation time before cancelling, preserving the angle when braking, skipping or switching quality. Frame callbacks drive inertia, Eco and the fallback for unavailable Web Animations. Hidden documents stop both paths.
+- **Render Quality & Color Extraction**: `useRenderQuality` resolves `settings.renderQuality` (`auto`, `eco`, `full`) using hardware hints (`hardwareConcurrency <= 4` or `deviceMemory <= 4`) and one bounded RAF frame probe while visible and playing. Artwork color extraction runs in `src/lib/vinyl/artworkPalette.ts` with a built-in Oklab pixel quantizer cached across up to 8 covers on a `72x72` canvas.
 - **Offline + Per-Line Romanization & Translation**: `src/lib/lyrics/romanize.ts` provides instant, zero-dependency romanization for Korean Hangul, Japanese Kana, Punjabi Gurmukhi, and Hindi Devanagari plus proportional word alignment so enabling `Rom` replaces primary lyrics while keeping karaoke sweep intact. For Kanji/Chinese/Arabic/Cyrillic and translations, `cmd_lyrics_enrich` queries per unique line with bounded concurrency (`5` concurrent requests) to guarantee 1:1 line alignment without newline collapse.
 - **Damped-Spring Scroll & Unified Axis**: Split View uses a continuous spring integrator targeting exact `getBoundingClientRect()` deltas with `50%` top/bottom spacers and a `ResizeObserver`. Collapsing the transport chrome dock on Lean-Back idle locks the vinyl platter and active lyric line onto one unified `50vh` horizontal center axis.
 - **Auto-Hide**: Tracks resolving as `instrumental` or `not_found` collapse smoothly back to Pure Vinyl without altering `settings.lyricsEnabled`.
@@ -119,7 +122,7 @@ flowchart LR
   Zustand --> Theme["CSS theme application"]
 ```
 
-Rust clamps and normalizes settings before persistence. Frontend validation is defensive only; WebViews are views/controllers, not durable storage authorities. Mini Transparency and Realtime Lyrics preferences (`lyricsEnabled`, `lyricsLayout`, `lyricsRomanized`, `lyricsAutoRomanize`, `lyricsTranslated`, `lyricsTargetLang`, `lyricsFontFamily`, `lyricsFontSize`, `lyricsSide`) share the same Rust-owned settings contract.
+Rust clamps and normalizes settings before persistence. Frontend validation is defensive only. WebViews act as views and controllers rather than durable storage authorities. Mini preferences (`miniTransparentMode`, `miniWidget`, `miniLocked`, `miniSnap`), vinyl preferences (`vinylPressing`, `renderQuality`), and lyrics preferences (`lyricMotion`, `lyricsEnabled`, `lyricsLayout`, `lyricsRomanized`, `lyricsAutoRomanize`, `lyricsTranslated`, `lyricsTargetLang`, `lyricsFontFamily`, `lyricsFontSize`, `lyricsSide`) share the same Rust-owned settings contract.
 
 ## Window And Lifecycle Model
 
@@ -136,15 +139,14 @@ stateDiagram-v2
   HiddenTray --> [*]: tray quit / Ctrl+Q
 ```
 
-Main and fullscreen reuse the `main` window. Mini is a separate frameless, transparent-capable, always-on-top WebView window. It starts at `280x280`, can shrink down to a small `140x140` floor, cannot expand beyond the original square, can opt into native Windows Acrylic blur-through through `miniTransparentMode`, and is destroyed when returning to main/fullscreen. Close requests hide to tray; explicit quit destroys windows and exits.
+Main and fullscreen reuse the `main` window. Mini is a separate frameless, transparent-capable, always-on-top WebView window. It starts at `280x280`, resizes between `160` and `600` logical pixels per axis, and supports Standard, Acrylic, and Widget surfaces. `src-tauri/src/window/placement.rs` persists monitor name, logical size, and relative work-area fractions in `mini-placement.json`, restores onto the target display DPI before sizing, enforces `miniLocked` through Windows `SC_MOVE`/`SC_SIZE` filtering, and snaps edges independently on each axis when `miniSnap` is enabled. Returning to main or fullscreen destroys Mini. Close requests hide to tray. Explicit quit destroys windows and exits.
 
 ## Implementation Boundaries
 
-- Real in-app playback uses SMTC through `cmd_smtc_*`.
+- Real in-app and tray playback use SMTC through `src-tauri/src/media/commands.rs`.
 - Browser mode remains mock-only by design.
 - Shortcut editing UI and splash screen are not implemented.
 - Public installer validation is tracked separately from architecture work.
-- Tray playback menu code still uses the older backend media command path and should be unified with SMTC before distribution-grade release validation.
 
 ## v2.3.0 Architecture Updates
 
