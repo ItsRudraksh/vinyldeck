@@ -79,3 +79,4 @@ bgs-1.md
 # Astro generated types
 .astro/
 landing/.astro/
+landing/package-lock.json
