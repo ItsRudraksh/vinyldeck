@@ -1,0 +1,98 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SmartScreenDrawer, { InstallerMatrix } from '../../components/islands/SmartScreenDrawer';
+import { RELEASE } from '../../data/release';
+
+const primary = RELEASE.installers[0];
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'VinylDeck — Spotify Lyrics Widget for Windows',
+  applicationCategory: 'MultimediaApplication',
+  operatingSystem: 'Windows 10, Windows 11',
+  softwareVersion: RELEASE.version,
+  fileSize: primary.size,
+  downloadUrl: primary.url,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+---
+
+<BaseLayout
+  title="Spotify Lyrics Widget for Windows 10 & 11 — VinylDeck v2.4.0"
+  description="Fix broken Spotify desktop lyrics on Windows 10 & 11. VinylDeck delivers feathered word-synced lyrics, Split/Strip/Kinetic modes, and auto-romanization with zero Spotify login or API keys."
+  canonicalPath="/spotify-lyrics-widget-windows/"
+  structuredData={schema}
+>
+  <article class="instrument-rail py-14 sm:py-20">
+    <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+      GUIDE · SPOTIFY LYRICS FOR WINDOWS
+    </p>
+    <h1 class="font-display mt-3 max-w-3xl text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-5xl">
+      A Spotify lyrics widget for Windows that needs zero login or API keys.
+    </h1>
+    <p class="mt-5 max-w-2xl text-base leading-relaxed text-[var(--ink-1)]">
+      When Spotify’s built-in desktop lyrics panel breaks or hides behind your work window,
+      VinylDeck reads your active track straight from Windows System Media Transport Controls (WinRT
+      SMTC) and renders crisp word-synced lyrics in a 4.02 MB native Tauri app.
+    </p>
+
+    <div class="mt-7 flex flex-wrap gap-3">
+      <a href={primary.url} data-download-trigger="exe" class="cta-primary">
+        Download VinylDeck {RELEASE.tag} ({primary.size})
+      </a>
+      <a href="/" class="cta-secondary">Explore Full Turntable Stage</a>
+    </div>
+
+    <div class="chassis-well mt-10 overflow-hidden rounded-[3px]">
+      <video
+        poster="/media/noir-split.webp"
+        muted
+        loop
+        playsinline
+        autoplay
+        preload="metadata"
+        class="aspect-video w-full object-cover"
+      >
+        <source src="/media/clip-lyrics-modes.mp4" type="video/mp4" />
+        <source src="/media/karaoke-noir.mp4" type="video/mp4" />
+      </video>
+    </div>
+
+    <div class="mt-12 grid gap-6 md:grid-cols-3">
+      <div class="chassis-panel rounded-[3px] p-5">
+        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">01 / ZERO OAUTH</p>
+        <h2 class="font-display mt-2 text-lg font-semibold">Native WinRT SMTC Hook</h2>
+        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
+          No Spotify developer tokens, no browser extensions, and no re-authenticating every week.
+          Hit play in Spotify Desktop or Web and VinylDeck locks on instantly.
+        </p>
+      </div>
+      <div class="chassis-panel rounded-[3px] p-5">
+        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">02 / THREE LAYOUTS</p>
+        <h2 class="font-display mt-2 text-lg font-semibold">Split, Strip &amp; Kinetic Poster</h2>
+        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
+          Switch between side-by-side Split View, a low-profile Compact Strip beneath your code
+          editor, or fullscreen Kinetic Poster with feathered word sweep and 3-dot interludes.
+        </p>
+      </div>
+      <div class="chassis-panel rounded-[3px] p-5">
+        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">03 / SEVEN TYPE STYLES</p>
+        <h2 class="font-display mt-2 text-lg font-semibold">Built for Readability</h2>
+        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
+          Pick from seven curated typography styles plus automatic romanization for Hindi, Punjabi,
+          Japanese, Korean, Cyrillic, and Arabic tracks.
+        </p>
+      </div>
+    </div>
+
+    <div class="mt-14">
+      <h2 class="font-display text-2xl font-semibold">Verified Windows Installers</h2>
+      <div class="mt-5">
+        <InstallerMatrix client:visible />
+      </div>
+    </div>
+  </article>
+
+  <SmartScreenDrawer client:idle />
+</BaseLayout>

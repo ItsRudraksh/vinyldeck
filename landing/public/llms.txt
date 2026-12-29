@@ -1,0 +1,27 @@
+# VinylDeck v2.4.0
+
+> A native Windows 10 & 11 desktop music visualizer, turntable instrument, and word-synced lyrics widget built with Tauri v2, Rust, and WebGL2.
+
+## Key Facts
+- Latest Version: v2.4.0 (released 2026-12-29)
+- Platform: Windows 10 & Windows 11 (x64)
+- License: MIT (Free & Open Source)
+- Installers:
+  - NSIS Setup (.exe): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.4.0/VinylDeck_2.4.0_x64-setup.exe (4.02 MB, SHA-256: 798ddc4c5cf55dc9552311f94caa8f4d26d7687f465e503da84312711a302002)
+  - MSI Installer (.msi): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.4.0/VinylDeck_2.4.0_x64_en-US.msi (5.57 MB, SHA-256: 16eac9062354355e338230da31e38c66a521769dbf8535634559d26544d399f6)
+- Source Code: https://github.com/ItsRudraksh/vinyldeck
+- Media Integration: Native Windows WinRT SMTC (System Media Transport Controls) — works with Spotify, YouTube Music, Apple Music, Tidal, browser tabs, and local players with zero account login or API keys.
+
+## Core Capabilities
+- 16 Procedural WebGL2 PBR Vinyl Crafts (Classic 180g, Marble Swirl, Splatter, Kintsugi Gold, Frosted Glass, Holographic CD-R, Acetate Dubplate, Liquid-Filled, and more) with automatic track-artwork Auto-Pairing.
+- 7 Living GPU Ambient Shaders (Kawarp Fluid, Optical Caustics, Light Shafts, Studio Beam, Aurora Ribbon, Vinyl Glow, Auto Paired) with 450 ms GPU crossfades.
+- Two Architectural Shells: Noir (obsidian dark) and Glass (high-key frosted studio).
+- Word-Synced Lyrics Engine: Split View, Compact Strip, and Kinetic Poster with feathered word-sweep, 3-dot instrumental interludes, 7 typography styles, automatic romanization (Hindi, Punjabi, Japanese, Korean, Cyrillic, Arabic), and optional AI poetic translation.
+- Floating Mini Player & Windows 11 Acrylic Widget: Standard, Acrylic, and Frameless modes, 160–600px live resize, Lock/Snap, and Windows System Tray restore.
+
+## Site Pages
+- Home: https://vinyldeck.netlify.app/
+- Spotify Lyrics Widget for Windows: https://vinyldeck.netlify.app/spotify-lyrics-widget-windows/
+- Windows 11 Floating Music Widget: https://vinyldeck.netlify.app/windows-11-floating-music-widget/
+- VinylDeck vs Rainmeter: https://vinyldeck.netlify.app/vs/rainmeter-music-player/
+- Multilingual Romanized Lyrics: https://vinyldeck.netlify.app/multilingual-romanized-lyrics/

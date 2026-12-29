@@ -1,0 +1,85 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SmartScreenDrawer, { InstallerMatrix } from '../../components/islands/SmartScreenDrawer';
+import { RELEASE } from '../../data/release';
+
+const primary = RELEASE.installers[0];
+---
+
+<BaseLayout
+  title="Windows 11 Floating Music Widget (Acrylic & Frameless) — VinylDeck v2.4.0"
+  description="Pin a frosted Windows 11 Acrylic or frameless spinning vinyl music widget over your desktop wallpaper. Live 160–600px resize, edge snap, pointer lock, and System Tray restore in 4.02 MB."
+  canonicalPath="/windows-11-floating-music-widget/"
+>
+  <article class="instrument-rail py-14 sm:py-20">
+    <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+      GUIDE · WINDOWS 11 DESKTOP WIDGET
+    </p>
+    <h1 class="font-display mt-3 max-w-3xl text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-5xl">
+      A floating Windows 11 Acrylic music widget that stays out of your way.
+    </h1>
+    <p class="mt-5 max-w-2xl text-base leading-relaxed text-[var(--ink-1)]">
+      VinylDeck’s Mini Player collapses into three desktop surfaces—Standard Mini, native Windows 11
+      frosted Acrylic, and a zero-chrome Frameless Widget—so your spinning record and transport
+      controls float cleanly over any wallpaper or workspace.
+    </p>
+
+    <div class="mt-7 flex flex-wrap gap-3">
+      <a href={primary.url} data-download-trigger="exe" class="cta-primary">
+        Download VinylDeck {RELEASE.tag} ({primary.size})
+      </a>
+      <a href="/" class="cta-secondary">View All 16 Vinyl Pressings</a>
+    </div>
+
+    <div class="chassis-well mt-10 overflow-hidden rounded-[3px]">
+      <video
+        poster="/assets/screenshots/01-mini-noir-playing-controls-visible.webp"
+        muted
+        loop
+        playsinline
+        autoplay
+        preload="metadata"
+        class="aspect-video w-full object-cover"
+      >
+        <source src="/media/clip-mini-widget.mp4" type="video/mp4" />
+        <source src="/assets/flow/mini-mode-loop-8s-16x9.mp4" type="video/mp4" />
+      </video>
+    </div>
+
+    <div class="mt-12 grid gap-6 md:grid-cols-3">
+      <div class="chassis-panel rounded-[3px] p-5">
+        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">160PX TO 600PX</p>
+        <h2 class="font-display mt-2 text-lg font-semibold">Continuous Live Resize</h2>
+        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
+          Scale smoothly from a compact corner disc to a bold desktop centerpiece without pixelation
+          or aspect-ratio clipping.
+        </p>
+      </div>
+      <div class="chassis-panel rounded-[3px] p-5">
+        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">LOCK &amp; SNAP</p>
+        <h2 class="font-display mt-2 text-lg font-semibold">Always-on-Top Precision</h2>
+        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
+          Snap neatly to screen corners, lock position from accidental drags, and toggle hover-only
+          playback controls from the right-click context menu.
+        </p>
+      </div>
+      <div class="chassis-panel rounded-[3px] p-5">
+        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">SYSTEM TRAY</p>
+        <h2 class="font-display mt-2 text-lg font-semibold">One-Click Tray Restore</h2>
+        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
+          Minimize cleanly to the Windows notification tray when you need full screen space, and
+          summon your exact widget layout back instantly.
+        </p>
+      </div>
+    </div>
+
+    <div class="mt-14">
+      <h2 class="font-display text-2xl font-semibold">Verified Windows Installers</h2>
+      <div class="mt-5">
+        <InstallerMatrix client:visible />
+      </div>
+    </div>
+  </article>
+
+  <SmartScreenDrawer client:idle />
+</BaseLayout>

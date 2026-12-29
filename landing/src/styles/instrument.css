@@ -1,0 +1,319 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   VINYLDECK v2.4.0 — "THE PHYSICAL LISTENING INSTRUMENT"
+   Radical 2-Color Industrial Chrome (Noir + Glass) · Zero SaaS Slop
+   Universal + Foldable Container-Query & Viewport-Segments Architecture
+   ========================================================================== */
+
+:root,
+[data-shell="noir"] {
+  --surface-0: #0b0c0e;
+  --surface-1: #111317;
+  --surface-2: #171a20;
+  --surface-elevated: rgba(17, 19, 23, 0.84);
+  --ink-0: #eceef1;
+  --ink-1: #b4b9c3;
+  --ink-2: #7e8490;
+  --line-0: rgba(236, 238, 241, 0.11);
+  --line-1: rgba(236, 238, 241, 0.22);
+  --cta-bg: #f3f5f8;
+  --cta-ink: #0b0c0e;
+  --cta-bg-hover: #ffffff;
+  --accent-signal: #e3a84f;
+  --accent-ok: #46c88a;
+  --stage-well: #07080a;
+  --stage-shadow: 0 32px 90px -24px rgba(0, 0, 0, 0.78);
+  color-scheme: dark;
+}
+
+[data-shell="glass"] {
+  --surface-0: #f3f2ee;
+  --surface-1: #ffffff;
+  --surface-2: #eae8e1;
+  --surface-elevated: rgba(255, 255, 255, 0.84);
+  --ink-0: #111317;
+  --ink-1: #3b4049;
+  --ink-2: #666c78;
+  --line-0: rgba(17, 19, 23, 0.11);
+  --line-1: rgba(17, 19, 23, 0.24);
+  --cta-bg: #111317;
+  --cta-ink: #f6f6f4;
+  --cta-bg-hover: #242830;
+  --accent-signal: #b86f16;
+  --accent-ok: #1b8a57;
+  --stage-well: #e6e4dc;
+  --stage-shadow: 0 28px 80px -24px rgba(17, 19, 23, 0.18);
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    background-color: var(--surface-0);
+    color: var(--ink-0);
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background-color: var(--surface-0);
+    color: var(--ink-0);
+    overflow-x: clip;
+    transition: background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::selection {
+    background: var(--cta-bg);
+    color: var(--cta-ink);
+  }
+}
+
+/* Typography Roles */
+.font-display {
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.font-mono-spec {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Safe-Area & Rail Geometry */
+.instrument-rail {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: max(clamp(1rem, 3.5vw, 3rem), env(safe-area-inset-left));
+  padding-inline-end: max(clamp(1rem, 3.5vw, 3rem), env(safe-area-inset-right));
+}
+
+.instrument-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--surface-elevated);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line-0);
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Hardware Hairline Surface */
+.chassis-panel {
+  background: var(--surface-1);
+  border: 1px solid var(--line-0);
+}
+
+.chassis-well {
+  background: var(--stage-well);
+  border: 1px solid var(--line-0);
+  box-shadow: var(--stage-shadow);
+}
+
+/* Von Restorff Primary CTA (Fitts's Law >= 48px target) */
+.cta-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 50px;
+  padding: 0.75rem 1.35rem;
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  letter-spacing: -0.01em;
+  border: 1px solid var(--cta-bg);
+  border-radius: 2px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.cta-primary:hover {
+  background: var(--cta-bg-hover);
+  transform: translateY(-1px);
+}
+
+.cta-primary:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 50px;
+  padding: 0.75rem 1.15rem;
+  background: transparent;
+  color: var(--ink-0);
+  font-weight: 500;
+  font-size: 0.875rem;
+  border: 1px solid var(--line-1);
+  border-radius: 2px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.cta-secondary:hover {
+  background: var(--surface-2);
+  border-color: var(--ink-1);
+}
+
+/* ==========================================================================
+   UNIVERSAL & FOLDABLE CONTAINER-QUERY HERO + CHAPTERS
+   Covers 344px Z Fold 6 cover -> 466x678 / 890x626 iPhone Duo ->
+   692x717 Pixel 10 Pro Fold -> 1024x1366 iPad Pro -> 3840x2160 4K
+   ========================================================================== */
+
+.hero-shell {
+  container-type: inline-size;
+  container-name: hero;
+  min-height: calc(100svh - 60px);
+  display: flex;
+  align-items: center;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.75rem, 4cqi, 3.5rem);
+  align-items: center;
+  width: 100%;
+  padding-block: clamp(1.75rem, 4.5svh, 4rem);
+}
+
+.hero-headline {
+  font-size: clamp(2.1rem, 7.2cqi, 4.65rem);
+  line-height: 1.01;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+/* Activate clean 2-pane split at 640px+ (so Pixel 10 Pro Fold inner 692px & iPhone Duo inner 890px split cleanly!) */
+@container hero (min-width: 640px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+  .hero-headline {
+    font-size: clamp(2.35rem, 4.6cqi, 4.65rem);
+  }
+}
+
+/* iPad Pro 13" Portrait & Tall Tablets: stack generously instead of cramped narrow strip */
+@media (min-width: 768px) and (max-width: 1100px) and (orientation: portrait) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 780px;
+    margin-inline: auto;
+  }
+  .hero-headline {
+    font-size: clamp(3rem, 6.2vw, 4.2rem);
+  }
+}
+
+/* Progressive Dual-Screen Foldable Hinge Awareness (Chrome/Edge 138+, Safari 27.1 flag) */
+@media (horizontal-viewport-segments: 2) {
+  .hero-grid {
+    display: grid;
+    grid-template-columns:
+      calc(env(viewport-segment-width 0 0) - clamp(1.25rem, 3vw, 2.5rem))
+      minmax(0, 1fr);
+    column-gap: calc(
+      env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0) + 1.5rem
+    );
+    align-items: center;
+  }
+}
+
+/* Landscape Phone Protection: compact header & tight hero padding */
+@media (max-height: 500px) and (orientation: landscape) {
+  .instrument-header-inner {
+    height: 44px !important;
+  }
+  .hero-shell {
+    min-height: auto;
+  }
+  .hero-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    padding-block: 1rem;
+    gap: 1.25rem;
+  }
+  .hero-headline {
+    font-size: clamp(1.65rem, 4.2vw, 2.35rem);
+  }
+}
+
+/* Chapter Split Container */
+.chapter-container {
+  container-type: inline-size;
+  container-name: chapter;
+}
+
+.chapter-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.5rem, 3.5cqi, 3.25rem);
+  align-items: center;
+}
+
+@container chapter (min-width: 760px) {
+  .chapter-split {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  }
+  .chapter-split--reverse {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  }
+}
+
+/* Horizontal Snap Rail for Swatches on 344px–480px Phones */
+.swatch-rail {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  padding-bottom: 2px;
+}
+
+.swatch-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.swatch-rail > * {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+}
+
+/* Subtle Hardware Grid Texture (no purple glow, no SaaS noise) */
+.spec-grid-bg {
+  background-image: linear-gradient(to right, var(--line-0) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line-0) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,509 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import HeroTurntableInstrument from '../components/islands/HeroTurntableInstrument';
+import ChapterMediaStage, { type MediaTab } from '../components/islands/ChapterMediaStage';
+import SmartScreenDrawer, { InstallerMatrix } from '../components/islands/SmartScreenDrawer';
+import ScrollChoreographer from '../components/islands/ScrollChoreographer';
+import {
+  ALL_16_CRAFTS,
+  FAQ_ITEMS,
+  HARDWARE_SPECS,
+  LIVING_SHADERS,
+  RELEASE,
+} from '../data/release';
+
+const primary = RELEASE.installers[0];
+
+const softwareSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'VinylDeck',
+  applicationCategory: 'MultimediaApplication',
+  operatingSystem: 'Windows 10, Windows 11',
+  softwareVersion: RELEASE.version,
+  datePublished: RELEASE.datePublished,
+  fileSize: primary.size,
+  downloadUrl: primary.url,
+  url: `${RELEASE.siteUrl}/`,
+  license: 'https://opensource.org/licenses/MIT',
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+  },
+  description:
+    'Native Windows 10 & 11 desktop vinyl turntable instrument, 16 WebGL2 PBR pressings, 7 living GPU shaders, word-synced multilingual lyrics, and Windows 11 Acrylic floating music widget.',
+};
+
+const videoSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoObject',
+  name: 'VinylDeck v2.4.0 — 16 WebGL2 PBR Vinyl Pressings & Ambient Shaders',
+  description:
+    'Live desktop capture of VinylDeck cycling physically based vinyl pressings, living GPU backgrounds, and synced lyrics on Windows 11.',
+  thumbnailUrl: `${RELEASE.siteUrl}/assets/flow/hero-poster-noir-16x9.webp`,
+  uploadDate: RELEASE.datePublished,
+  contentUrl: `${RELEASE.siteUrl}/media/ambient-pressings.mp4`,
+};
+
+const pressingTabs: MediaTab[] = [
+  {
+    id: 'crafts',
+    code: '01',
+    label: '16 PBR Crafts',
+    caption: 'Procedural WebGL2 vinyl crafts reacting to track palette and anisotropic studio lighting.',
+    poster: '/media/noir-split.webp',
+    sources: [
+      { src: '/media/clip-16-crafts.mp4', type: 'video/mp4' },
+      { src: '/media/ambient-pressings.mp4', type: 'video/mp4' },
+    ],
+  },
+  {
+    id: 'autopair',
+    code: '02',
+    label: 'Auto-Pairing',
+    caption: 'Every track change automatically pairs a matching pressing material and living GPU shader.',
+    poster: '/assets/flow/hero-poster-noir-16x9.webp',
+    sources: [
+      { src: '/media/clip-auto-pair.mp4', type: 'video/mp4' },
+      { src: '/assets/flow/hero-loop-8s-16x9.mp4', type: 'video/mp4' },
+    ],
+  },
+];
+
+const shaderTabs: MediaTab[] = [
+  {
+    id: 'noir-shaders',
+    code: 'NOIR',
+    label: '7 Living Shaders',
+    caption: 'Kawarp Fluid, Optical Caustics, Light Shafts, Studio Beam, and Aurora Ribbon with 450 ms GPU crossfades.',
+    poster: '/assets/flow/bg-noir-velvet-16x9.webp',
+    sources: [
+      { src: '/media/clip-living-bg.mp4', type: 'video/mp4' },
+      { src: '/assets/flow/noir-ambient-loop-8s-16x9.mp4', type: 'video/mp4' },
+    ],
+  },
+  {
+    id: 'glass-shell',
+    code: 'GLASS',
+    label: 'High-Key Glass Shell',
+    caption: 'Daylight studio Glass shell with translucent modals and warm frosted vinyl contrast.',
+    poster: '/media/glass-split.webp',
+    sources: [
+      { src: '/media/clip-glass-shell.mp4', type: 'video/mp4' },
+      { src: '/assets/flow/glass-ambient-loop-8s-16x9.mp4', type: 'video/mp4' },
+    ],
+  },
+];
+
+const lyricsTabs: MediaTab[] = [
+  {
+    id: 'split-kinetic',
+    code: '01',
+    label: 'Split & Kinetic',
+    caption: 'Feathered word-level sweep, 3-dot instrumental interludes, and 7 typography styles.',
+    poster: '/media/noir-split.webp',
+    sources: [
+      { src: '/media/clip-lyrics-modes.mp4', type: 'video/mp4' },
+      { src: '/media/karaoke-noir.mp4', type: 'video/mp4' },
+    ],
+  },
+  {
+    id: 'romanize',
+    code: '02',
+    label: 'Auto-Romanize',
+    caption: 'Inline phonetics for Hindi, Punjabi, Japanese, Korean, Cyrillic, and Arabic tracks.',
+    poster: '/media/japanese-split.webp',
+    sources: [{ src: '/media/multilingual-jp.mp4', type: 'video/mp4' }],
+  },
+  {
+    id: 'compact',
+    code: '03',
+    label: 'Compact Strip',
+    caption: 'Single-band horizontal lyrics strip built to sit quietly below your turntable or work window.',
+    poster: '/media/compact-strip.webp',
+    sources: [{ src: '/media/compact-strip.mp4', type: 'video/mp4' }],
+  },
+];
+
+const widgetTabs: MediaTab[] = [
+  {
+    id: 'mini-widget',
+    code: 'MINI',
+    label: 'Acrylic & Frameless',
+    caption: 'Native Windows 11 frosted Acrylic, frameless floating Widget, 160–600px live resize, Lock/Snap & System Tray restore.',
+    poster: '/assets/screenshots/01-mini-noir-playing-controls-visible.webp',
+    sources: [
+      { src: '/media/clip-mini-widget.mp4', type: 'video/mp4' },
+      { src: '/assets/flow/mini-mode-loop-8s-16x9.mp4', type: 'video/mp4' },
+    ],
+  },
+  {
+    id: 'fullscreen',
+    code: 'FULL',
+    label: 'Gallery Fullscreen',
+    caption: 'Clean edge-to-edge living room mode with auto-hiding transport controls.',
+    poster: '/assets/flow/fullscreen-gallery-poster-16x9.webp',
+    sources: [{ src: '/assets/flow/fullscreen-loop-8s-16x9.mp4', type: 'video/mp4' }],
+  },
+];
+---
+
+<BaseLayout
+  title="VinylDeck v2.4.0 — Windows Vinyl Music Player, GPU Visualizer & Lyrics Widget"
+  description="A 4.02 MB native Windows 10 & 11 desktop turntable instrument for Spotify, YouTube Music, Apple Music, and local audio. 16 WebGL2 PBR vinyl pressings, 7 living shaders, word-synced romanized lyrics, and Win11 Acrylic floating widget."
+  canonicalPath="/"
+  structuredData={[softwareSchema, videoSchema]}
+>
+  <!-- CHAPTER 0: HERO ("THE INSTRUMENT") -->
+  <section class="hero-shell spec-grid-bg border-b border-[var(--line-0)]">
+    <div class="instrument-rail">
+      <div class="hero-grid">
+        <!-- Left Pane: Zero-JS Static HTML Copy + Von Restorff CTA -->
+        <div class="flex flex-col items-start">
+          <p class="font-mono-spec inline-flex flex-wrap items-center gap-2 rounded-[2px] border border-[var(--line-0)] bg-[var(--surface-1)] px-2.5 py-1 text-[11px] uppercase tracking-wider text-[var(--ink-1)]">
+            <span class="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent-ok)]"></span>
+            <span>WINDOWS 10 &amp; 11</span>
+            <span class="opacity-40">·</span>
+            <span>{RELEASE.tag}</span>
+            <span class="opacity-40">·</span>
+            <span>{primary.size} NATIVE TAURI</span>
+          </p>
+
+          <h1 class="font-display hero-headline mt-5 text-[var(--ink-0)]">
+            A physical turntable for whatever Windows is playing.
+          </h1>
+
+          <p class="mt-5 max-w-xl text-base leading-relaxed text-[var(--ink-1)] sm:text-[17px]">
+            VinylDeck hooks straight into native Windows media controls—Spotify, YouTube Music,
+            Apple Music, Tidal, or browser tabs—with zero logins or API keys. Sixteen WebGL2 PBR
+            vinyl pressings, seven living GPU shaders, and word-synced lyrics in a {primary.size}{' '}
+            desktop instrument.
+          </p>
+
+          <div class="mt-7 flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <a
+              href={primary.url}
+              data-download-trigger="exe"
+              class="cta-primary w-full sm:w-auto"
+            >
+              <span>Download VinylDeck {RELEASE.tag} (.exe)</span>
+              <span class="font-mono-spec text-xs opacity-75">{primary.size}</span>
+            </a>
+
+            <a href="#download" class="cta-secondary w-full sm:w-auto">
+              <span class="font-mono-spec text-xs uppercase tracking-wider">.msi &amp; SHA-256</span>
+            </a>
+          </div>
+
+          <div class="font-mono-spec mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--ink-2)]">
+            <span>MIT OPEN SOURCE</span>
+            <span>·</span>
+            <span>ZERO ACCOUNTS</span>
+            <span>·</span>
+            <span>WINRT SMTC</span>
+            <span>·</span>
+            <span>SMARTSCREEN GUIDE INCLUDED</span>
+          </div>
+        </div>
+
+        <!-- Right Pane: Live Interactive WebGL2 PBR Platter & Shell Instrument -->
+        <div class="w-full">
+          <HeroTurntableInstrument client:load />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROOF STRIP: HARDWARE SIGNAL BAR -->
+  <section class="border-b border-[var(--line-0)] bg-[var(--surface-1)] py-5">
+    <div class="instrument-rail">
+      <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div>
+          <dt class="font-mono-spec text-[10px] uppercase tracking-widest text-[var(--ink-2)]">
+            Installer Weight
+          </dt>
+          <dd class="font-display mt-1 text-xl font-semibold text-[var(--ink-0)]">4.02 MB</dd>
+        </div>
+        <div>
+          <dt class="font-mono-spec text-[10px] uppercase tracking-widest text-[var(--ink-2)]">
+            Vinyl Materials
+          </dt>
+          <dd class="font-display mt-1 text-xl font-semibold text-[var(--ink-0)]">16 WebGL2 PBR</dd>
+        </div>
+        <div>
+          <dt class="font-mono-spec text-[10px] uppercase tracking-widest text-[var(--ink-2)]">
+            Ambient Engine
+          </dt>
+          <dd class="font-display mt-1 text-xl font-semibold text-[var(--ink-0)]">7 GPU Shaders</dd>
+        </div>
+        <div>
+          <dt class="font-mono-spec text-[10px] uppercase tracking-widest text-[var(--ink-2)]">
+            Media Protocol
+          </dt>
+          <dd class="font-display mt-1 text-xl font-semibold text-[var(--ink-0)]">WinRT SMTC</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- CHAPTER 1: 16 PROCEDURAL PBR PRESSINGS -->
+  <section id="pressings" class="chapter-container py-20 sm:py-28">
+    <div class="instrument-rail">
+      <div class="chapter-split" data-reveal>
+        <div>
+          <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+            01 / MATERIAL PHYSICS
+          </p>
+          <h2 class="font-display mt-3 text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-4xl">
+            Sixteen pressings rendered in WebGL2, matched automatically to every track.
+          </h2>
+          <p class="mt-4 text-base leading-relaxed text-[var(--ink-1)]">
+            Instead of spinning a flat JPEG, VinylDeck extracts dominant pigment harmonies from live
+            album artwork and presses a physically shaded disc in real time—complete with concentric
+            groove anisotropy, clearcoat light bands, Beer-Lambert frosted glass, Kintsugi gold
+            lacquer, and holographic polycarbonate diffraction.
+          </p>
+
+          <div class="mt-6 grid grid-cols-2 gap-1.5 sm:grid-cols-2">
+            {
+              ALL_16_CRAFTS.map((craft, idx) => (
+                <div class="flex items-center gap-2 rounded-[2px] border border-[var(--line-0)] bg-[var(--surface-1)] px-2.5 py-1.5 text-xs text-[var(--ink-1)]">
+                  <span class="font-mono-spec text-[10px] text-[var(--ink-2)]">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span class="truncate">{craft}</span>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+
+        <ChapterMediaStage
+          client:visible
+          tabs={pressingTabs}
+          ariaLabel="Vinyl pressing captures"
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 2: 7 LIVING GPU SHADERS & TWO SHELLS -->
+  <section id="shaders" class="chapter-container border-t border-[var(--line-0)] py-20 sm:py-28">
+    <div class="instrument-rail">
+      <div class="chapter-split chapter-split--reverse" data-reveal>
+        <div class="order-2 lg:order-1">
+          <ChapterMediaStage
+            client:visible
+            tabs={shaderTabs}
+            ariaLabel="Living shader and shell captures"
+          />
+        </div>
+
+        <div class="order-1 lg:order-2">
+          <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+            02 / LIVING ATMOSPHERE &amp; SHELLS
+          </p>
+          <h2 class="font-display mt-3 text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-4xl">
+            Seven GPU shaders and two architectural shells: Noir and Glass.
+          </h2>
+          <p class="mt-4 text-base leading-relaxed text-[var(--ink-1)]">
+            Every shader runs on hardware DXGI WebView2 acceleration and crossfades across tracks in
+            450 ms. Switch between dark-room <strong>Noir</strong> and daylight frosted{' '}
+            <strong>Glass</strong>—just like the live shell toggle in the top right of this page.
+          </p>
+
+          <ul class="mt-6 space-y-2">
+            {
+              LIVING_SHADERS.map((s) => (
+                <li class="flex items-baseline gap-3 border-b border-[var(--line-0)] pb-2 text-sm">
+                  <span class="font-mono-spec shrink-0 text-[10px] text-[var(--ink-2)]">
+                    {s.code}
+                  </span>
+                  <span class="font-medium text-[var(--ink-0)]">{s.name}</span>
+                  <span class="hidden text-xs text-[var(--ink-2)] sm:inline">— {s.desc}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 3: WORD-SYNCED LYRICS & ROMANIZATION -->
+  <section id="lyrics" class="chapter-container border-t border-[var(--line-0)] py-20 sm:py-28">
+    <div class="instrument-rail">
+      <div class="chapter-split" data-reveal>
+        <div>
+          <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+            03 / KINETIC LYRICS ENGINE
+          </p>
+          <h2 class="font-display mt-3 text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-4xl">
+            Word-synced lyrics that actually work—including Hindi, Japanese, and Korean.
+          </h2>
+          <p class="mt-4 text-base leading-relaxed text-[var(--ink-1)]">
+            Choose Split View, Compact Strip, or full Kinetic Poster with feathered word-by-word
+            sweep, 3-dot instrumental interludes, and seven editorial typography styles. Non-Latin
+            tracks automatically romanize inline—with optional AI poetic translation when you want
+            meaning without breaking rhythm.
+          </p>
+
+          <div class="mt-6 grid grid-cols-3 gap-3">
+            <div class="chassis-panel rounded-[2px] p-3">
+              <p class="font-mono-spec text-[10px] uppercase text-[var(--ink-2)]">Layouts</p>
+              <p class="mt-1 text-sm font-medium text-[var(--ink-0)]">Split · Strip · Kinetic</p>
+            </div>
+            <div class="chassis-panel rounded-[2px] p-3">
+              <p class="font-mono-spec text-[10px] uppercase text-[var(--ink-2)]">Typography</p>
+              <p class="mt-1 text-sm font-medium text-[var(--ink-0)]">7 Editorial Styles</p>
+            </div>
+            <div class="chassis-panel rounded-[2px] p-3">
+              <p class="font-mono-spec text-[10px] uppercase text-[var(--ink-2)]">Scripts</p>
+              <p class="mt-1 text-sm font-medium text-[var(--ink-0)]">Auto-Romanize + AI</p>
+            </div>
+          </div>
+
+          <div class="mt-5 flex flex-wrap gap-4 text-xs">
+            <a
+              href="/spotify-lyrics-widget-windows/"
+              class="font-mono-spec text-[var(--ink-1)] underline underline-offset-4 hover:text-[var(--ink-0)]"
+            >
+              Spotify Lyrics Widget Guide →
+            </a>
+            <a
+              href="/multilingual-romanized-lyrics/"
+              class="font-mono-spec text-[var(--ink-1)] underline underline-offset-4 hover:text-[var(--ink-0)]"
+            >
+              Multilingual Romanization Guide →
+            </a>
+          </div>
+        </div>
+
+        <ChapterMediaStage
+          client:visible
+          tabs={lyricsTabs}
+          ariaLabel="Lyrics engine captures"
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 4: FLOATING WIN11 ACRYLIC MINI WIDGET -->
+  <section id="widget" class="chapter-container border-t border-[var(--line-0)] py-20 sm:py-28">
+    <div class="instrument-rail">
+      <div class="chapter-split chapter-split--reverse" data-reveal>
+        <div class="order-2 lg:order-1">
+          <ChapterMediaStage
+            client:visible
+            tabs={widgetTabs}
+            ariaLabel="Floating mini widget captures"
+          />
+        </div>
+
+        <div class="order-1 lg:order-2">
+          <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+            04 / DESKTOP ACCESSORY
+          </p>
+          <h2 class="font-display mt-3 text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-4xl">
+            Shrinks into a floating Windows 11 Acrylic widget over your wallpaper.
+          </h2>
+          <p class="mt-4 text-base leading-relaxed text-[var(--ink-1)]">
+            When you go back to work or gaming, collapse VinylDeck into Standard Mini, native
+            Windows 11 frosted Acrylic, or a completely frameless floating Widget. Resize smoothly
+            from <strong>160px to 600px</strong>, snap to edges, lock pointer position, or tuck it
+            into the Windows System Tray with one click.
+          </p>
+
+          <div class="mt-6 flex flex-wrap gap-4 text-xs">
+            <a
+              href="/windows-11-floating-music-widget/"
+              class="font-mono-spec text-[var(--ink-1)] underline underline-offset-4 hover:text-[var(--ink-0)]"
+            >
+              Windows 11 Floating Widget Details →
+            </a>
+            <a
+              href="/vs/rainmeter-music-player/"
+              class="font-mono-spec text-[var(--ink-1)] underline underline-offset-4 hover:text-[var(--ink-0)]"
+            >
+              Compare vs. Rainmeter →
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 5: VERIFIED DOWNLOADS, SHA-256 & SMARTSCREEN TRANSPARENCY -->
+  <section id="download" class="border-t border-[var(--line-0)] bg-[var(--surface-1)] py-20 sm:py-28">
+    <div class="instrument-rail" data-reveal>
+      <div class="max-w-2xl">
+        <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+          05 / VERIFIED BINARIES · {RELEASE.tag}
+        </p>
+        <h2 class="font-display mt-3 text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-4xl">
+          Download VinylDeck {RELEASE.tag} for Windows.
+        </h2>
+        <p class="mt-3 text-base leading-relaxed text-[var(--ink-1)]">
+          Built with Tauri v2 and Rust. Every binary is compiled directly from the public GitHub
+          repository and published with exact SHA-256 checksums. Clicking either installer opens a
+          2-step Windows SmartScreen verification guide.
+        </p>
+      </div>
+
+      <div class="mt-8">
+        <InstallerMatrix client:visible />
+      </div>
+
+      <!-- Hardware Spec Sheet -->
+      <div class="mt-12">
+        <h3 class="font-mono-spec text-xs font-semibold uppercase tracking-widest text-[var(--ink-2)]">
+          TECHNICAL SPECIFICATION SHEET
+        </h3>
+        <dl class="mt-4 grid border-t border-[var(--line-0)] sm:grid-cols-2">
+          {
+            HARDWARE_SPECS.map((row) => (
+              <div class="border-b border-[var(--line-0)] py-3.5 pr-6">
+                <dt class="font-mono-spec text-[11px] uppercase tracking-wider text-[var(--ink-2)]">
+                  {row.label}
+                </dt>
+                <dd class="mt-1 text-sm text-[var(--ink-0)]">{row.value}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 6: SEMANTIC Q&A (CLEAN HTML FOR PAA & AI EXTRACTION) -->
+  <section id="faq" class="border-t border-[var(--line-0)] py-20 sm:py-24">
+    <div class="instrument-rail" data-reveal>
+      <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+        06 / QUESTIONS &amp; ANSWERS
+      </p>
+      <h2 class="font-display mt-3 text-2xl font-semibold text-[var(--ink-0)] sm:text-3xl">
+        Straight answers before you install.
+      </h2>
+
+      <div class="mt-8 divide-y divide-[var(--line-0)] border-y border-[var(--line-0)]">
+        {
+          FAQ_ITEMS.map((item) => (
+            <details class="group py-5">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-medium text-[var(--ink-0)]">
+                <span>{item.q}</span>
+                <span class="font-mono-spec text-xs text-[var(--ink-2)] transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p class="mt-3 max-w-3xl text-sm leading-relaxed text-[var(--ink-1)]">{item.a}</p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <SmartScreenDrawer client:idle />
+  <ScrollChoreographer client:idle />
+</BaseLayout>

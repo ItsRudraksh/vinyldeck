@@ -1,0 +1,101 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import SmartScreenDrawer, { InstallerMatrix } from '../../../components/islands/SmartScreenDrawer';
+import { RELEASE } from '../../../data/release';
+
+const primary = RELEASE.installers[0];
+
+const rows = [
+  {
+    feature: 'Setup Time',
+    vinyldeck: '10 seconds (single 4.02 MB installer)',
+    rainmeter: '20–60 minutes (skin hunting, .ini edits, WebNowPlaying plugin)',
+  },
+  {
+    feature: 'Media Source Hook',
+    vinyldeck: 'Built-in native Windows WinRT SMTC',
+    rainmeter: 'Requires third-party plugins that break after browser updates',
+  },
+  {
+    feature: 'Visual Renderer',
+    vinyldeck: '16 WebGL2 PBR vinyl materials + 7 GPU ambient shaders',
+    rainmeter: 'Static PNG sprites & basic 2D skin masks',
+  },
+  {
+    feature: 'Synced Lyrics & Romanization',
+    vinyldeck: 'Word-level sync, 3 layouts, auto-romanize, AI translation',
+    rainmeter: 'Separate external lyric apps or fragile scrapers',
+  },
+  {
+    feature: 'Windows 11 Acrylic & Tray',
+    vinyldeck: 'Native Acrylic, Frameless Widget, 160–600px live resize',
+    rainmeter: 'Manual skin coordinate editing per monitor DPI',
+  },
+];
+---
+
+<BaseLayout
+  title="VinylDeck vs. Rainmeter Music Players (2026 Comparison)"
+  description="Honest comparison of VinylDeck v2.4.0 vs. Rainmeter music skins on Windows 10 & 11: setup time, WinRT SMTC reliability, WebGL2 vinyl materials, and synced lyrics."
+  canonicalPath="/vs/rainmeter-music-player/"
+>
+  <article class="instrument-rail py-14 sm:py-20">
+    <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
+      COMPARISON · DESKTOP MUSIC WIDGETS
+    </p>
+    <h1 class="font-display mt-3 max-w-3xl text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-5xl">
+      VinylDeck vs. Rainmeter music skins: when to use each.
+    </h1>
+    <p class="mt-5 max-w-2xl text-base leading-relaxed text-[var(--ink-1)]">
+      Rainmeter is unbeatable if you want to hand-code an entire desktop HUD of CPU graphs, weather
+      meters, and custom launchers. If what you actually want is a reliable, hardware-grade music
+      turntable and synced lyrics widget without maintaining `.ini` files or broken browser plugins,
+      VinylDeck is purpose-built for that job.
+    </p>
+
+    <div class="mt-10 overflow-x-auto rounded-[3px] border border-[var(--line-0)]">
+      <table class="w-full min-w-[600px] border-collapse text-left text-sm">
+        <thead class="bg-[var(--surface-1)]">
+          <tr class="border-b border-[var(--line-0)]">
+            <th class="font-mono-spec px-4 py-3 text-[11px] uppercase tracking-wider text-[var(--ink-2)]">
+              Dimension
+            </th>
+            <th class="font-mono-spec px-4 py-3 text-[11px] uppercase tracking-wider text-[var(--ink-0)]">
+              VinylDeck {RELEASE.tag}
+            </th>
+            <th class="font-mono-spec px-4 py-3 text-[11px] uppercase tracking-wider text-[var(--ink-2)]">
+              Rainmeter Music Skins
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[var(--line-0)]">
+          {
+            rows.map((r) => (
+              <tr>
+                <td class="px-4 py-3.5 font-medium text-[var(--ink-0)]">{r.feature}</td>
+                <td class="px-4 py-3.5 text-[var(--ink-0)]">{r.vinyldeck}</td>
+                <td class="px-4 py-3.5 text-[var(--ink-2)]">{r.rainmeter}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-10 flex flex-wrap gap-3">
+      <a href={primary.url} data-download-trigger="exe" class="cta-primary">
+        Download VinylDeck {RELEASE.tag} ({primary.size})
+      </a>
+      <a href="/" class="cta-secondary">Back to Launch Overview</a>
+    </div>
+
+    <div class="mt-14">
+      <h2 class="font-display text-2xl font-semibold">Verified Windows Installers</h2>
+      <div class="mt-5">
+        <InstallerMatrix client:visible />
+      </div>
+    </div>
+  </article>
+
+  <SmartScreenDrawer client:idle />
+</BaseLayout>
