@@ -1,8 +1,15 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { commitSettings } from "../lib/settings";
-import { ART_AMBIENT_MODE, applyVisualMode, resetAmbientColors } from "../lib/themes/applier";
+import { VINYL_PRESSINGS } from "../lib/settings/types";
+import {
+  AMBIENT_MODE_IDS,
+  ART_AMBIENT_MODE,
+  applyVisualMode,
+  resetAmbientColors,
+} from "../lib/themes/applier";
 import type { ThemeId } from "../lib/themes/applier";
+import { LYRICS_LAYOUTS } from "../lib/lyrics/types";
 import { quitApplication } from "../lib/appLifecycle";
 import { canUseSkipControls, canUseTransportControls } from "../lib/playback/capabilities";
 import { useVinylDeckStore } from "../lib/playback/store";
@@ -63,6 +70,8 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      const isMini = optionsRef.current.renderMode === "mini";
+
       switch (event.code) {
         case "Space":
           event.preventDefault();
@@ -71,9 +80,7 @@ export function useKeyboardShortcuts({
         case "ArrowLeft":
           event.preventDefault();
           if (canUseSkipControls(playback)) {
-            useVinylDeckStore
-              .getState()
-              .markTrackChangeIntent("previous");
+            useVinylDeckStore.getState().markTrackChangeIntent("previous");
             source?.previous();
           }
           break;
@@ -90,14 +97,12 @@ export function useKeyboardShortcuts({
           break;
         case "KeyM":
           event.preventDefault();
-          void switchWindowMode(
-            optionsRef.current.renderMode === "mini" ? "main" : "mini",
-          ).catch(logShortcutError);
+          void switchWindowMode(isMini ? "main" : "mini").catch(logShortcutError);
           break;
         case "KeyT":
           event.preventDefault();
           if (event.shiftKey) {
-            if (optionsRef.current.renderMode === "main") {
+            if (!isMini) {
               void toggleLyricsTranslated().catch(logShortcutError);
             }
           } else {
@@ -105,7 +110,7 @@ export function useKeyboardShortcuts({
           }
           break;
         case "KeyR":
-          if (optionsRef.current.renderMode === "main" && !event.shiftKey) {
+          if (!isMini && !event.shiftKey) {
             event.preventDefault();
             if (optionsRef.current.onToggleRomanized) {
               optionsRef.current.onToggleRomanized();
@@ -116,21 +121,49 @@ export function useKeyboardShortcuts({
           break;
         case "KeyA":
           event.preventDefault();
-          void toggleArtAmbient().catch(logShortcutError);
+          if (event.shiftKey) {
+            void cycleAmbientMode().catch(logShortcutError);
+          } else {
+            void toggleArtAmbient().catch(logShortcutError);
+          }
+          break;
+        case "KeyV":
+          event.preventDefault();
+          void cycleVinylPressing().catch(logShortcutError);
+          break;
+        case "KeyK":
+          if (!isMini) {
+            event.preventDefault();
+            void cycleLyricsLayout().catch(logShortcutError);
+          }
           break;
         case "KeyL":
-          if (optionsRef.current.renderMode === "main") {
+          event.preventDefault();
+          if (isMini) {
+            void toggleMiniLock().catch(logShortcutError);
+          } else if (event.shiftKey) {
+            void cycleLyricsLayout().catch(logShortcutError);
+          } else {
+            void toggleLyricsEnabled().catch(logShortcutError);
+          }
+          break;
+        case "KeyB":
+          if (isMini) {
             event.preventDefault();
-            if (event.shiftKey) {
-              void toggleLyricsLayout().catch(logShortcutError);
-            } else {
-              void toggleLyricsEnabled().catch(logShortcutError);
-            }
+            void cycleMiniSurface().catch(logShortcutError);
+          }
+          break;
+        case "KeyG":
+          if (isMini) {
+            event.preventDefault();
+            void toggleMiniSnap().catch(logShortcutError);
           }
           break;
         case "KeyS":
-          event.preventDefault();
-          optionsRef.current.onOpenSettings?.();
+          if (!isMini) {
+            event.preventDefault();
+            optionsRef.current.onOpenSettings?.();
+          }
           break;
         case "Escape":
           handleEscape(event, optionsRef);
@@ -217,15 +250,38 @@ async function toggleArtAmbient() {
   if (settings.ambientMode === "off") resetAmbientColors();
 }
 
+async function cycleAmbientMode() {
+  const currentMode = useVinylDeckStore.getState().ambientMode;
+  const idx = AMBIENT_MODE_IDS.indexOf(currentMode);
+  const nextMode = AMBIENT_MODE_IDS[(idx + 1) % AMBIENT_MODE_IDS.length];
+  const settings = await commitSettings({
+    ambientMode: nextMode,
+    artAmbient: nextMode !== "off",
+  });
+
+  useVinylDeckStore.getState().hydrateSettings(settings);
+  applyVisualMode(settings.theme, settings.ambientMode);
+  if (settings.ambientMode === "off") resetAmbientColors();
+}
+
+async function cycleVinylPressing() {
+  const current = useVinylDeckStore.getState().settings.vinylPressing;
+  const idx = VINYL_PRESSINGS.indexOf(current);
+  const nextPressing = VINYL_PRESSINGS[(idx + 1) % VINYL_PRESSINGS.length];
+  const settings = await commitSettings({ vinylPressing: nextPressing });
+  useVinylDeckStore.getState().hydrateSettings(settings);
+}
+
 async function toggleLyricsEnabled() {
   const current = useVinylDeckStore.getState().settings.lyricsEnabled;
   const settings = await commitSettings({ lyricsEnabled: !current });
   useVinylDeckStore.getState().hydrateSettings(settings);
 }
 
-async function toggleLyricsLayout() {
+async function cycleLyricsLayout() {
   const currentLayout = useVinylDeckStore.getState().settings.lyricsLayout;
-  const nextLayout = currentLayout === "split" ? "strip" : "split";
+  const idx = LYRICS_LAYOUTS.indexOf(currentLayout);
+  const nextLayout = LYRICS_LAYOUTS[(idx + 1) % LYRICS_LAYOUTS.length];
   const settings = await commitSettings({
     lyricsEnabled: true,
     lyricsLayout: nextLayout,
@@ -242,6 +298,29 @@ async function toggleLyricsRomanized() {
 async function toggleLyricsTranslated() {
   const current = useVinylDeckStore.getState().settings.lyricsTranslated;
   const settings = await commitSettings({ lyricsTranslated: !current });
+  useVinylDeckStore.getState().hydrateSettings(settings);
+}
+
+async function toggleMiniLock() {
+  const current = useVinylDeckStore.getState().settings.miniLocked;
+  const settings = await commitSettings({ miniLocked: !current });
+  useVinylDeckStore.getState().hydrateSettings(settings);
+}
+
+async function toggleMiniSnap() {
+  const current = useVinylDeckStore.getState().settings.miniSnap;
+  const settings = await commitSettings({ miniSnap: !current });
+  useVinylDeckStore.getState().hydrateSettings(settings);
+}
+
+async function cycleMiniSurface() {
+  const { miniWidget, miniTransparentMode } = useVinylDeckStore.getState().settings;
+  const patch = miniWidget
+    ? { miniTransparentMode: false, miniWidget: false }
+    : miniTransparentMode
+      ? { miniTransparentMode: false, miniWidget: true }
+      : { miniTransparentMode: true, miniWidget: false };
+  const settings = await commitSettings(patch);
   useVinylDeckStore.getState().hydrateSettings(settings);
 }
 

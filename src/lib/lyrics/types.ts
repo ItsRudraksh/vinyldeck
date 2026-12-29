@@ -1,21 +1,49 @@
 // src/lib/lyrics/types.ts
 // Shared lyrics data model used across Rust backend payloads, browser cascade
-// providers, offline romanizer, 60fps sync solver, enrichment, and LyricsStage.
+// providers, offline romanizer, 60fps sync solver, kinetic timing synthesizer,
+// variable-font choreography, and LyricsStage.
 
-export const LYRICS_LAYOUTS = ["split", "strip"] as const;
+export const LYRICS_LAYOUTS = ["split", "strip", "kinetic"] as const;
 export type LyricsLayout = (typeof LYRICS_LAYOUTS)[number];
 
-export const LYRICS_FONT_FAMILIES = ["display", "sans", "serif", "mono"] as const;
+export const LYRICS_FONT_FAMILIES = [
+  "display",
+  "kinetic",
+  "editorial",
+  "wide",
+  "sans",
+  "serif",
+  "mono",
+] as const;
 export type LyricsFontFamily = (typeof LYRICS_FONT_FAMILIES)[number];
 
 export const LYRICS_FONT_FAMILY_META: Record<
   LyricsFontFamily,
-  { label: string; note: string; stack: string }
+  { label: string; note: string; stack: string; variableAxis?: "grad" | "soft" | "wdth" }
 > = {
   display: {
     label: "Display",
-    note: "Sora · expressive",
-    stack: 'var(--font-display, "Sora"), system-ui, sans-serif',
+    note: "Bricolage · expressive",
+    stack: '"Bricolage Grotesque", var(--font-display, "Sora"), system-ui, sans-serif',
+    variableAxis: "wdth",
+  },
+  kinetic: {
+    label: "Kinetic Flex",
+    note: "Roboto Flex · zero-reflow",
+    stack: '"Roboto Flex", var(--font-body, "Inter"), system-ui, sans-serif',
+    variableAxis: "grad",
+  },
+  editorial: {
+    label: "Soft Serif",
+    note: "Fraunces · liquid serif",
+    stack: '"Fraunces", "Libre Caslon Text", Georgia, serif',
+    variableAxis: "soft",
+  },
+  wide: {
+    label: "Chorus Wide",
+    note: "Anybody · kinetic stretch",
+    stack: '"Anybody", var(--font-display, "Sora"), system-ui, sans-serif',
+    variableAxis: "wdth",
   },
   sans: {
     label: "Clean Sans",
@@ -23,8 +51,8 @@ export const LYRICS_FONT_FAMILY_META: Record<
     stack: 'var(--font-body, "Inter"), system-ui, sans-serif',
   },
   serif: {
-    label: "Editorial",
-    note: "Caslon · classic",
+    label: "Classic Serif",
+    note: "Caslon · timeless",
     stack: '"Libre Caslon Text", Georgia, serif',
   },
   mono: {

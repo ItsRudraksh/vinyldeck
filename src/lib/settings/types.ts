@@ -36,9 +36,14 @@ export type {
 export const VINYL_PRESSINGS = [
   "auto",
   "black",
+  "marble",
+  "liquid",
+  "dubplate",
+  "ceramic",
+  "frosted",
+  "cdr",
   "clear",
   "smoke",
-  "marble",
   "splatter",
   "split",
   "core",
@@ -50,10 +55,13 @@ export type VinylPressing = (typeof VINYL_PRESSINGS)[number];
 export const RENDER_QUALITIES = ["auto", "eco", "full"] as const;
 export type RenderQuality = (typeof RENDER_QUALITIES)[number];
 
+export const GPU_PREFERENCES = ["auto", "dgpu", "igpu"] as const;
+export type GpuPreference = (typeof GPU_PREFERENCES)[number];
+
 export interface PersistedSettings {
   version: 2;
   theme: ThemeId;
-  /** v2 field kept, but only off/on values are exposed now: off | beam. */
+  /** Procedural GPU atmospheric background mode: off | kawarp | caustics | shafts | beam. */
   ambientMode: AmbientModeId;
   /** Legacy compatibility flag. Derived from ambientMode and kept for old callers/tests. */
   artAmbient: boolean;
@@ -67,49 +75,33 @@ export interface PersistedSettings {
   quitToTray: boolean;
   startWithWindows: boolean;
   windowMode: WindowMode;
-  /**
-   * Mini-only. Applies a native Windows Acrylic blur-through effect on the
-   * Mini window and lets its background go fully transparent so the desktop
-   * shows through behind the vinyl/controls. Has no effect on Main/Fullscreen.
-   */
   miniTransparentMode: boolean;
-  /** Mini-only. Floating frameless widget surface; overrides acrylic when enabled. */
   miniWidget: boolean;
-  /** Mini-only. Prevents dragging or resizing the mini window. */
   miniLocked: boolean;
-  /** Mini-only. Softly snaps the mini window to screen work-area corners. */
   miniSnap: boolean;
-  /** Deterministic vinyl pressing style override. */
   vinylPressing: VinylPressing;
-  /** Enables kinetic entrance and pulse motion on synced lyrics. */
   lyricMotion: boolean;
-  /** Rendering quality tier for visual effects. */
   renderQuality: RenderQuality;
-  /** Main/Fullscreen realtime lyrics visibility. */
+  /** GPU adapter policy for hybrid laptops (takes effect on next restart). */
+  gpuPreference: GpuPreference;
+  /** Real-time WASAPI loopback FFT reactivity across disc, room, and lyrics. */
+  audioReactive: boolean;
   lyricsEnabled: boolean;
-  /** Main/Fullscreen realtime lyrics layout: side-by-side split or compact strip. */
   lyricsLayout: LyricsLayout;
-  /** Replace non-Latin lyric lines with phonetic Latin romanization. */
   lyricsRomanized: boolean;
-  /** Automatically enable romanization when a track contains non-Latin script (never auto-translates). */
   lyricsAutoRomanize: boolean;
-  /** Show translated subtitles beneath lyric lines when track language differs (manual only). */
   lyricsTranslated: boolean;
-  /** ISO 639-1 target language code for translated lyrics (default: "en"). */
   lyricsTargetLang: LyricsTargetLang;
-  /** Lyrics typography family preset. */
   lyricsFontFamily: LyricsFontFamily;
-  /** Lyrics typography scale preset. */
   lyricsFontSize: LyricsFontSize;
-  /** Split View lyrics side relative to the vinyl turntable. */
   lyricsSide: LyricsSide;
 }
 
 export const DEFAULT_SETTINGS: PersistedSettings = {
   version: 2,
   theme: "noir",
-  ambientMode: "off",
-  artAmbient: false,
+  ambientMode: "kawarp",
+  artAmbient: true,
   vinylWobble: true,
   filmGrain: true,
   leanBackMode: true,
@@ -127,6 +119,8 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   vinylPressing: "auto",
   lyricMotion: true,
   renderQuality: "auto",
+  gpuPreference: "auto",
+  audioReactive: true,
   lyricsEnabled: true,
   lyricsLayout: "split",
   lyricsRomanized: false,

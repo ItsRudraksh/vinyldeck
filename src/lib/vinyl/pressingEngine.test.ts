@@ -130,14 +130,14 @@ describe("deriveVinylPressing classification and fallbacks", () => {
     );
 
     const cases: Array<[ArtworkPalette, readonly VinylPressingRecipe[]]> = [
-      [neutralDark, ["audiophile-black", "smoke-clear", "galaxy"]],
-      [neutralGray, ["smoke-clear", "marble-blend", "merge", "splatter"]],
-      [neutralLight, ["clear-tint", "opaque-solid", "marble-blend"]],
-      [darkHue, ["smoke-clear", "galaxy", "opaque-solid", "color-in-color"]],
-      [singleHue, ["opaque-solid", "clear-tint", "marble-blend", "color-in-color"]],
-      [highContrast, ["splatter", "color-in-color", "marble-blend", "merge"]],
-      [twoHue, ["merge", "marble-blend", "color-in-color", "splatter", "pinwheel"]],
-      [manyHue, ["pinwheel", "galaxy", "splatter", "merge", "marble-blend"]],
+      [neutralDark, ["audiophile-black", "smoke-clear", "galaxy", "brushed-dubplate", "stoneware-ceramic"]],
+      [neutralGray, ["smoke-clear", "marble-blend", "merge", "splatter", "brushed-dubplate", "stoneware-ceramic"]],
+      [neutralLight, ["clear-tint", "opaque-solid", "marble-blend", "frosted-glass", "stoneware-ceramic"]],
+      [darkHue, ["smoke-clear", "galaxy", "opaque-solid", "color-in-color", "brushed-dubplate", "liquid-filled"]],
+      [singleHue, ["opaque-solid", "clear-tint", "marble-blend", "color-in-color", "frosted-glass", "liquid-filled"]],
+      [highContrast, ["splatter", "color-in-color", "marble-blend", "merge", "holographic-cdr", "liquid-filled"]],
+      [twoHue, ["merge", "marble-blend", "color-in-color", "splatter", "pinwheel", "liquid-filled", "holographic-cdr"]],
+      [manyHue, ["pinwheel", "galaxy", "splatter", "merge", "marble-blend", "holographic-cdr", "liquid-filled"]],
     ];
 
     for (const [palette, expectedPool] of cases) {
@@ -208,7 +208,7 @@ describe("deriveVinylPressing classification and fallbacks", () => {
       { mode: "black", recipe: "audiophile-black", type: "audiophile-black", name: "Classic Black", recipeId: 8 },
       { mode: "clear", recipe: "clear-tint", type: "translucent", name: "Clear Tint", recipeId: 1 },
       { mode: "smoke", recipe: "smoke-clear", type: "smoke", name: "Smoke", recipeId: 2 },
-      { mode: "marble", recipe: "marble-blend", type: "marble", name: "Marble", recipeId: 3 },
+      { mode: "marble", recipe: "marble-blend", type: "marble", name: "Veined Marble", recipeId: 3 },
       { mode: "splatter", recipe: "splatter", type: "splatter", name: "Splatter", recipeId: 4 },
       { mode: "split", recipe: "merge", type: "dual-tone", name: "Split", recipeId: 6 },
       { mode: "core", recipe: "color-in-color", type: "translucent", name: "Color in Color", recipeId: 5 },
@@ -246,7 +246,7 @@ describe("deriveVinylPressing classification and fallbacks", () => {
     );
     expect(monochromeRecipes.size).toBeGreaterThanOrEqual(2);
     for (const recipe of monochromeRecipes) {
-      expect(["audiophile-black", "smoke-clear", "galaxy"]).toContain(recipe);
+      expect(["audiophile-black", "smoke-clear", "galaxy", "brushed-dubplate", "stoneware-ceramic"]).toContain(recipe);
     }
 
     const vividMultiHue = buildPalette(
@@ -260,7 +260,7 @@ describe("deriveVinylPressing classification and fallbacks", () => {
     );
     expect(vividRecipes.size).toBeGreaterThanOrEqual(3);
     for (const recipe of vividRecipes) {
-      expect(["pinwheel", "galaxy", "splatter", "merge", "marble-blend"]).toContain(recipe);
+      expect(["pinwheel", "galaxy", "splatter", "merge", "marble-blend", "holographic-cdr", "liquid-filled"]).toContain(recipe);
     }
   });
 });

@@ -60,7 +60,7 @@
 }
 
 .vinyl-wrapper--playing {
-  animation: vinylWobble 1.8s linear infinite;
+  animation: vinylWobble var(--vinyl-wobble-duration, 1.8s) linear infinite;
   will-change: transform;
 }
 
@@ -757,13 +757,13 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
   25% {
-    transform: translate3d(0.45px, -0.35px, 0) scale(1.0008);
+    transform: translate3d(calc(0.48px * var(--vinyl-wobble-scale, 1)), calc(-0.36px * var(--vinyl-wobble-scale, 1)), 0) scale(1.0008);
   }
   50% {
-    transform: translate3d(0, 0.45px, 0) scale(0.9996);
+    transform: translate3d(0, calc(0.48px * var(--vinyl-wobble-scale, 1)), 0) scale(0.9996);
   }
   75% {
-    transform: translate3d(-0.45px, 0.25px, 0) scale(1.0005);
+    transform: translate3d(calc(-0.48px * var(--vinyl-wobble-scale, 1)), calc(0.28px * var(--vinyl-wobble-scale, 1)), 0) scale(1.0005);
   }
   100% {
     transform: translate3d(0, 0, 0) scale(1);

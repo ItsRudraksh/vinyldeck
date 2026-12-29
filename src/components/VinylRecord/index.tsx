@@ -1,27 +1,24 @@
 // src/components/VinylRecord/index.tsx
-// Pigments, grooves and printed label rotate together. Room light and cursor
-// reflections sit on the wrapper in screen space.
+// Physically based WebGL2 disc centerpiece with automatic Eco/CSS fallback,
+// material-coupled inertia & wobble, and world-space mouse-tracking studio light.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useVinylRotation } from "../../hooks/useVinylRotation";
 import type { TrackChangeDirection } from "../../lib/trackTransition/types";
-import { VinylShaderCanvas } from "./VinylShaderCanvas";
-import type { VinylShaderHandle } from "./VinylShaderCanvas";
+import type { VinylPressing } from "../../lib/vinyl/pressingEngine";
+import { getAppliedVinylPressing } from "../../lib/themes/applier";
+import { VinylPbrCanvas } from "./VinylPbrCanvas";
+import type { VinylPbrHandle } from "./VinylPbrCanvas";
 import "./VinylRecord.css";
 import "./pressings.css";
-
-// DORMANT EXPERIMENT: WebGL vinyl renderer.
-// Keep hardcoded OFF for now. User-visible gain was not clear, lag was visible.
-// Future pass may re-enable after stronger material/lighting work + perf proof.
-const ENABLE_WEBGL_VINYL = false;
 
 interface VinylRecordProps {
   isPlaying: boolean;
   vinylWobble?: boolean;
   artworkDataUrl: string | null;
   trackTitle: string;
-  size?: number; // px, default 420
+  size?: number;
   trackChangeDirection?: TrackChangeDirection;
   trackChangeNonce?: number;
 }
@@ -37,30 +34,67 @@ export function VinylRecord({
 }: VinylRecordProps) {
   const sheenRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const shaderRef = useRef<VinylShaderHandle>(null);
+  const shaderRef = useRef<VinylPbrHandle>(null);
   const mouseFrameRef = useRef<number | null>(null);
   const latestMouseRef = useRef<{ x: number; y: number } | null>(null);
   const [shaderReady, setShaderReady] = useState(false);
+  const [isEco, setIsEco] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.dataset.quality === "eco",
+  );
+  const [wobbleStyle, setWobbleStyle] = useState<{ scale: number; durationSec: number }>(() => {
+    const initial = getAppliedVinylPressing();
+    return {
+      scale: initial?.physics.wobbleScale ?? 1,
+      durationSec: initial ? 1 / Math.max(0.2, initial.physics.wobbleHz) : 1.8,
+    };
+  });
 
-  // Single RAF loop drives CSS rotation and feeds WebGL uniforms.
+  useEffect(() => {
+    const updateEco = () =>
+      setIsEco(document.documentElement.dataset.quality === "eco");
+    const observer = new MutationObserver(updateEco);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-quality"],
+    });
+    updateEco();
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const handlePressing = (event: Event) => {
+      const detail = (event as CustomEvent<VinylPressing | null>).detail;
+      if (!detail) return;
+      setWobbleStyle({
+        scale: detail.physics.wobbleScale,
+        durationSec: 1 / Math.max(0.2, detail.physics.wobbleHz),
+      });
+    };
+    window.addEventListener("vinyldeck:vinyl-pressing", handlePressing);
+    return () =>
+      window.removeEventListener("vinyldeck:vinyl-pressing", handlePressing);
+  }, []);
+
+  const webglActive = !isEco;
+
   useVinylRotation({
     isPlaying,
     skipDirection: trackChangeDirection,
     skipNonce: trackChangeNonce,
     onFrame:
-      ENABLE_WEBGL_VINYL && shaderReady
+      webglActive && shaderReady
         ? ({ rotation, velocity }) => {
-            shaderRef.current?.setRotation(rotation, velocity);
+            shaderRef.current?.setRotation(rotation, velocity, isPlaying);
           }
         : undefined,
   });
 
-  // Mouse-tracking specular highlight.
-  // Direct DOM mutation — zero React re-renders on mousemove.
   const flushMouseSheen = useCallback(() => {
     mouseFrameRef.current = null;
     const latestMouse = latestMouseRef.current;
-    if (!latestMouse || !sheenRef.current) return;
+    if (!latestMouse) return;
 
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
@@ -72,22 +106,27 @@ export function VinylRecord({
       Math.atan2(latestMouse.y - centerY, latestMouse.x - centerX) *
       (180 / Math.PI);
 
-    sheenRef.current.style.transform = `rotate(${angle + 90}deg)`;
+    if (sheenRef.current) {
+      sheenRef.current.style.transform = `rotate(${angle + 90}deg)`;
+    }
 
-    if (ENABLE_WEBGL_VINYL) {
+    if (webglActive && shaderReady) {
       const x = (latestMouse.x - rect.left) / Math.max(rect.width, 1);
       const y = (latestMouse.y - rect.top) / Math.max(rect.height, 1);
       shaderRef.current?.setMouse(x, y);
     }
-  }, []);
+  }, [webglActive, shaderReady]);
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!sheenRef.current || document.documentElement.dataset.quality === "eco") return;
-    latestMouseRef.current = { x: e.clientX, y: e.clientY };
-    if (mouseFrameRef.current === null) {
-      mouseFrameRef.current = window.requestAnimationFrame(flushMouseSheen);
-    }
-  }, [flushMouseSheen]);
+  const handleMouseMove = useCallback(
+    (e: MouseEvent) => {
+      if (document.documentElement.dataset.quality === "eco") return;
+      latestMouseRef.current = { x: e.clientX, y: e.clientY };
+      if (mouseFrameRef.current === null) {
+        mouseFrameRef.current = window.requestAnimationFrame(flushMouseSheen);
+      }
+    },
+    [flushMouseSheen],
+  );
 
   useEffect(() => {
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
@@ -100,38 +139,40 @@ export function VinylRecord({
     };
   }, [handleMouseMove]);
 
-  // Empty app state uses a brand wordmark; artwork-missing tracks use first letter.
   const fallbackLabel = trackTitle
     ? trackTitle.charAt(0).toUpperCase()
     : "VINYLDECK";
   const isEmptyLabel = !trackTitle;
+  const usingPbr = webglActive && shaderReady;
 
   return (
     <div
       ref={wrapperRef}
-      className={`vinyl-wrapper${isPlaying && vinylWobble ? " vinyl-wrapper--playing" : ""}${ENABLE_WEBGL_VINYL && shaderReady ? " vinyl-wrapper--shader-ready" : " vinyl-wrapper--css-renderer"}`}
-      style={{ "--vinyl-size": `${size}px` } as CSSProperties}
-      data-renderer={ENABLE_WEBGL_VINYL && shaderReady ? "webgl" : "css"}
+      className={`vinyl-wrapper${isPlaying && vinylWobble ? " vinyl-wrapper--playing" : ""}${usingPbr ? " vinyl-wrapper--shader-ready" : " vinyl-wrapper--css-renderer"}`}
+      style={
+        {
+          "--vinyl-size": `${size}px`,
+          "--vinyl-wobble-scale": wobbleStyle.scale.toFixed(2),
+          "--vinyl-wobble-duration": `${wobbleStyle.durationSec.toFixed(2)}s`,
+        } as CSSProperties
+      }
+      data-renderer={usingPbr ? "webgl" : "css"}
     >
-      {/* Layer 0: Glow bloom — behind everything */}
       <div className={`vinyl-glow${isPlaying ? " playing" : ""}`} />
-
-      {/* Layers 1–2: Fixed light-source reflection overlays outside the rotating disc. */}
       <div className="vinyl-counter-a" />
       <div className="vinyl-counter-b" />
 
-      {/* Layer 3: The disc — rotation applied via RAF on id="vinyl-disc" */}
       <div
         className="vinyl-disc"
         id="vinyl-disc"
         aria-label={`Vinyl record${isPlaying ? " spinning" : " paused"}`}
       >
-        {/* DORMANT EXPERIMENT: WebGL vinyl renderer mount, gated hard-OFF above. */}
-        {ENABLE_WEBGL_VINYL && (
-          <VinylShaderCanvas
+        {webglActive && (
+          <VinylPbrCanvas
             ref={shaderRef}
             artworkDataUrl={artworkDataUrl}
             size={size}
+            isPlaying={isPlaying}
             onReadyChange={setShaderReady}
           />
         )}

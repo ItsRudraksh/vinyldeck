@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ART_AMBIENT_MODE,
+  AMBIENT_MODE_IDS,
+  AMBIENT_MODE_LABELS,
   THEME_IDS,
   THEME_LABELS,
   applyVisualMode,
   resetAmbientColors,
 } from "../../lib/themes/applier";
-import type { ThemeId } from "../../lib/themes/applier";
+import type { AmbientModeId, ThemeId } from "../../lib/themes/applier";
+import { fetchGpuProfile, type GpuProfile } from "../../lib/gpu";
 import {
   LYRICS_FONT_FAMILIES,
   LYRICS_FONT_FAMILY_META,
@@ -21,8 +23,8 @@ import {
 } from "../../lib/lyrics/types";
 import { selectSettings, useVinylDeckStore } from "../../lib/playback/store";
 import { commitSettings } from "../../lib/settings";
-import { RENDER_QUALITIES, VINYL_PRESSINGS } from "../../lib/settings/types";
-import type { RenderQuality, VinylPressing } from "../../lib/settings/types";
+import { GPU_PREFERENCES, RENDER_QUALITIES, VINYL_PRESSINGS } from "../../lib/settings/types";
+import type { GpuPreference, RenderQuality, VinylPressing } from "../../lib/settings/types";
 import { setNativeAlwaysOnTop, setNativeWindowMode } from "../../lib/window";
 import type { WindowMode } from "../../lib/window/types";
 import "./Settings.css";
@@ -65,12 +67,17 @@ const VINYL_PRESSING_LABELS: Record<VinylPressing, string> = {
   black: "Classic Black",
   clear: "Clear",
   smoke: "Smoke",
-  marble: "Marble",
+  marble: "Veined Marble",
   splatter: "Splatter",
   split: "Split",
   core: "Core",
   galaxy: "Galaxy",
   pinwheel: "Pinwheel",
+  liquid: "Liquid-Filled",
+  dubplate: "Brushed Dubplate",
+  ceramic: "Stoneware Ceramic",
+  frosted: "Frosted Glass",
+  cdr: "Holographic CD-R",
 };
 
 const VINYL_PRESSING_SWATCH_LABELS: Record<VinylPressing, string> = {
@@ -84,6 +91,25 @@ const VINYL_PRESSING_SWATCH_LABELS: Record<VinylPressing, string> = {
   core: "Core",
   galaxy: "Galaxy",
   pinwheel: "Pinwheel",
+  liquid: "Liquid",
+  dubplate: "Dubplate",
+  ceramic: "Ceramic",
+  frosted: "Frosted",
+  cdr: "CD-R",
+};
+
+const AMBIENT_MODE_NOTES: Record<AmbientModeId, string> = {
+  off: "Pure matte room",
+  kawarp: "Domain-warped fluid",
+  caustics: "Refractive prism webs",
+  shafts: "Volumetric studio rays",
+  beam: "Feathered light wash",
+};
+
+const GPU_PREFERENCE_LABELS: Record<GpuPreference, string> = {
+  auto: "Auto (Prefer dGPU)",
+  dgpu: "Force Discrete GPU",
+  igpu: "Power Saver (iGPU)",
 };
 
 const RENDER_QUALITY_LABELS: Record<RenderQuality, string> = {
@@ -102,7 +128,19 @@ const MINI_SURFACE_OPTIONS: Array<{ value: MiniSurfaceMode; label: string }> = [
 
 export function Settings({ open, onClose }: SettingsProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("LOOK");
+  const [gpuProfile, setGpuProfile] = useState<GpuProfile | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void fetchGpuProfile().then((profile) => {
+      if (active) setGpuProfile(profile);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
   const settings = useVinylDeckStore(selectSettings);
   const currentTheme = useVinylDeckStore((s) => s.theme);
   const ambientMode = useVinylDeckStore((s) => s.ambientMode);
@@ -134,8 +172,7 @@ export function Settings({ open, onClose }: SettingsProps) {
     updateBackendSettings({ theme });
   }
 
-  function handleArtAmbientToggle() {
-    const nextMode = ambientMode === "off" ? ART_AMBIENT_MODE : "off";
+  function handleAmbientModeSelect(nextMode: AmbientModeId) {
     if (nextMode === "off") resetAmbientColors();
     updateBackendSettings({
       ambientMode: nextMode,
@@ -287,18 +324,49 @@ export function Settings({ open, onClose }: SettingsProps) {
 
                   <div className="settings-look__section">
                     <div className="settings-look__header">
-                      <h3>Art Ambient</h3>
+                      <h3>Living Background</h3>
                       <p>
-                        Small album-colour glow using the same palette as the
-                        vinyl pressing.
+                        GPU procedural backdrop driven by album palette and live audio. Shortcut: A / Shift+A.
                       </p>
                     </div>
-                    <div className="settings-toggle-list settings-toggle-list--compact">
+                    <div
+                      className="settings-ambient-grid"
+                      role="radiogroup"
+                      aria-label="Procedural background mode"
+                    >
+                      {AMBIENT_MODE_IDS.map((modeId) => {
+                        const active = ambientMode === modeId;
+                        return (
+                          <button
+                            key={modeId}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            className={`settings-theme-card settings-window-mode-card${active ? " settings-theme-card--active" : ""}`}
+                            onClick={() => handleAmbientModeSelect(modeId)}
+                          >
+                            <span className="settings-theme-card__copy">
+                              <span className="settings-theme-card__name">
+                                {AMBIENT_MODE_LABELS[modeId]}
+                              </span>
+                              <span className="settings-theme-card__note">
+                                {AMBIENT_MODE_NOTES[modeId]}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="settings-toggle-list settings-toggle-list--compact" style={{ marginTop: "12px" }}>
                       <SettingsToggle
-                        label="Art Ambient"
-                        description="Subtle primary, secondary, and accent glows behind the record. Shortcut: A."
-                        checked={ambientMode !== "off"}
-                        onToggle={handleArtAmbientToggle}
+                        label="Audio-Reactive Engine"
+                        description="Real-time WASAPI loopback FFT drives PBR lighting, procedural backgrounds, and kinetic typography."
+                        checked={settings.audioReactive}
+                        onToggle={() =>
+                          updateBackendSettings({
+                            audioReactive: !settings.audioReactive,
+                          })
+                        }
                       />
                     </div>
                   </div>
@@ -452,7 +520,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                       role="group"
                       aria-label="Lyrics layout"
                     >
-                      {(["split", "strip"] as const).map((layoutMode) => {
+                      {(["split", "strip", "kinetic"] as const).map((layoutMode) => {
                         const active = settings.lyricsLayout === layoutMode;
                         return (
                           <button
@@ -470,12 +538,16 @@ export function Settings({ open, onClose }: SettingsProps) {
                               <span className="settings-theme-card__name">
                                 {layoutMode === "split"
                                   ? "Split View"
-                                  : "Compact Strip"}
+                                  : layoutMode === "strip"
+                                    ? "Compact Strip"
+                                    : "Kinetic Poster"}
                               </span>
                               <span className="settings-theme-card__note">
                                 {layoutMode === "split"
                                   ? "Vinyl beside lyrics"
-                                  : "3-line focus below disc"}
+                                  : layoutMode === "strip"
+                                    ? "3-line focus below disc"
+                                    : "Motion poster + echo"}
                               </span>
                             </span>
                           </button>
@@ -779,7 +851,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                   <div className="settings-display__switch-grid">
                     <SettingsToggle
                       label="Lock Mini"
-                      description="Prevent dragging or resizing the mini player."
+                      description="Prevent dragging or resizing the mini player. Shortcut: L."
                       checked={settings.miniLocked}
                       onToggle={() =>
                         updateBackendSettings({
@@ -789,11 +861,36 @@ export function Settings({ open, onClose }: SettingsProps) {
                     />
                     <SettingsToggle
                       label="Snap to edges"
-                      description="Dock near an edge or corner of the screen."
+                      description="Dock near an edge or corner of the screen. Shortcut: G."
                       checked={settings.miniSnap}
                       onToggle={() =>
                         updateBackendSettings({
                           miniSnap: !settings.miniSnap,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="settings-select-row">
+                    <span className="settings-toggle-row__copy">
+                      <span className="settings-toggle-row__label">
+                        GPU Acceleration
+                      </span>
+                      <span className="settings-toggle-row__description">
+                        {gpuProfile
+                          ? `${gpuProfile.discreteGpuName ?? gpuProfile.integratedGpuName ?? "System GPU"}${gpuProfile.hasDiscreteGpu ? " · Switchable dGPU detected" : ""}${gpuProfile.webviewDgpuForced ? " (dGPU forced)" : ""}. Applies on restart.`
+                          : "Choose discrete GPU or integrated power-saver mode (applies on restart)."}
+                      </span>
+                    </span>
+                    <SettingsSelect
+                      ariaLabel="GPU acceleration"
+                      value={settings.gpuPreference}
+                      options={GPU_PREFERENCES.map((pref) => ({
+                        value: pref,
+                        label: GPU_PREFERENCE_LABELS[pref],
+                      }))}
+                      onChange={(nextPref) =>
+                        updateBackendSettings({
+                          gpuPreference: nextPref as GpuPreference,
                         })
                       }
                     />
@@ -851,13 +948,13 @@ export function Settings({ open, onClose }: SettingsProps) {
                     aria-label="App details"
                   >
                     <span>Version</span>
-                    <strong>2.3.2</strong>
+                    <strong>2.4.0</strong>
                     <span>Playback</span>
                     <strong>System media</strong>
                     <span>Windows</span>
                     <strong>Main, fullscreen, mini</strong>
                     <span>Visuals</span>
-                    <strong>Noir, Glass, Art Ambient</strong>
+                    <strong>WebGL2 PBR, Kinetic Type, Persistent Acrylic</strong>
                   </div>
                   <div className="settings-about__qa">
                     <SettingsToggle

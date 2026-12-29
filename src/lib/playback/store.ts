@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import type { PlaybackState, PlaybackSource } from "./types";
+import { ART_AMBIENT_MODE, normalizeAmbientMode } from "../themes/applier";
 import type { AmbientModeId, ThemeId } from "../themes/applier";
 import { DEFAULT_SETTINGS } from "../settings/types";
 import type { PersistedSettings } from "../settings/types";
@@ -69,9 +70,9 @@ export const useVinylDeckStore = create<VinylDeckStore>()(
     playback: EMPTY_PLAYBACK,
     lastKnownPosition: 0,
     lastSyncTime: Date.now(),
-    theme: "noir",
-    ambientMode: "off",
-    artAmbient: false,
+    theme: DEFAULT_SETTINGS.theme,
+    ambientMode: DEFAULT_SETTINGS.ambientMode,
+    artAmbient: DEFAULT_SETTINGS.artAmbient,
     settings: DEFAULT_SETTINGS,
     source: null,
     sourceUnsubscribe: null,
@@ -144,7 +145,6 @@ export const useVinylDeckStore = create<VinylDeckStore>()(
         state.album !== current.playback.album ||
         state.sourceId !== current.playback.sourceId;
 
-      // Never wipe cover art to null on same-track play/pause/seek events
       const nextPlayback =
         !trackChanged &&
         !state.artworkDataUrl &&
@@ -233,9 +233,9 @@ export const useVinylDeckStore = create<VinylDeckStore>()(
       set((state) => {
         const nextSettings = { ...state.settings, ...partial };
         if (partial.artAmbient !== undefined && partial.ambientMode === undefined) {
-          nextSettings.ambientMode = partial.artAmbient ? "beam" : "off";
+          nextSettings.ambientMode = partial.artAmbient ? ART_AMBIENT_MODE : "off";
         }
-        nextSettings.ambientMode = nextSettings.ambientMode === "off" ? "off" : "beam";
+        nextSettings.ambientMode = normalizeAmbientMode(nextSettings.ambientMode);
         nextSettings.artAmbient = nextSettings.ambientMode !== "off";
 
         return {

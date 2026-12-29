@@ -1,13 +1,13 @@
+mod backdrop;
 mod placement;
 
 use std::str::FromStr;
 
-use tauri::{
-    window::{Effect, EffectsBuilder},
-    AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::settings::{PersistedSettings, SettingsState};
+
+pub(crate) use backdrop::BackdropState;
 
 pub(crate) const MAIN_LABEL: &str = "main";
 pub(crate) const MINI_LABEL: &str = "mini";
@@ -80,6 +80,7 @@ fn show_main(app: &AppHandle) -> Result<(), String> {
     main.set_focus().map_err(|error| error.to_string())?;
 
     if let Some(mini) = app.get_webview_window(MINI_LABEL) {
+        backdrop::release_backdrop(&app.state::<BackdropState>(), MINI_LABEL);
         mini.destroy().map_err(|error| error.to_string())?;
     }
 
@@ -99,6 +100,7 @@ fn show_fullscreen(app: &AppHandle) -> Result<(), String> {
     main.set_focus().map_err(|error| error.to_string())?;
 
     if let Some(mini) = app.get_webview_window(MINI_LABEL) {
+        backdrop::release_backdrop(&app.state::<BackdropState>(), MINI_LABEL);
         mini.destroy().map_err(|error| error.to_string())?;
     }
 
@@ -110,7 +112,7 @@ async fn show_mini(app: &AppHandle) -> Result<(), String> {
         Some(window) => window,
         None => {
             let settings = app.state::<SettingsState>().snapshot();
-            let mut builder =
+            let builder =
                 WebviewWindowBuilder::new(app, MINI_LABEL, WebviewUrl::App("index.html".into()))
                     .title("VinylDeck Mini")
                     .visible(false)
@@ -123,15 +125,27 @@ async fn show_mini(app: &AppHandle) -> Result<(), String> {
                     .shadow(!settings.mini_widget)
                     .always_on_top(true)
                     .skip_taskbar(true);
-            if uses_acrylic(&settings) {
-                builder = builder.effects(EffectsBuilder::new().effect(Effect::Acrylic).build());
-            }
             let window = builder.build().map_err(|e| e.to_string())?;
+
+            if uses_acrylic(&settings) {
+                let backdrop_state = app.state::<BackdropState>();
+                if let Err(error) =
+                    backdrop::sync_persistent_acrylic(&window, &backdrop_state, true)
+                {
+                    eprintln!("[VinylDeck window] could not enable persistent Acrylic: {error}");
+                }
+            }
+
             if let Err(error) = placement::initialize(&window).await {
                 eprintln!("[VinylDeck window] could not initialize Mini placement: {error}");
             }
             // Preferences can change while WebView2 creates the window.
-            sync_mini_preferences(&window, &app.state::<SettingsState>().snapshot(), &settings);
+            sync_mini_preferences(
+                app,
+                &window,
+                &app.state::<SettingsState>().snapshot(),
+                &settings,
+            );
             window
         }
     };
@@ -148,6 +162,7 @@ fn uses_acrylic(settings: &PersistedSettings) -> bool {
 }
 
 pub(crate) fn sync_mini_preferences(
+    app: &AppHandle,
     window: &WebviewWindow,
     next: &PersistedSettings,
     previous: &PersistedSettings,
@@ -158,9 +173,10 @@ pub(crate) fn sync_mini_preferences(
         }
     }
     if uses_acrylic(next) != uses_acrylic(previous) {
-        let effect =
-            uses_acrylic(next).then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
-        if let Err(error) = window.set_effects(effect) {
+        let backdrop_state = app.state::<BackdropState>();
+        if let Err(error) =
+            backdrop::sync_persistent_acrylic(window, &backdrop_state, uses_acrylic(next))
+        {
             eprintln!("[VinylDeck window] could not update Mini acrylic: {error}");
         }
     }

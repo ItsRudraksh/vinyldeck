@@ -1,6 +1,6 @@
 [package]
 name = "vinyldeck"
-version = "2.3.2"
+version = "2.4.0"
 description = "A cinematic vinyl experience for everything playing on your computer."
 authors = ["VinylDeck"]
 edition = "2021"
@@ -11,6 +11,11 @@ edition = "2021"
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "vinyldeck_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+default = []
+# Optional pure-Rust wgpu Liquid Glass HUD experiment via MasterKPG/rust-glass.
+rust-glass-hud = ["dep:rust-glass"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -25,18 +30,30 @@ base64 = "0.22"
 anyhow = "1"
 tauri-plugin-autostart = "2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+realfft = "3.4"
+rust-glass = { version = "0.5", optional = true }
 
-# Windows-specific WinRT bindings for SMTC
+# Windows-specific WinRT, DWM, DXGI, DirectComposition, and WASAPI loopback bindings
 [target.'cfg(windows)'.dependencies]
+wasapi = "0.16"
 windows = { version = "0.56", features = [
   "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Dxgi",
+  "Win32_System_Com",
+  "Win32_System_WinRT",
+  "Win32_System_WinRT_Composition",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
-  "Media_Control",
-  "Storage_Streams",
   "Foundation",
   "Foundation_Collections",
+  "Foundation_Numerics",
   "Graphics_Imaging",
   "Media",
+  "Media_Control",
   "Media_MediaProperties",
+  "Storage_Streams",
+  "System",
+  "UI_Composition",
+  "UI_Composition_Desktop",
 ] }

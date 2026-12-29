@@ -2573,3 +2573,64 @@
     height: 40px;
   }
 }
+
+
+/* ============================================================
+   v2.4 Physical Material Swatches & Procedural Ambient Grid
+   ============================================================ */
+.settings-ambient-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+}
+
+.settings-pressing-swatch--liquid {
+  background:
+    radial-gradient(circle at 36% 32%, rgba(255, 255, 255, 0.72) 0 8%, transparent 16%),
+    radial-gradient(circle at 68% 66%, rgba(120, 235, 255, 0.55) 0 12%, transparent 24%),
+    conic-gradient(from 40deg, #0ea5e9, #38bdf8, #818cf8, #06b6d4, #0ea5e9);
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.48);
+}
+
+.settings-pressing-swatch--dubplate {
+  background:
+    conic-gradient(
+      from 20deg,
+      #7c828c 0deg,
+      #e2e8f0 48deg,
+      #525864 115deg,
+      #cbd5e1 180deg,
+      #64748b 245deg,
+      #f1f5f9 310deg,
+      #7c828c 360deg
+    );
+}
+
+.settings-pressing-swatch--ceramic {
+  background:
+    radial-gradient(circle at 30% 30%, #e7dfd1 0%, #c6b8a2 58%, #8f7e69 100%);
+  box-shadow: inset 0 0 6px rgba(45, 35, 24, 0.45);
+}
+
+.settings-pressing-swatch--frosted {
+  background:
+    radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.92), rgba(210, 232, 255, 0.52) 55%, rgba(160, 196, 235, 0.36) 100%);
+  box-shadow:
+    inset 1px 1px 2px rgba(255, 255, 255, 0.9),
+    inset -1px -1px 2px rgba(120, 200, 255, 0.65);
+}
+
+.settings-pressing-swatch--cdr {
+  background:
+    conic-gradient(
+      from 0deg,
+      #ff5e7e,
+      #ffb84d,
+      #d4ff4d,
+      #4dffb8,
+      #4dc3ff,
+      #a64dff,
+      #ff5e7e
+    );
+  box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.55);
+}

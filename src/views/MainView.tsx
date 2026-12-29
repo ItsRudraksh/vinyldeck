@@ -590,7 +590,7 @@ export function MainView() {
       return clampScale(fit, 0.28, 1.06);
     }
 
-    if (lyricsLayout === "split") {
+    if (lyricsLayout === "split" || lyricsLayout === "kinetic") {
       if (isStackedSplit) {
         const padV = isShort ? 24 : isCompact ? 36 : 50;
         const gap = Math.min(18, Math.max(10, vh * 0.018));
@@ -694,7 +694,7 @@ export function MainView() {
   const stageClass = [
     "main-stage",
     effectiveShowLyrics ? `main-stage--${lyricsLayout}` : "main-stage--pure",
-    effectiveShowLyrics && lyricsLayout === "split" && settings.lyricsSide === "left"
+    effectiveShowLyrics && (lyricsLayout === "split" || lyricsLayout === "kinetic") && settings.lyricsSide === "left"
       ? "main-stage--split-left"
       : "",
     isIdle ? "main-stage--idle" : "",

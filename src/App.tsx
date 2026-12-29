@@ -1,8 +1,14 @@
 // src/App.tsx
-// Root component. Hydrates backend-approved settings, attaches the runtime
-// playback source, and routes the current window to MainView or MiniView.
+// Root component. Hydrates backend-approved settings, starts the real-time
+// WASAPI audio reactor, attaches the runtime playback source, and routes the
+// current window to MainView or MiniView.
 
 import { Suspense, lazy, useEffect, useState } from "react";
+import {
+  setAudioReactiveEnabled,
+  startAudioReactor,
+  stopAudioReactor,
+} from "./lib/audio/audioReactor";
 import { createPlaybackSource } from "./lib/playback/sourceFactory";
 import { useVinylDeckStore } from "./lib/playback/store";
 import {
@@ -40,6 +46,7 @@ function App() {
     function applySettings(settings: Awaited<ReturnType<typeof loadSettings>>) {
       const safeSettings = sanitizeSettingsForTheme(settings);
       useVinylDeckStore.getState().hydrateSettings(safeSettings);
+      setAudioReactiveEnabled(safeSettings.audioReactive);
       applyVisualMode(safeSettings.theme, safeSettings.ambientMode);
       if (safeSettings.ambientMode === "off") resetAmbientColors();
       return safeSettings;
@@ -54,6 +61,7 @@ function App() {
 
       const settings = applySettings(loadedSettings);
       setRenderMode(currentRenderMode);
+      void startAudioReactor();
 
       unsubscribeSettings = await subscribeToSettingsChanges((nextSettings) => {
         applySettings(nextSettings);
@@ -80,6 +88,7 @@ function App() {
     return () => {
       cancelled = true;
       unsubscribeSettings();
+      void stopAudioReactor();
       clearSource(source);
     };
     // setSource/clearSource are stable (Zustand actions, never change)
@@ -97,6 +106,5 @@ function App() {
     </>
   );
 }
-
 
 export default App;

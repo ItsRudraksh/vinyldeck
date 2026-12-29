@@ -9,19 +9,63 @@ import {
   toOklab,
 } from "./color";
 import type { Oklab, RgbColor } from "./color";
+import { getPhysicalDiscProfile } from "./materialPhysics";
+import type { PhysicalDiscProfile } from "./materialPhysics";
 
 export { buildPalette, createFallbackPalette } from "./artworkPalette";
 export { clamp, colorFromRgb } from "./color";
+export { getPhysicalDiscProfile } from "./materialPhysics";
 export type { ArtworkPalette } from "./artworkPalette";
 export type { RgbColor } from "./color";
+export type { DiscMaterialClass, PhysicalDiscProfile } from "./materialPhysics";
 
-export type VinylPressingType = "solid" | "marble" | "splatter" | "translucent" | "dual-tone" | "smoke" | "audiophile-black";
+export type VinylPressingType =
+  | "solid"
+  | "marble"
+  | "splatter"
+  | "translucent"
+  | "dual-tone"
+  | "smoke"
+  | "audiophile-black"
+  | "liquid"
+  | "dubplate"
+  | "ceramic"
+  | "frosted"
+  | "cdr";
 
 export type VinylPressingRecipe =
-  | "opaque-solid" | "clear-tint" | "smoke-clear" | "marble-blend" | "splatter"
-  | "color-in-color" | "merge" | "galaxy" | "audiophile-black" | "pinwheel";
+  | "opaque-solid"
+  | "clear-tint"
+  | "smoke-clear"
+  | "marble-blend"
+  | "splatter"
+  | "color-in-color"
+  | "merge"
+  | "galaxy"
+  | "audiophile-black"
+  | "pinwheel"
+  | "liquid-filled"
+  | "brushed-dubplate"
+  | "stoneware-ceramic"
+  | "frosted-glass"
+  | "holographic-cdr";
 
-export type VinylPressingMode = "auto" | "black" | "clear" | "smoke" | "marble" | "splatter" | "split" | "core" | "galaxy" | "pinwheel";
+export type VinylPressingMode =
+  | "auto"
+  | "black"
+  | "clear"
+  | "smoke"
+  | "marble"
+  | "splatter"
+  | "split"
+  | "core"
+  | "galaxy"
+  | "pinwheel"
+  | "liquid"
+  | "dubplate"
+  | "ceramic"
+  | "frosted"
+  | "cdr";
 
 export interface VinylShaderMaterial {
   recipeId: number;
@@ -52,6 +96,7 @@ export interface VinylPressing {
     edge: RgbColor;
   };
   material: VinylShaderMaterial;
+  physics: PhysicalDiscProfile;
   cssVars: Record<string, string>;
 }
 
@@ -59,14 +104,22 @@ const RECIPE_INFO = {
   "opaque-solid": { type: "solid", label: "Solid Color", shaderId: 0 },
   "clear-tint": { type: "translucent", label: "Clear Tint", shaderId: 1 },
   "smoke-clear": { type: "smoke", label: "Smoke", shaderId: 2 },
-  "marble-blend": { type: "marble", label: "Marble", shaderId: 3 },
+  "marble-blend": { type: "marble", label: "Veined Marble", shaderId: 3 },
   "splatter": { type: "splatter", label: "Splatter", shaderId: 4 },
   "color-in-color": { type: "translucent", label: "Color in Color", shaderId: 5 },
   "merge": { type: "dual-tone", label: "Split", shaderId: 6 },
   "galaxy": { type: "smoke", label: "Galaxy", shaderId: 7 },
   "audiophile-black": { type: "audiophile-black", label: "Classic Black", shaderId: 8 },
   "pinwheel": { type: "dual-tone", label: "Pinwheel", shaderId: 6 },
-} as const satisfies Record<VinylPressingRecipe, { type: VinylPressingType; label: string; shaderId: number }>;
+  "liquid-filled": { type: "liquid", label: "Liquid-Filled", shaderId: 9 },
+  "brushed-dubplate": { type: "dubplate", label: "Brushed Dubplate", shaderId: 10 },
+  "stoneware-ceramic": { type: "ceramic", label: "Stoneware Ceramic", shaderId: 11 },
+  "frosted-glass": { type: "frosted", label: "Frosted Glass", shaderId: 12 },
+  "holographic-cdr": { type: "cdr", label: "Holographic CD-R", shaderId: 13 },
+} as const satisfies Record<
+  VinylPressingRecipe,
+  { type: VinylPressingType; label: string; shaderId: number }
+>;
 
 const MODE_RECIPE = {
   black: "audiophile-black",
@@ -78,19 +131,73 @@ const MODE_RECIPE = {
   core: "color-in-color",
   galaxy: "galaxy",
   pinwheel: "pinwheel",
+  liquid: "liquid-filled",
+  dubplate: "brushed-dubplate",
+  ceramic: "stoneware-ceramic",
+  frosted: "frosted-glass",
+  cdr: "holographic-cdr",
 } as const satisfies Record<Exclude<VinylPressingMode, "auto">, VinylPressingRecipe>;
 
 type RecipePool = readonly [VinylPressingRecipe, number][];
 
 const RECIPE_POOLS = {
-  darkNeutral: [["audiophile-black", 45], ["smoke-clear", 34], ["galaxy", 21]],
-  lightNeutral: [["clear-tint", 42], ["opaque-solid", 34], ["marble-blend", 24]],
-  grayNeutral: [["smoke-clear", 36], ["marble-blend", 28], ["merge", 20], ["splatter", 16]],
-  darkHue: [["smoke-clear", 31], ["galaxy", 25], ["opaque-solid", 24], ["color-in-color", 20]],
-  singleHue: [["opaque-solid", 35], ["clear-tint", 29], ["marble-blend", 21], ["color-in-color", 15]],
-  highContrast: [["splatter", 32], ["color-in-color", 25], ["marble-blend", 22], ["merge", 21]],
-  twoHue: [["merge", 27], ["marble-blend", 22], ["color-in-color", 21], ["splatter", 16], ["pinwheel", 14]],
-  manyHue: [["pinwheel", 27], ["galaxy", 22], ["splatter", 20], ["merge", 16], ["marble-blend", 15]],
+  darkNeutral: [
+    ["audiophile-black", 32],
+    ["brushed-dubplate", 24],
+    ["smoke-clear", 22],
+    ["galaxy", 12],
+    ["stoneware-ceramic", 10],
+  ],
+  lightNeutral: [
+    ["marble-blend", 30],
+    ["frosted-glass", 26],
+    ["stoneware-ceramic", 22],
+    ["clear-tint", 22],
+  ],
+  grayNeutral: [
+    ["brushed-dubplate", 26],
+    ["marble-blend", 24],
+    ["stoneware-ceramic", 20],
+    ["smoke-clear", 16],
+    ["holographic-cdr", 14],
+  ],
+  darkHue: [
+    ["liquid-filled", 24],
+    ["smoke-clear", 22],
+    ["galaxy", 20],
+    ["marble-blend", 18],
+    ["color-in-color", 16],
+  ],
+  singleHue: [
+    ["liquid-filled", 22],
+    ["frosted-glass", 20],
+    ["opaque-solid", 20],
+    ["marble-blend", 20],
+    ["stoneware-ceramic", 18],
+  ],
+  highContrast: [
+    ["liquid-filled", 24],
+    ["splatter", 22],
+    ["marble-blend", 20],
+    ["holographic-cdr", 18],
+    ["merge", 16],
+  ],
+  twoHue: [
+    ["liquid-filled", 22],
+    ["marble-blend", 20],
+    ["merge", 18],
+    ["frosted-glass", 16],
+    ["splatter", 12],
+    ["pinwheel", 12],
+  ],
+  manyHue: [
+    ["liquid-filled", 22],
+    ["holographic-cdr", 20],
+    ["pinwheel", 18],
+    ["galaxy", 16],
+    ["splatter", 12],
+    ["marble-blend", 12],
+  ],
 } as const satisfies Record<string, RecipePool>;
 
 const BLACK_PIGMENT = { l: 0.19, a: 0, b: 0 };
@@ -103,11 +210,15 @@ export function deriveVinylPressing(
 ): VinylPressing {
   const seed = seedInput.trim().normalize("NFC").toLowerCase() || "vinyldeck:unknown-record";
   const seedHash = hashString(seed);
-  const recipe = mode === "auto"
-    ? palette ? chooseRecipe(palette, seededUnit(seedHash)) : "audiophile-black"
-    : MODE_RECIPE[mode];
+  const recipe =
+    mode === "auto"
+      ? palette
+        ? chooseRecipe(palette, seededUnit(seedHash))
+        : "audiophile-black"
+      : MODE_RECIPE[mode];
   const { type, label, shaderId } = RECIPE_INFO[recipe];
   const material = shaderMaterial(recipe, shaderId, seedHash);
+  const physics = getPhysicalDiscProfile(recipe);
   const pigments = preparePigments(palette ?? createFallbackPalette(), recipe);
   const colors = {
     primary: oklabToRgb(pigments.primary),
@@ -126,6 +237,7 @@ export function deriveVinylPressing(
     seedHash,
     colors,
     material,
+    physics,
     cssVars: pressingCssVars(colors, recipe, material, seedHash),
   };
 }
@@ -134,8 +246,12 @@ function chooseRecipe(palette: ArtworkPalette, roll: number): VinylPressingRecip
   const { lightness, contrast, chromaCoverage, hueFamilies } = palette.characteristics;
   let pool: RecipePool;
   if (chromaCoverage < 0.12) {
-    pool = lightness < 0.36 ? RECIPE_POOLS.darkNeutral
-      : lightness > 0.77 ? RECIPE_POOLS.lightNeutral : RECIPE_POOLS.grayNeutral;
+    pool =
+      lightness < 0.36
+        ? RECIPE_POOLS.darkNeutral
+        : lightness > 0.77
+          ? RECIPE_POOLS.lightNeutral
+          : RECIPE_POOLS.grayNeutral;
   } else if (hueFamilies >= 3 && chromaCoverage > 0.36) {
     pool = RECIPE_POOLS.manyHue;
   } else if (hueFamilies >= 2) {
@@ -154,7 +270,10 @@ function chooseRecipe(palette: ArtworkPalette, roll: number): VinylPressingRecip
   return pool[0][0];
 }
 
-function preparePigments(palette: ArtworkPalette, recipe: VinylPressingRecipe): {
+function preparePigments(
+  palette: ArtworkPalette,
+  recipe: VinylPressingRecipe,
+): {
   primary: Oklab;
   secondary: Oklab;
   accent: Oklab;
@@ -167,50 +286,110 @@ function preparePigments(palette: ArtworkPalette, recipe: VinylPressingRecipe): 
   const second = toOklab(palette.secondary);
   const third = toOklab(palette.accent);
   const neutral = palette.characteristics.chromaCoverage < 0.12;
-  const clear = recipe === "clear-tint" || recipe === "color-in-color";
-  const dark = recipe === "galaxy" || recipe === "smoke-clear";
-  const primary = pigment(base, clear ? 0.46 : 0.34, dark ? 0.64 : 0.93, clear ? 0.09 : 0.025, neutral ? 0.5 : 1.08);
-  const secondarySource = perceptualDistanceSquared(base, second) < 0.095 ** 2
-    ? { ...base, l: base.l > 0.7 ? base.l - 0.27 : base.l + 0.29 }
-    : second;
+  const clear =
+    recipe === "clear-tint" ||
+    recipe === "color-in-color" ||
+    recipe === "frosted-glass" ||
+    recipe === "liquid-filled";
+  const dark = recipe === "galaxy" || recipe === "smoke-clear" || recipe === "brushed-dubplate";
+  const primary = pigment(
+    base,
+    clear ? 0.46 : 0.34,
+    dark ? 0.64 : 0.93,
+    clear ? 0.09 : 0.025,
+    neutral ? 0.5 : 1.08,
+  );
+  const secondarySource =
+    perceptualDistanceSquared(base, second) < 0.095 ** 2
+      ? { ...base, l: base.l > 0.7 ? base.l - 0.27 : base.l + 0.29 }
+      : second;
   let secondary = pigment(secondarySource, 0.29, 0.94, 0.04, neutral ? 0.55 : 1.06);
   if (perceptualDistanceSquared(primary, secondary) < 0.14 ** 2) {
     secondary = { ...secondary, l: primary.l > 0.69 ? primary.l - 0.23 : primary.l + 0.23 };
   }
-  const accentSource = Math.min(perceptualDistanceSquared(base, third), perceptualDistanceSquared(second, third)) < 0.092 ** 2
-    ? { ...secondary, l: secondary.l > 0.73 ? secondary.l - 0.25 : secondary.l + 0.22 }
-    : third;
+  const accentSource =
+    Math.min(
+      perceptualDistanceSquared(base, third),
+      perceptualDistanceSquared(second, third),
+    ) <
+    0.092 ** 2
+      ? { ...secondary, l: secondary.l > 0.73 ? secondary.l - 0.25 : secondary.l + 0.22 }
+      : third;
   const accent = pigment(accentSource, 0.38, 0.96, 0.04, neutral ? 0.46 : 1.15);
 
   return { primary, secondary, accent };
 }
 
-function pigment(color: Oklab, min: number, max: number, lift: number, colorStrength: number): Oklab {
+function pigment(
+  color: Oklab,
+  min: number,
+  max: number,
+  lift: number,
+  colorStrength: number,
+): Oklab {
   const scale = Math.min(colorStrength, 0.24 / Math.max(chroma(color), 0.001));
   return { l: clamp(color.l + lift, min, max), a: color.a * scale, b: color.b * scale };
 }
 
-function shaderMaterial(recipe: VinylPressingRecipe, recipeId: number, hash: number): VinylShaderMaterial {
-  const clear = recipe === "clear-tint" || recipe === "color-in-color";
+function shaderMaterial(
+  recipe: VinylPressingRecipe,
+  recipeId: number,
+  hash: number,
+): VinylShaderMaterial {
+  const clear =
+    recipe === "clear-tint" ||
+    recipe === "color-in-color" ||
+    recipe === "frosted-glass" ||
+    recipe === "liquid-filled";
   const smoke = recipe === "smoke-clear";
-  const shimmer = recipe === "galaxy" || clear;
+  const shimmer = recipe === "galaxy" || recipe === "holographic-cdr" || clear;
   const variance = seededUnit(hash ^ 0x91e10da5);
   return {
     recipeId,
-    translucency: clear ? 0.62 : smoke ? 0.44 : 0.03,
-    roughness: clear ? 0.25 : 0.38,
-    grooveIntensity: clear ? 0.8 : 0.73,
-    diffraction: shimmer ? 0.22 : 0.11,
+    translucency:
+      recipe === "frosted-glass"
+        ? 0.82
+        : recipe === "liquid-filled"
+          ? 0.72
+          : clear
+            ? 0.62
+            : smoke
+              ? 0.44
+              : 0.03,
+    roughness:
+      recipe === "stoneware-ceramic"
+        ? 0.84
+        : recipe === "liquid-filled"
+          ? 0.12
+          : clear
+            ? 0.25
+            : 0.38,
+    grooveIntensity: recipe === "holographic-cdr" ? 0.28 : clear ? 0.75 : 0.73,
+    diffraction: recipe === "holographic-cdr" ? 0.95 : shimmer ? 0.22 : 0.11,
     rimAbsorption: clear || smoke ? 0.58 : 0.37,
     textureScale: 1 + variance * 0.45,
     splatterDensity: 0.48 + variance * 0.35,
     marbleFlow: 0.44 + variance * 0.31,
     smokeDensity: 0.5 + variance * 0.24,
-    alpha: clear ? 0.66 + variance * 0.12 : smoke ? 0.77 : 1,
+    alpha:
+      recipe === "frosted-glass"
+        ? 0.78
+        : recipe === "liquid-filled"
+          ? 0.88
+          : clear
+            ? 0.66 + variance * 0.12
+            : smoke
+              ? 0.77
+              : 1,
   };
 }
 
-function pressingCssVars(colors: VinylPressing["colors"], recipe: VinylPressingRecipe, material: VinylShaderMaterial, hash: number): Record<string, string> {
+function pressingCssVars(
+  colors: VinylPressing["colors"],
+  recipe: VinylPressingRecipe,
+  material: VinylShaderMaterial,
+  hash: number,
+): Record<string, string> {
   const { primary, secondary, accent, deep, highlight, edge } = colors;
   const angle = Math.round(seededUnit(hash ^ 0x7f4a7c15) * 360);
   const x = 41 + Math.round(seededUnit(hash ^ 0x51ed270b) * 18);
@@ -251,11 +430,17 @@ function pigmentDeposits(hash: number, fine: boolean): string[] {
     const radius = 0.43 + seededUnit(mixed ^ 0x94d049bb) * 0.54;
     const x = 50 + Math.cos(angle) * radius * 49;
     const y = 50 + Math.sin(angle) * radius * 49;
-    const size = fine ? 0.13 + seededUnit(mixed ^ 0x7f4a7c15) * 0.44 : 0.34 + seededUnit(mixed ^ 0x7f4a7c15) ** 2 * 2.25;
+    const size = fine
+      ? 0.13 + seededUnit(mixed ^ 0x7f4a7c15) * 0.44
+      : 0.34 + seededUnit(mixed ^ 0x7f4a7c15) ** 2 * 2.25;
     const stretch = fine ? 1.1 : 1.35 + radius * 0.7;
     const wide = Math.abs(Math.cos(angle)) * (stretch - 1) + 1;
     const tall = Math.abs(Math.sin(angle)) * (stretch - 1) + 1;
-    const paint = fine ? "var(--pressing-pearl)" : index % 3 === 0 ? "var(--pressing-accent)" : "var(--pressing-secondary)";
+    const paint = fine
+      ? "var(--pressing-pearl)"
+      : index % 3 === 0
+        ? "var(--pressing-accent)"
+        : "var(--pressing-secondary)";
     return `radial-gradient(ellipse ${(size * wide).toFixed(2)}% ${(size * tall).toFixed(2)}% at ${x.toFixed(2)}% ${y.toFixed(2)}%, ${paint} 52%, transparent 100%)`;
   });
 }

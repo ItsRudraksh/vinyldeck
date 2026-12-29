@@ -945,3 +945,169 @@
   transform: none;
   box-shadow: none;
 }
+
+
+/* ============================================================
+   Kinetic Typography Engine & Variable-Font Axis Modulation
+   ============================================================ */
+.lyrics-stage {
+  --vocal-energy: 0;
+  --vocal-grad: 0;
+  --vocal-soft: 30;
+  --vocal-wdth: 100;
+  --beat-punch: 1;
+}
+
+/* Variable font presets with audio-modulated optical/grade axes (zero reflow) */
+.lyrics-stage[data-font="kinetic"] .lyrics-line--active,
+.lyrics-stage[data-font="kinetic"] .lyrics-strip__line--active,
+.lyrics-stage[data-font="kinetic"] .lyrics-kinetic__hero {
+  font-variation-settings:
+    "GRAD" var(--vocal-grad, 40),
+    "wdth" var(--vocal-wdth, 102),
+    "wght" 700;
+}
+
+.lyrics-stage[data-font="editorial"] .lyrics-line--active,
+.lyrics-stage[data-font="editorial"] .lyrics-strip__line--active,
+.lyrics-stage[data-font="editorial"] .lyrics-kinetic__hero {
+  font-variation-settings:
+    "SOFT" var(--vocal-soft, 55),
+    "WONK" 1,
+    "opsz" 72,
+    "wght" 650;
+}
+
+.lyrics-stage[data-font="wide"] .lyrics-line--active,
+.lyrics-stage[data-font="wide"] .lyrics-strip__line--active,
+.lyrics-stage[data-font="wide"] .lyrics-kinetic__hero {
+  font-variation-settings:
+    "wdth" var(--vocal-wdth, 112),
+    "wght" 700;
+}
+
+/* Complex Indic / Arabic / Thai script protection: never break ligatures or clip shirorekha */
+[data-complex-script="true"] {
+  letter-spacing: 0 !important;
+  line-height: 1.6 !important;
+  font-variant-ligatures: normal;
+  font-feature-settings: normal;
+}
+
+/* ── Kinetic Poster Mode ───────────────────────────────────── */
+.lyrics-stage--kinetic {
+  width: 100%;
+  height: min(76vh, 660px);
+  max-width: 720px;
+  justify-content: center;
+  align-items: center;
+  overflow: visible;
+}
+
+.lyrics-kinetic {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 20px 18px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.lyrics-kinetic__echo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--lyrics-font-family);
+  font-size: calc(clamp(3.6rem, 7.6vw, 6.8rem) * var(--lyrics-font-scale, 1));
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+  color: color-mix(in srgb, var(--ambient-primary, #f1efea) 18%, transparent);
+  opacity: calc(0.28 + var(--vocal-energy, 0) * 0.24);
+  filter: blur(8px);
+  transform: scale(calc(1.06 * var(--beat-punch, 1)));
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+[data-theme="glass"] .lyrics-kinetic__echo {
+  color: color-mix(in srgb, var(--ui-accent, #0070d9) 14%, transparent);
+}
+
+.lyrics-kinetic__whisper {
+  position: relative;
+  z-index: 2;
+  min-height: 1.8em;
+  max-width: 88%;
+  text-align: center;
+  font-family: var(--lyrics-font-family);
+  font-size: calc(clamp(0.96rem, 1.35vw, 1.24rem) * var(--lyrics-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--lyrics-line-past);
+  opacity: 0.42;
+  filter: blur(0.6px);
+  pointer-events: none;
+}
+
+.lyrics-kinetic__whisper--next {
+  color: var(--lyrics-line-upcoming);
+  opacity: 0.56;
+  filter: blur(0.35px);
+}
+
+.lyrics-kinetic__hero-wrap {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+}
+
+.lyrics-kinetic__hero {
+  position: relative;
+  max-width: 100%;
+  padding: 12px 16px;
+  text-align: center;
+  font-family: var(--lyrics-font-family);
+  font-size: calc(clamp(2.15rem, 4.1vw, 3.6rem) * var(--lyrics-font-scale, 1));
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  color: var(--lyrics-word-lit);
+  text-shadow: 0 12px 42px var(--lyrics-word-glow);
+  transform: scale(var(--beat-punch, 1));
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.lyrics-kinetic__hero--bg {
+  font-size: calc(clamp(1.45rem, 2.5vw, 2.2rem) * var(--lyrics-font-scale, 1));
+  opacity: 0.84;
+}
+
+.lyrics-kinetic__hero .lyrics-line__words {
+  justify-content: center;
+  text-align: center;
+}
+
+[data-theme="glass"] .lyrics-kinetic__hero {
+  text-shadow: 0 8px 28px rgba(0, 111, 214, 0.14);
+}

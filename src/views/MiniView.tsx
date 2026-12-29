@@ -272,16 +272,19 @@ export function MiniView() {
             : surface === "acrylic"
               ? "Use Widget"
               : "Use Standard",
+        kbd: "B",
         onSelect: handleCycleSurface,
       },
       {
         id: "toggle-lock",
         label: settings.miniLocked ? "Unlock Position" : "Lock Position",
+        kbd: "L",
         onSelect: handleToggleLock,
       },
       {
         id: "toggle-snap",
         label: settings.miniSnap ? "Disable Snap" : "Enable Snap",
+        kbd: "G",
         onSelect: handleToggleSnap,
       },
       {

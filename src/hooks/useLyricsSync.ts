@@ -1,16 +1,23 @@
 // src/hooks/useLyricsSync.ts
-// 60fps imperative sync loop for word-by-word karaoke sweep (including native
-// Apple Music syllable-timed romanization words), 3-dot instrumental interlude
-// progress, and active-line tracking.
+// 60fps imperative sync loop for word-by-word karaoke sweep (native timed words
+// OR syllable-synthesized LRC words), WASAPI vocal-onset magnetic snapping,
+// variable-font axis modulation (--vocal-grad, --vocal-soft, --vocal-wdth),
+// 3-dot instrumental interlude progress, and active-line tracking.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { sampleAudioFrame } from "../lib/audio/audioReactor";
 import { findActiveLyricPosition } from "../lib/lyrics/parsers";
+import { computeVocalOnsetSnapMs } from "../lib/lyrics/timingSynthesizer";
 import type { LyricLine, LyricWord } from "../lib/lyrics/types";
 import { useVinylDeckStore } from "../lib/playback/store";
 
 export interface UseLyricsSyncOptions {
   lines: LyricLine[];
   isWordSynced: boolean;
+  /** Optional synthesized words for line-synced LRC tracks (indexed by lineIdx). */
+  synthesizedWordsMap?: Map<number, LyricWord[]>;
+  /** Optional stage root ref for zero-reflow variable-font CSS custom properties. */
+  stageRef?: React.RefObject<HTMLElement | null>;
   useRomanizedWords: boolean;
   expressiveMotion: boolean;
   isPlaying: boolean;
@@ -36,13 +43,18 @@ interface CachedInterludeVisual {
 
 function getActiveWordsForLine(
   line: LyricLine | undefined,
+  lineIdx: number,
   useRomanizedWords: boolean,
+  synthesizedWordsMap?: Map<number, LyricWord[]>,
 ): LyricWord[] | undefined {
   if (!line) return undefined;
   if (useRomanizedWords && line.romanizedTimedWords && line.romanizedTimedWords.length > 0) {
     return line.romanizedTimedWords;
   }
-  return line.words;
+  if (line.words && line.words.length > 0) {
+    return line.words;
+  }
+  return synthesizedWordsMap?.get(lineIdx);
 }
 
 function setWordVisual(
@@ -89,8 +101,14 @@ function paintLineWordSweep(
   timeMs: number,
   useRomanizedWords: boolean,
   expressiveMotion: boolean,
+  synthesizedWordsMap?: Map<number, LyricWord[]>,
 ) {
-  const words = getActiveWordsForLine(lines[lineIdx], useRomanizedWords);
+  const words = getActiveWordsForLine(
+    lines[lineIdx],
+    lineIdx,
+    useRomanizedWords,
+    synthesizedWordsMap,
+  );
   if (!words || words.length === 0) return;
 
   for (let w = 0; w < words.length; w++) {
@@ -152,6 +170,8 @@ function paintInterludeDots(
 export function useLyricsSync({
   lines,
   isWordSynced,
+  synthesizedWordsMap,
+  stageRef,
   useRomanizedWords,
   expressiveMotion,
   isPlaying,
@@ -164,15 +184,19 @@ export function useLyricsSync({
   const lastPaintedLineRef = useRef<number>(-1);
   const wordCacheRef = useRef<Map<string, CachedWordVisual>>(new Map());
   const interludeCacheRef = useRef<Map<number, CachedInterludeVisual>>(new Map());
+  const snapOffsetMsRef = useRef<number>(0);
 
   const trackIdentity = lines.length > 0 ? `${lines[0].id}:${lines.length}` : "";
   useEffect(() => {
     activeLineRef.current = -1;
     lastPaintedLineRef.current = -1;
+    snapOffsetMsRef.current = 0;
     wordCacheRef.current.clear();
     interludeCacheRef.current.clear();
     setActiveLineIndex(-1);
   }, [trackIdentity]);
+
+  const hasAnyWords = isWordSynced || Boolean(synthesizedWordsMap && synthesizedWordsMap.size > 0);
 
   useLayoutEffect(() => {
     if (!enabled || activeLineIndex < 0) return;
@@ -192,18 +216,29 @@ export function useLyricsSync({
         activeLineIndex,
         (timeMs - line.startMs) / span,
       );
-    } else if (isWordSynced) {
+    } else if (hasAnyWords) {
       paintLineWordSweep(
         lines,
         wordRefs.current,
         wordCacheRef.current,
         activeLineIndex,
-        timeMs,
+        timeMs + snapOffsetMsRef.current,
         useRomanizedWords,
         expressiveMotion,
+        synthesizedWordsMap,
       );
     }
-  }, [activeLineIndex, lines, isWordSynced, useRomanizedWords, expressiveMotion, enabled, wordRefs, interludeRefs]);
+  }, [
+    activeLineIndex,
+    lines,
+    hasAnyWords,
+    synthesizedWordsMap,
+    useRomanizedWords,
+    expressiveMotion,
+    enabled,
+    wordRefs,
+    interludeRefs,
+  ]);
 
   useEffect(() => {
     if (!enabled || lines.length === 0) return;
@@ -229,8 +264,13 @@ export function useLyricsSync({
         );
         return;
       }
-      const words = getActiveWordsForLine(line, useRomanizedWords);
-      if (!isWordSynced || !words) return;
+      const words = getActiveWordsForLine(
+        line,
+        lineIdx,
+        useRomanizedWords,
+        synthesizedWordsMap,
+      );
+      if (!hasAnyWords || !words) return;
       for (let w = 0; w < words.length; w++) {
         const key = `${lineIdx}:${w}`;
         const el = wordRefs.current.get(key);
@@ -242,7 +282,7 @@ export function useLyricsSync({
       }
     }
 
-    function syncFrame() {
+    function syncFrame(now = performance.now()) {
       rafId = 0;
       if (document.hidden) return;
       const store = useVinylDeckStore.getState();
@@ -252,6 +292,7 @@ export function useLyricsSync({
       const prevActiveLine = activeLineRef.current;
       if (lineIndex !== prevActiveLine) {
         activeLineRef.current = lineIndex;
+        snapOffsetMsRef.current = 0;
         setActiveLineIndex(lineIndex);
 
         if (prevActiveLine >= 0 && prevActiveLine !== lineIndex) {
@@ -270,6 +311,22 @@ export function useLyricsSync({
         );
       }
 
+      // Real-time WASAPI audio modulation for variable-font axes + vocal onset snap
+      const audio = sampleAudioFrame(isPlaying, now);
+      if (stageRef?.current && expressiveMotion) {
+        const el = stageRef.current;
+        const vocalEnergy = Math.min(1, audio.vocals * 0.72 + audio.rms * 0.45);
+        const grad = Math.round(-20 + vocalEnergy * 130); // Roboto Flex GRAD (-20..110)
+        const soft = Math.round(18 + vocalEnergy * 74); // Fraunces SOFT (18..92)
+        const wdth = Math.round(98 + audio.bass * 14); // Anybody / Roboto Flex wdth (98..112)
+        const punch = (1 + audio.beatOnset * 0.042).toFixed(3);
+        el.style.setProperty("--vocal-energy", vocalEnergy.toFixed(2));
+        el.style.setProperty("--vocal-grad", String(grad));
+        el.style.setProperty("--vocal-soft", String(soft));
+        el.style.setProperty("--vocal-wdth", String(wdth));
+        el.style.setProperty("--beat-punch", punch);
+      }
+
       if (lineIndex >= 0) {
         const current = lines[lineIndex];
         if (current?.isInterlude) {
@@ -279,15 +336,38 @@ export function useLyricsSync({
             lineIndex,
             wordProgress,
           );
-        } else if (isWordSynced) {
+        } else if (hasAnyWords) {
+          // For synthesized (line-synced) tracks, magnetically snap word transitions
+          // toward live WASAPI vocal attacks within +/-140ms without causing jitter.
+          let effectiveTimeMs = timeMs;
+          if (!isWordSynced && synthesizedWordsMap) {
+            const synthWords = synthesizedWordsMap.get(lineIndex);
+            if (synthWords && audio.vocalOnset > 0.25) {
+              const delta = computeVocalOnsetSnapMs(
+                synthWords,
+                timeMs + snapOffsetMsRef.current,
+                audio.vocalOnset,
+              );
+              snapOffsetMsRef.current = Math.max(
+                -140,
+                Math.min(140, snapOffsetMsRef.current + delta),
+              );
+            } else {
+              // Gently relax snap offset toward 0 between onsets
+              snapOffsetMsRef.current *= 0.96;
+            }
+            effectiveTimeMs = timeMs + snapOffsetMsRef.current;
+          }
+
           paintLineWordSweep(
             lines,
             wordRefs.current,
             wordCacheRef.current,
             lineIndex,
-            timeMs,
+            effectiveTimeMs,
             useRomanizedWords,
             expressiveMotion,
+            synthesizedWordsMap,
           );
         }
       }
@@ -325,7 +405,19 @@ export function useLyricsSync({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (unsubscribeStore) unsubscribeStore();
     };
-  }, [lines, isWordSynced, useRomanizedWords, expressiveMotion, isPlaying, enabled, wordRefs, interludeRefs]);
+  }, [
+    lines,
+    isWordSynced,
+    hasAnyWords,
+    synthesizedWordsMap,
+    stageRef,
+    useRomanizedWords,
+    expressiveMotion,
+    isPlaying,
+    enabled,
+    wordRefs,
+    interludeRefs,
+  ]);
 
   return activeLineIndex;
 }

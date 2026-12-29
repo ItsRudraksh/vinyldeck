@@ -1,6 +1,5 @@
 // src/lib/themes/applier.ts
-// Runtime shell switching, simple art-ambient toggling, and vinyl material tokens.
-// Ambient is intentionally back to one product concept: Off vs album-art glow.
+// Runtime shell switching, procedural GPU ambient modes, and vinyl material tokens.
 
 import type { VinylPressing } from "../vinyl/pressingEngine";
 
@@ -8,12 +7,16 @@ export type ThemeId = "noir" | "glass";
 export type LegacyThemeId = ThemeId | "aurora" | "vapor" | "paper";
 
 /**
- * Keep the v2 settings field name, but collapse the UX back to a single toggle.
- * "beam" is now the internal value for Art Ambient ON.
+ * Procedural atmospheric room modes.
+ * - "off": Quiet matte/architectural room
+ * - "kawarp": Domain-warped velvet fluid (Apple Music / Kawarp aesthetic)
+ * - "caustics": Optical refracted light webs across dark studio lacquer
+ * - "shafts": Volumetric diagonal listening-room light shafts + micro-dust
+ * - "beam": Classic album-art spot/wash glow
  */
-export type AmbientModeId = "off" | "beam";
+export type AmbientModeId = "off" | "kawarp" | "caustics" | "shafts" | "beam";
 
-export const ART_AMBIENT_MODE: AmbientModeId = "beam";
+export const ART_AMBIENT_MODE: AmbientModeId = "kawarp";
 export const THEME_IDS: ThemeId[] = ["noir", "glass"];
 
 export const THEME_LABELS: Record<ThemeId, string> = {
@@ -21,16 +24,28 @@ export const THEME_LABELS: Record<ThemeId, string> = {
   glass: "Glass",
 };
 
-export const AMBIENT_MODE_IDS: AmbientModeId[] = ["off", "beam"];
+export const AMBIENT_MODE_IDS: AmbientModeId[] = [
+  "off",
+  "kawarp",
+  "caustics",
+  "shafts",
+  "beam",
+];
 
 export const AMBIENT_MODE_LABELS: Record<AmbientModeId, string> = {
-  off: "Art Ambient Off",
-  beam: "Art Ambient On",
+  off: "Noir Minimal",
+  kawarp: "Kawarp Fluid",
+  caustics: "Optical Caustics",
+  shafts: "Light Shafts",
+  beam: "Studio Beam",
 };
 
 export const AMBIENT_MODE_NOTES: Record<AmbientModeId, string> = {
-  off: "Pure shell lighting",
-  beam: "Subtle album-art glow",
+  off: "Pure quiet shell",
+  kawarp: "Domain-warped velvet fluid",
+  caustics: "Refracted water-light webs",
+  shafts: "Volumetric studio beams",
+  beam: "Soft album-art spot glow",
 };
 
 const LEGACY_THEME_IDS: LegacyThemeId[] = [
@@ -40,8 +55,6 @@ const LEGACY_THEME_IDS: LegacyThemeId[] = [
   "vapor",
   "paper",
 ];
-
-const LEGACY_AMBIENT_MODES = ["off", "beam", "caustic", "aurora"] as const;
 
 let appliedPressing: VinylPressing | null = null;
 
@@ -54,6 +67,7 @@ const AMBIENT_CSS_VARS = [
 ] as const;
 
 export type VinylPressingEvent = CustomEvent<VinylPressing | null>;
+export type AmbientPaletteEvent = CustomEvent<AmbientArtDirection | null>;
 
 export interface AmbientArtDirection {
   layout: "spot" | "split" | "wash";
@@ -80,9 +94,10 @@ export function isAmbientModeId(value: unknown): value is AmbientModeId {
 
 export function normalizeAmbientMode(value: unknown): AmbientModeId {
   if (value === "off") return "off";
-  if (typeof value === "string" && LEGACY_AMBIENT_MODES.includes(value as any)) {
-    return ART_AMBIENT_MODE;
-  }
+  if (value === "kawarp" || value === "aurora") return "kawarp";
+  if (value === "caustics" || value === "caustic") return "caustics";
+  if (value === "shafts") return "shafts";
+  if (value === "beam") return "beam";
   return "off";
 }
 
@@ -122,12 +137,26 @@ export function applyAmbientColors(art: AmbientArtDirection): void {
   root.style.setProperty("--ambient-accent", art.accent);
   root.style.setProperty("--ambient-field-x", art.x);
   root.style.setProperty("--ambient-field-strength", art.strength);
+  window.dispatchEvent(
+    new CustomEvent<AmbientArtDirection>("vinyldeck:ambient-palette", {
+      detail: art,
+    }),
+  );
 }
 
 export function resetAmbientColors(): void {
   const root = document.documentElement;
   root.removeAttribute("data-ambient-art");
   for (const property of AMBIENT_CSS_VARS) root.style.removeProperty(property);
+  window.dispatchEvent(
+    new CustomEvent<AmbientArtDirection | null>("vinyldeck:ambient-palette", {
+      detail: null,
+    }),
+  );
+}
+
+export function getAppliedVinylPressing(): VinylPressing | null {
+  return appliedPressing;
 }
 
 export function applyVinylPressing(pressing: VinylPressing): void {

@@ -1,10 +1,13 @@
 // src/hooks/useVinylRotation.ts
-// Hybrid rotation controller: RAF drives startup/braking inertia, skips, Eco
-// throttling, and active shader callbacks; settled Full CSS-only playback hands
-// off to a compositor Web Animations API loop with zero per-frame RAF writes.
+// Material-coupled physical rotation engine:
+// Reads the active PhysicalDiscProfile (mass, inertia, spin-up torque, coast-down,
+// skip impulse scale, and wobble signature) so heavy 950g Veined Marble feels weighty
+// while a 16g Holographic CD-R snaps to speed.
 
 import { useEffect, useRef } from "react";
 import type { TrackChangeDirection } from "../lib/trackTransition/types";
+import type { VinylPressing } from "../lib/vinyl/pressingEngine";
+import { getAppliedVinylPressing } from "../lib/themes/applier";
 
 const REFERENCE_FRAME_MS = 1000 / 60;
 const ECO_FRAME_INTERVAL_MS = 30;
@@ -48,7 +51,7 @@ export interface VinylRotationFrame {
 
 interface UseVinylRotationOptions {
   isPlaying: boolean;
-  rpm?: number; // default 33.33
+  rpm?: number;
   skipDirection?: TrackChangeDirection;
   skipNonce?: number;
   onFrame?: (frame: VinylRotationFrame) => void;
@@ -74,7 +77,13 @@ export function useVinylRotation({
   const lastSkipNonceRef = useRef<number>(skipNonce);
   const onFrameRef = useRef<typeof onFrame>(onFrame);
 
-  // degreesPerMs at 33.33 RPM: (33.33 / 60) * (360 / 1000) ~= 0.19998 deg/ms
+  // Material-coupled physics parameters (updated live on pressing change)
+  const physicsRef = useRef({
+    spinUpLerp: 0.064,
+    coastDownLerp: 0.02,
+    skipImpulseScale: 1.0,
+  });
+
   const degreesPerMs =
     Number.isFinite(rpm) && rpm > 0 ? (rpm / 60) * (360 / 1000) : 0;
   const hasOnFrame = Boolean(onFrame);
@@ -82,6 +91,27 @@ export function useVinylRotation({
   useEffect(() => {
     onFrameRef.current = onFrame;
   }, [onFrame]);
+
+  useEffect(() => {
+    const applyProfile = (pressing: VinylPressing | null) => {
+      if (!pressing) return;
+      physicsRef.current = {
+        spinUpLerp: pressing.physics.spinUpLerp,
+        coastDownLerp: pressing.physics.coastDownLerp,
+        skipImpulseScale: pressing.physics.skipImpulseScale,
+      };
+    };
+
+    applyProfile(getAppliedVinylPressing());
+
+    const handlePressing = (event: Event) => {
+      applyProfile((event as CustomEvent<VinylPressing | null>).detail);
+    };
+
+    window.addEventListener("vinyldeck:vinyl-pressing", handlePressing);
+    return () =>
+      window.removeEventListener("vinyldeck:vinyl-pressing", handlePressing);
+  }, []);
 
   function getDiscElement(): HTMLElement | null {
     const cached = discElRef.current;
@@ -133,7 +163,7 @@ export function useVinylRotation({
     try {
       active.anim.cancel();
     } catch {
-      // Ignore cancellation errors on detached or mocked elements.
+      // Ignore cancellation errors on detached elements.
     }
   }
 
@@ -220,7 +250,7 @@ export function useVinylRotation({
   function syncDiscElement() {
     const active = waapiRef.current;
     if (!active) {
-      if (rafRef.current === null && rotationRef.current !== 0) {
+      if (rafRef.current === null && rotationRef.current !== 0 && !onFrameRef.current) {
         const currentDisc = getDiscElement();
         if (currentDisc && !currentDisc.style.transform) {
           currentDisc.style.transform = `rotate3d(0, 0, 1, ${rotationRef.current.toFixed(3)}deg)`;
@@ -242,13 +272,8 @@ export function useVinylRotation({
 
     cancelWaapi(true);
 
-    if (typeof document !== "undefined" && document.hidden) {
-      return;
-    }
-
-    if (trySettleToWaapi()) {
-      return;
-    }
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (trySettleToWaapi()) return;
 
     if (
       isPlayingRef.current ||
@@ -263,7 +288,8 @@ export function useVinylRotation({
     const frames = delta / REFERENCE_FRAME_MS;
     const target = targetVelocityRef.current;
     const current = velocityRef.current;
-    const baseLerp = target > current ? 0.06 : 0.018;
+    const { spinUpLerp, coastDownLerp } = physicsRef.current;
+    const baseLerp = target > current ? spinUpLerp : coastDownLerp;
     const lerpFactor = 1 - Math.pow(1 - baseLerp, frames);
     velocityRef.current = current + (target - current) * lerpFactor;
     skipImpulseRef.current *= Math.pow(SKIP_DECAY_PER_FRAME, frames);
@@ -275,9 +301,15 @@ export function useVinylRotation({
         (velocityRef.current + skipImpulseRef.current) * delta) %
       360;
 
+    // When WebGL2 PBR canvas is active, rotation happens inside the shader so
+    // screen-space studio lighting & mouse reflections stay locked in world space!
     const disc = getDiscElement();
     if (disc) {
-      disc.style.transform = `rotate3d(0, 0, 1, ${rotationRef.current.toFixed(3)}deg)`;
+      if (onFrameRef.current) {
+        if (disc.style.transform) disc.style.transform = "";
+      } else {
+        disc.style.transform = `rotate3d(0, 0, 1, ${rotationRef.current.toFixed(3)}deg)`;
+      }
     }
 
     onFrameRef.current?.({
@@ -312,9 +344,7 @@ export function useVinylRotation({
       applyFrame(delta);
     }
 
-    if (trySettleToWaapi()) {
-      return;
-    }
+    if (trySettleToWaapi()) return;
 
     if (
       Math.abs(velocityRef.current) < VELOCITY_EPSILON &&
@@ -330,7 +360,6 @@ export function useVinylRotation({
     }
   }
 
-  // Pause rotation when window is hidden/minimized and react to html[data-quality] changes.
   useEffect(() => {
     if (typeof document === "undefined") return;
 
@@ -365,9 +394,7 @@ export function useVinylRotation({
         return;
       }
 
-      if (trySettleToWaapi()) {
-        return;
-      }
+      if (trySettleToWaapi()) return;
 
       if (
         !document.hidden &&
@@ -380,7 +407,6 @@ export function useVinylRotation({
     }
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
-
     const qualityObserver =
       typeof MutationObserver !== "undefined"
         ? new MutationObserver(handleQualityChange)
@@ -399,9 +425,7 @@ export function useVinylRotation({
 
   useEffect(() => {
     if (hasOnFrame) {
-      if (waapiRef.current) {
-        cancelWaapi(true);
-      }
+      if (waapiRef.current) cancelWaapi(true);
       if (
         typeof document !== "undefined" &&
         !document.hidden &&
@@ -440,15 +464,14 @@ export function useVinylRotation({
   useEffect(() => {
     if (skipNonce === lastSkipNonceRef.current) return;
     lastSkipNonceRef.current = skipNonce;
+    const scale = physicsRef.current.skipImpulseScale;
     if (skipDirection === "next") {
-      skipImpulseRef.current += degreesPerMs * 1.65;
+      skipImpulseRef.current += degreesPerMs * 1.65 * scale;
     } else if (skipDirection === "previous") {
-      skipImpulseRef.current -= degreesPerMs * 2.15;
+      skipImpulseRef.current -= degreesPerMs * 2.15 * scale;
     }
     if (Math.abs(skipImpulseRef.current) > 0) {
-      if (waapiRef.current) {
-        cancelWaapi(true);
-      }
+      if (waapiRef.current) cancelWaapi(true);
       wakeLoop();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

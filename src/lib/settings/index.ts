@@ -13,6 +13,7 @@ import {
 } from "../themes/applier";
 import {
   DEFAULT_SETTINGS,
+  GPU_PREFERENCES,
   LYRICS_FONT_FAMILIES,
   LYRICS_FONT_SIZES,
   LYRICS_LAYOUTS,
@@ -23,6 +24,7 @@ import {
   WINDOW_MODES,
 } from "./types";
 import type {
+  GpuPreference,
   LyricsFontFamily,
   LyricsFontSize,
   LyricsLayout,
@@ -81,6 +83,9 @@ export function validateSettings(value: unknown): PersistedSettings {
   const renderQuality = isRenderQuality(raw.renderQuality)
     ? raw.renderQuality
     : DEFAULT_SETTINGS.renderQuality;
+  const gpuPreference = isGpuPreference(raw.gpuPreference)
+    ? raw.gpuPreference
+    : DEFAULT_SETTINGS.gpuPreference;
 
   return {
     version: 2,
@@ -113,6 +118,8 @@ export function validateSettings(value: unknown): PersistedSettings {
     vinylPressing,
     lyricMotion: readBoolean(raw.lyricMotion, DEFAULT_SETTINGS.lyricMotion),
     renderQuality,
+    gpuPreference,
+    audioReactive: readBoolean(raw.audioReactive, DEFAULT_SETTINGS.audioReactive),
     lyricsEnabled: readBoolean(
       raw.lyricsEnabled,
       DEFAULT_SETTINGS.lyricsEnabled,
@@ -172,7 +179,6 @@ export async function commitSettings(
   const backend = await invoke<Record<string, unknown>>("cmd_settings_update", {
     patch: normalizedPatch,
   });
-  // Preserve newly patched fields even if a stale dev binary hasn't rebuilt Rust yet
   return validateSettings({ ...optimistic, ...backend, ...normalizedPatch });
 }
 
@@ -274,6 +280,13 @@ function isRenderQuality(value: unknown): value is RenderQuality {
   return (
     typeof value === "string" &&
     RENDER_QUALITIES.includes(value as RenderQuality)
+  );
+}
+
+function isGpuPreference(value: unknown): value is GpuPreference {
+  return (
+    typeof value === "string" &&
+    GPU_PREFERENCES.includes(value as GpuPreference)
   );
 }
 

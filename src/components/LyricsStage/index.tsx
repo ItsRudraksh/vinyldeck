@@ -1,9 +1,9 @@
 // src/components/LyricsStage/index.tsx
-// Realtime word-by-word and line-synced lyrics stage supporting Split View
-// (left or right side) and Compact Strip layouts, customizable font family &
-// size, damped-spring scroll choreography on the 44% optical axis, zero-flicker
-// 2-layer karaoke sweep, native Apple Music syllable-timed romaji, 3-dot
-// instrumental interludes, tucked background vocals, and click-to-seek.
+// Realtime kinetic typography & karaoke lyrics stage supporting Split View
+// (left or right side), Compact Strip, and Kinetic Poster mode. Features
+// variable-font axis breathing (GRAD/SOFT/wdth), native code-driven LRC-to-word
+// timing synthesis with WASAPI vocal-onset snapping, multilingual complex-script
+// shaping safety, damped-spring scroll choreography, 3-dot interludes, and seek.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
@@ -16,9 +16,14 @@ import {
   formatTimestampMs,
 } from "../../lib/lyrics/parsers";
 import {
+  hasComplexLigatureScript,
+  synthesizeWordsForLine,
+} from "../../lib/lyrics/timingSynthesizer";
+import {
   LYRICS_FONT_FAMILY_META,
   LYRICS_TARGET_LANG_LABELS,
   type LyricLine,
+  type LyricWord,
   type LyricsDocument,
   type LyricsFontFamily,
   type LyricsFontSize,
@@ -54,11 +59,7 @@ interface LyricsStageProps {
 }
 
 const MANUAL_SCROLL_RESUME_MS = 4000;
-
-// Optical focal axis in Split View (44% from top aligns cleanly with the turntable's center)
 const SPLIT_FOCAL_RATIO = 0.44;
-
-// Damped spring constants for fluid, Apple-Music-style lyric scroll glide
 const SPRING_STIFFNESS = 140;
 const SPRING_DAMPING = 22.5;
 const SPRING_SETTLE_POS_EPS = 0.35;
@@ -97,19 +98,24 @@ export function LyricsStage({
   onRetry,
 }: LyricsStageProps) {
   const lyricMotion = useVinylDeckStore((state) => state.settings.lyricMotion);
-  const [environmentCalm, setEnvironmentCalm] = useState(() =>
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-    window.document.documentElement.dataset.quality === "eco",
+  const [environmentCalm, setEnvironmentCalm] = useState(
+    () =>
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      window.document.documentElement.dataset.quality === "eco",
   );
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setEnvironmentCalm(
-      media.matches || window.document.documentElement.dataset.quality === "eco",
-    );
+    const update = () =>
+      setEnvironmentCalm(
+        media.matches || window.document.documentElement.dataset.quality === "eco",
+      );
     media.addEventListener("change", update);
     const observer = new MutationObserver(update);
-    observer.observe(window.document.documentElement, { attributes: true, attributeFilter: ["data-quality"] });
+    observer.observe(window.document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-quality"],
+    });
     update();
     return () => {
       media.removeEventListener("change", update);
@@ -126,6 +132,36 @@ export function LyricsStage({
   const isTimed = document?.kind === "word" || document?.kind === "line";
   const useRomanizedWords = Boolean(showRomanized && hasNonLatin);
 
+  // Synthesize word timings for line-synced LRC tracks so kinetic typography
+  // works natively even when providers only supply line timestamps.
+  const synthesizedWordsMap = useMemo(() => {
+    const map = new Map<number, LyricWord[]>();
+    if (isWordSynced || !isTimed) return map;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.isInterlude) continue;
+      const text =
+        useRomanizedWords && line.romanized ? line.romanized : line.text;
+      if (!text.trim()) continue;
+      const nextStart = i + 1 < lines.length ? lines[i + 1].startMs : line.endMs;
+      const effectiveEnd = Math.max(
+        line.startMs + 600,
+        line.endMs > line.startMs ? line.endMs : nextStart,
+      );
+      const words = synthesizeWordsForLine({
+        ...line,
+        text,
+        endMs: effectiveEnd,
+        words: undefined,
+      });
+      if (words.length > 0) {
+        map.set(i, words);
+      }
+    }
+    return map;
+  }, [lines, isWordSynced, isTimed, useRomanizedWords]);
+
+  const stageRef = useRef<HTMLElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<Map<number, HTMLElement>>(new Map());
   const wordRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
@@ -145,6 +181,8 @@ export function LyricsStage({
   const activeLineIndex = useLyricsSync({
     lines,
     isWordSynced,
+    synthesizedWordsMap,
+    stageRef,
     useRomanizedWords,
     expressiveMotion,
     isPlaying,
@@ -164,7 +202,6 @@ export function LyricsStage({
     spring.lastTs = 0;
   }, []);
 
-  // Clear stale refs and reset scroll on track document swap
   useEffect(() => {
     stopSpringScroll();
     setUserScrolling(false);
@@ -180,7 +217,6 @@ export function LyricsStage({
     }
   }, [document?.trackKey, stopSpringScroll]);
 
-  // Cancel any active spring glide immediately when the document becomes hidden
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (!window.document.hidden) return;
@@ -202,8 +238,6 @@ export function LyricsStage({
     };
   }, [stopSpringScroll]);
 
-  // Compute exact optical-axis target using getBoundingClientRect() deltas
-  // and drive scrollTop via a continuous damped-spring physics loop.
   const scrollToLine = useCallback(
     (lineIdx: number, instant = false) => {
       if (layout !== "split") return;
@@ -292,13 +326,11 @@ export function LyricsStage({
     [layout, stopSpringScroll, expressiveMotion],
   );
 
-  // Auto-scroll active line onto the optical center axis in Split View
   useEffect(() => {
     if (layout !== "split" || userScrolling || activeLineIndex < 0) return;
     scrollToLine(activeLineIndex);
   }, [activeLineIndex, layout, userScrolling, scrollToLine]);
 
-  // Re-center smoothly when idle state, typography, language aids, or enrichment change
   useEffect(() => {
     if (layout !== "split" || userScrolling || activeLineIndex < 0) return;
     const rafId = window.requestAnimationFrame(() => {
@@ -319,7 +351,6 @@ export function LyricsStage({
     scrollToLine,
   ]);
 
-  // Re-center cleanly when the scroll viewport resizes (window resize, mode morph)
   useEffect(() => {
     if (layout !== "split") return;
     const container = scrollContainerRef.current;
@@ -376,7 +407,6 @@ export function LyricsStage({
     const rawTarget = line.startMs / 1000;
     const maxSec = duration > 0 ? duration : Math.max(rawTarget, 0);
     const targetSec = Math.min(maxSec, Math.max(0, rawTarget));
-    // Keep keyboard focus in control until it leaves the lyric list.
     setUserScrolling(event.detail === 0);
     if (manualScrollTimerRef.current !== null) {
       window.clearTimeout(manualScrollTimerRef.current);
@@ -452,8 +482,8 @@ export function LyricsStage({
         (line.romanized || line.romanizedWords || line.romanizedTimedWords),
     );
     const primaryDisplayText = useRom ? line.romanized || line.text : line.text;
+    const isComplexScript = hasComplexLigatureScript(primaryDisplayText);
 
-    // Prefer native Apple Music syllable-timed romanized words when available
     const hasNativeTimedRom = Boolean(
       useRom && line.romanizedTimedWords && line.romanizedTimedWords.length > 0,
     );
@@ -464,23 +494,24 @@ export function LyricsStage({
         line.romanizedWords.length === line.words.length,
     );
 
+    const synthWords = synthesizedWordsMap.get(lineIdx);
     const activeWordsList = hasNativeTimedRom
       ? line.romanizedTimedWords
-      : line.words;
+      : line.words && line.words.length > 0
+        ? line.words
+        : synthWords;
 
-    // Render identical word-span structure for BOTH inactive and active lines
-    // on word-synced tracks so line wrapping, spacing, and background-vocal
-    // sizing NEVER shift or reflow when a line becomes active. Only mount the
-    // lit karaoke overlay (.lyrics-word__fill) on the active line for zero
-    // extra compositor cost on inactive lines.
+    const usingSynthesizedWords = !isWordSynced && Boolean(synthWords && synthWords.length > 0);
     const canRenderWordSpans =
-      isWordSynced &&
       Boolean(activeWordsList && activeWordsList.length > 0) &&
-      (!useRom || hasNativeTimedRom || hasAlignedRom);
+      (usingSynthesizedWords || !useRom || hasNativeTimedRom || hasAlignedRom);
 
-    const renderWordToken = (word: NonNullable<typeof activeWordsList>[number], wIdx: number) => {
+    const renderWordToken = (
+      word: NonNullable<typeof activeWordsList>[number],
+      wIdx: number,
+    ) => {
       const wordText =
-        useRom && !hasNativeTimedRom
+        useRom && !hasNativeTimedRom && !usingSynthesizedWords
           ? (line.romanizedWords?.[wIdx] ?? "")
           : word.text;
       if (!wordText) return null;
@@ -489,6 +520,7 @@ export function LyricsStage({
           <span
             key={`${line.id}-w-${wIdx}-${useRom ? "rom" : "orig"}`}
             className="lyrics-word"
+            data-complex-script={isComplexScript ? "true" : undefined}
           >
             {wordText}
           </span>
@@ -500,6 +532,7 @@ export function LyricsStage({
           ref={(el) => registerWordRef(lineIdx, wIdx, el)}
           className="lyrics-word"
           data-word-state="upcoming"
+          data-complex-script={isComplexScript ? "true" : undefined}
         >
           <span className="lyrics-word__base">{wordText}</span>
           {expressiveMotion && (
@@ -527,19 +560,32 @@ export function LyricsStage({
       primary = (
         <>
           {leadEntries.length > 0 && (
-            <span className="lyrics-line__words lyrics-line__lead">
+            <span
+              className="lyrics-line__words lyrics-line__lead"
+              data-complex-script={isComplexScript ? "true" : undefined}
+            >
               {leadEntries.map(({ word, idx }) => renderWordToken(word, idx))}
             </span>
           )}
           {bgEntries.length > 0 && (
-            <span className="lyrics-line__words lyrics-line__bg">
+            <span
+              className="lyrics-line__words lyrics-line__bg"
+              data-complex-script={isComplexScript ? "true" : undefined}
+            >
               {bgEntries.map(({ word, idx }) => renderWordToken(word, idx))}
             </span>
           )}
         </>
       );
     } else {
-      primary = <span className="lyrics-line__text">{primaryDisplayText}</span>;
+      primary = (
+        <span
+          className="lyrics-line__text"
+          data-complex-script={isComplexScript ? "true" : undefined}
+        >
+          {primaryDisplayText}
+        </span>
+      );
     }
 
     return (
@@ -561,6 +607,12 @@ export function LyricsStage({
     }
     return result;
   }, [lines.length, activeLineIndex]);
+
+  const activeKineticIdx = activeLineIndex < 0 ? 0 : activeLineIndex;
+  const activeKineticLine = lines[activeKineticIdx];
+  const prevKineticLine = activeKineticIdx > 0 ? lines[activeKineticIdx - 1] : undefined;
+  const nextKineticLine =
+    activeKineticIdx + 1 < lines.length ? lines[activeKineticIdx + 1] : undefined;
 
   const showUtilityBar =
     status !== "idle" &&
@@ -586,6 +638,7 @@ export function LyricsStage({
 
   return (
     <section
+      ref={stageRef}
       className={`lyrics-stage lyrics-stage--${layout}${isIdle ? " lyrics-stage--idle" : ""}`}
       style={{ "--lyrics-font-family": fontStack } as CSSProperties}
       aria-label="Realtime lyrics"
@@ -650,7 +703,9 @@ export function LyricsStage({
               }
             }}
             onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) handleManualScrollIntent();
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                handleManualScrollIntent();
+              }
             }}
           >
             <div
@@ -705,7 +760,6 @@ export function LyricsStage({
                     "lyrics-line",
                     isActive ? "lyrics-line--active" : "",
                     isPast ? "lyrics-line--past" : "lyrics-line--upcoming",
-                    !isWordSynced && isActive ? "lyrics-line--line-sync" : "",
                     line.singer === "secondary" ? "lyrics-line--secondary" : "",
                     line.isBackground ? "lyrics-line--background" : "",
                     canSeek ? "lyrics-line--seekable" : "",
@@ -766,6 +820,99 @@ export function LyricsStage({
             )}
           </AnimatePresence>
         </div>
+      ) : layout === "kinetic" ? (
+        /* ── Kinetic Poster Mode (sculptural editorial typography in motion) ── */
+        <div className="lyrics-kinetic" aria-live="off">
+          {/* Oversized background echo typography */}
+          {activeKineticLine && !activeKineticLine.isInterlude && (
+            <div className="lyrics-kinetic__echo" aria-hidden="true">
+              {useRomanizedWords && activeKineticLine.romanized
+                ? activeKineticLine.romanized
+                : activeKineticLine.text}
+            </div>
+          )}
+
+          {/* Previous whisper line */}
+          <div className="lyrics-kinetic__whisper lyrics-kinetic__whisper--prev">
+            {prevKineticLine && !prevKineticLine.isInterlude && (
+              <span>
+                {useRomanizedWords && prevKineticLine.romanized
+                  ? prevKineticLine.romanized
+                  : prevKineticLine.text}
+              </span>
+            )}
+          </div>
+
+          {/* Center hero kinetic line with directional mask & spring punch */}
+          <div className="lyrics-kinetic__hero-wrap">
+            <AnimatePresence mode="wait" initial={false}>
+              {activeKineticLine && (
+                <motion.button
+                  key={activeKineticLine.id}
+                  type="button"
+                  disabled={!canSeek || activeKineticLine.isInterlude}
+                  className={[
+                    "lyrics-kinetic__hero",
+                    canSeek && !activeKineticLine.isInterlude ? "lyrics-line--seekable" : "",
+                    activeKineticLine.isBackground ? "lyrics-kinetic__hero--bg" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  initial={
+                    expressiveMotion
+                      ? {
+                          opacity: 0,
+                          y: 26,
+                          scale: 0.92,
+                          filter: "blur(6px)",
+                        }
+                      : false
+                  }
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    filter: "blur(0px)",
+                  }}
+                  exit={
+                    expressiveMotion
+                      ? {
+                          opacity: 0,
+                          y: -22,
+                          scale: 1.04,
+                          filter: "blur(5px)",
+                        }
+                      : { opacity: 0 }
+                  }
+                  transition={
+                    expressiveMotion
+                      ? {
+                          type: "spring",
+                          stiffness: 240,
+                          damping: 26,
+                          mass: 0.85,
+                        }
+                      : { duration: 0 }
+                  }
+                  onClick={(event) => handleLineClick(activeKineticLine, event)}
+                >
+                  {renderLineContent(activeKineticLine, activeKineticIdx, true, true)}
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Upcoming preview whisper line */}
+          <div className="lyrics-kinetic__whisper lyrics-kinetic__whisper--next">
+            {nextKineticLine && !nextKineticLine.isInterlude && (
+              <span>
+                {useRomanizedWords && nextKineticLine.romanized
+                  ? nextKineticLine.romanized
+                  : nextKineticLine.text}
+              </span>
+            )}
+          </div>
+        </div>
       ) : (
         /* ── Compact Strip (2–3 line focused stage with fluid spring glide) ── */
         <div className="lyrics-strip" aria-live="off">
@@ -802,31 +949,42 @@ export function LyricsStage({
                   layout={expressiveMotion ? "position" : false}
                   type="button"
                   disabled={!canSeek}
-                  initial={expressiveMotion ? {
-                    opacity: 0,
-                    y: role === "prev" ? -12 : 14,
-                    scale: 0.96,
-                  } : false}
+                  initial={
+                    expressiveMotion
+                      ? {
+                          opacity: 0,
+                          y: role === "prev" ? -12 : 14,
+                          scale: 0.96,
+                        }
+                      : false
+                  }
                   animate={{
                     opacity: isActive ? 1 : role === "prev" ? 0.76 : 0.86,
                     y: 0,
                     scale: 1,
                   }}
-                  exit={expressiveMotion ? {
-                    opacity: 0,
-                    y: role === "prev" ? -14 : 12,
-                    scale: 0.96,
-                  } : { opacity: 0 }}
-                  transition={expressiveMotion ? {
-                    layout: { type: "spring", stiffness: 260, damping: 28 },
-                    opacity: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
-                    y: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
-                    scale: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
-                  } : { duration: 0 }}
+                  exit={
+                    expressiveMotion
+                      ? {
+                          opacity: 0,
+                          y: role === "prev" ? -14 : 12,
+                          scale: 0.96,
+                        }
+                      : { opacity: 0 }
+                  }
+                  transition={
+                    expressiveMotion
+                      ? {
+                          layout: { type: "spring", stiffness: 260, damping: 28 },
+                          opacity: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
+                          y: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+                          scale: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
+                        }
+                      : { duration: 0 }
+                  }
                   className={[
                     "lyrics-strip__line",
                     `lyrics-strip__line--${role}`,
-                    !isWordSynced && isActive ? "lyrics-line--line-sync" : "",
                     line.isBackground ? "lyrics-line--background" : "",
                     canSeek ? "lyrics-line--seekable" : "",
                   ]
@@ -870,7 +1028,7 @@ export function LyricsStage({
                 </button>
               </TooltipTrigger>
               <TooltipContent>
-                Split View <Kbd>Shift L</Kbd>
+                Split View <Kbd>K</Kbd>
               </TooltipContent>
             </Tooltip>
 
@@ -886,7 +1044,23 @@ export function LyricsStage({
                 </button>
               </TooltipTrigger>
               <TooltipContent>
-                Compact Strip <Kbd>Shift L</Kbd>
+                Compact Strip <Kbd>K</Kbd>
+              </TooltipContent>
+            </Tooltip>
+
+            <Tooltip side="top">
+              <TooltipTrigger>
+                <button
+                  type="button"
+                  className={`lyrics-utility__btn${layout === "kinetic" ? " lyrics-utility__btn--active" : ""}`}
+                  aria-pressed={layout === "kinetic"}
+                  onClick={() => onLayoutChange("kinetic")}
+                >
+                  Kinetic
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Kinetic Poster <Kbd>K</Kbd>
               </TooltipContent>
             </Tooltip>
           </div>
