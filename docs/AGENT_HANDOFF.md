@@ -47,7 +47,7 @@ Fast technical onboarding blueprint so any AI agent can pick up VinylDeck immedi
 ### F. Windows SMTC, Settings, Window & Tray Authorities
 - **`src-tauri/src/media/`**: 500 ms SMTC poller (`poller.rs`), bounded artwork decoder (`artwork.rs`), shared SMTC command helpers (`commands.rs`, `smtc.rs`) used by both UI and system tray (`tray.rs`).
 - **`src-tauri/src/settings/mod.rs`** ↔ **`src/lib/settings/types.ts`**: Rust-owned persisted settings v2 (`settings.json`). Any new setting MUST be added to both TypeScript and Rust (`PersistedSettings`, `SettingsPatch`, `default()`, `sanitize()`, `apply_patch()`).
-- **`src-tauri/src/window/`**: `mod.rs` (Main / Fullscreen / Mini), `backdrop.rs` (Win11 dynamic `SetWindowCompositionAttribute` acrylic), `placement.rs` (`mini-placement.json` monitor-relative bounds, `160`–`600` px clamp, `miniLocked`, `miniSnap`).
+- **`src-tauri/src/window/`** manages Main, Fullscreen, and Mini. `backdrop.rs` (`sync_mini_surface`) serializes Mini shadow, SWCA/Tauri Acrylic (`accent_flags = 0`), and DWM border/corner state (`DWMWA_COLOR_NONE` + `DWMWCP_DONOTROUND` for Widget, `DWMWA_COLOR_DEFAULT` + `DWMWCP_ROUND` for Acrylic, defaults for Standard) on the window thread. `MiniView.css` keeps Acrylic background transparent while preserving rims and text treatments. `placement.rs` stores monitor-relative Mini bounds in `mini-placement.json`, with a `160`–`600` px clamp, `miniLocked`, and `miniSnap`.
 
 ## 3. Known Quirks & Verification Notes
 - **Pre-existing Vitest 4 fake-timer quirk**: `src/lib/playback/store.test.ts` (`ignores stale pending seek after timeout`) may time out in `afterEach` (`vi.useRealTimers()`) under Vitest 4; all other frontend test suites run cleanly.

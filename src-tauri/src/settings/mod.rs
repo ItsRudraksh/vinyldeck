@@ -284,7 +284,7 @@ fn commit_settings(
     }
     state.replace(next.clone());
     if let Some(mini) = app.get_webview_window(MINI_LABEL) {
-        window::sync_mini_preferences(app, &mini, &next, &current);
+        window::sync_mini_preferences(&mini, &next, &current);
     }
     emit_settings_changed(app, &next);
     Ok(next)

@@ -4,6 +4,10 @@ All notable changes to VinylDeck are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Mini Acrylic now uses a single native tint so live background colors remain visible through the blur in Noir and Glass, including when Mini loses focus.
+- Widget clears the Windows frame when opened directly or selected with `B` or the context menu.
+
 ## [2.4.0] - 2026-12-30
 
 ### Added

@@ -17,7 +17,6 @@ pub fn run() {
     tauri::Builder::default()
         .manage(gpu::GpuState::new(gpu_profile))
         .manage(audio::AudioState::new())
-        .manage(window::BackdropState::default())
         .manage(window::WindowModeState::default())
         .manage(media::MediaState::new())
         .manage(settings::SettingsState::new())

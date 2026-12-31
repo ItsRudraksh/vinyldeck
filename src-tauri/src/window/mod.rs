@@ -7,8 +7,6 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 
 use crate::settings::{PersistedSettings, SettingsState};
 
-pub(crate) use backdrop::BackdropState;
-
 pub(crate) const MAIN_LABEL: &str = "main";
 pub(crate) const MINI_LABEL: &str = "mini";
 
@@ -80,7 +78,6 @@ fn show_main(app: &AppHandle) -> Result<(), String> {
     main.set_focus().map_err(|error| error.to_string())?;
 
     if let Some(mini) = app.get_webview_window(MINI_LABEL) {
-        backdrop::release_backdrop(&app.state::<BackdropState>(), MINI_LABEL);
         mini.destroy().map_err(|error| error.to_string())?;
     }
 
@@ -100,7 +97,6 @@ fn show_fullscreen(app: &AppHandle) -> Result<(), String> {
     main.set_focus().map_err(|error| error.to_string())?;
 
     if let Some(mini) = app.get_webview_window(MINI_LABEL) {
-        backdrop::release_backdrop(&app.state::<BackdropState>(), MINI_LABEL);
         mini.destroy().map_err(|error| error.to_string())?;
     }
 
@@ -131,28 +127,19 @@ async fn show_mini(app: &AppHandle) -> Result<(), String> {
                     .skip_taskbar(true);
             let window = builder.build().map_err(|e| e.to_string())?;
 
-            if uses_acrylic(&settings) {
-                let backdrop_state = app.state::<BackdropState>();
-                if let Err(error) = backdrop::sync_persistent_acrylic(
-                    &window,
-                    &backdrop_state,
-                    true,
-                    is_dark_theme(&settings),
-                ) {
-                    eprintln!("[VinylDeck window] could not enable persistent Acrylic: {error}");
-                }
+            if let Err(error) = backdrop::sync_mini_surface(
+                &window,
+                mini_surface(&settings),
+                is_dark_theme(&settings),
+            ) {
+                eprintln!("[VinylDeck window] could not initialize Mini surface: {error}");
             }
 
             if let Err(error) = placement::initialize(&window).await {
                 eprintln!("[VinylDeck window] could not initialize Mini placement: {error}");
             }
             // Preferences can change while WebView2 creates the window.
-            sync_mini_preferences(
-                app,
-                &window,
-                &app.state::<SettingsState>().snapshot(),
-                &settings,
-            );
+            sync_mini_preferences(&window, &app.state::<SettingsState>().snapshot(), &settings);
             window
         }
     };
@@ -164,32 +151,29 @@ async fn show_mini(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-fn uses_acrylic(settings: &PersistedSettings) -> bool {
-    settings.mini_transparent_mode && !settings.mini_widget
+fn mini_surface(settings: &PersistedSettings) -> backdrop::MiniSurface {
+    if settings.mini_widget {
+        backdrop::MiniSurface::Widget
+    } else if settings.mini_transparent_mode {
+        backdrop::MiniSurface::Acrylic
+    } else {
+        backdrop::MiniSurface::Standard
+    }
 }
 
 pub(crate) fn sync_mini_preferences(
-    app: &AppHandle,
     window: &WebviewWindow,
     next: &PersistedSettings,
     previous: &PersistedSettings,
 ) {
-    if next.mini_widget != previous.mini_widget {
-        if let Err(error) = window.set_shadow(!next.mini_widget) {
-            eprintln!("[VinylDeck window] could not update Mini shadow: {error}");
-        }
-    }
-    if uses_acrylic(next) != uses_acrylic(previous)
-        || (uses_acrylic(next) && is_dark_theme(next) != is_dark_theme(previous))
+    let next_surface = mini_surface(next);
+    let previous_surface = mini_surface(previous);
+    if next_surface != previous_surface
+        || (next_surface == backdrop::MiniSurface::Acrylic
+            && is_dark_theme(next) != is_dark_theme(previous))
     {
-        let backdrop_state = app.state::<BackdropState>();
-        if let Err(error) = backdrop::sync_persistent_acrylic(
-            window,
-            &backdrop_state,
-            uses_acrylic(next),
-            is_dark_theme(next),
-        ) {
-            eprintln!("[VinylDeck window] could not update Mini acrylic: {error}");
+        if let Err(error) = backdrop::sync_mini_surface(window, next_surface, is_dark_theme(next)) {
+            eprintln!("[VinylDeck window] could not update Mini surface: {error}");
         }
     }
     if next.mini_locked != previous.mini_locked {
