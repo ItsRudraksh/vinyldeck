@@ -1,9 +1,9 @@
-# VinylDeck AI Agent Handoff (v2.5.0)
+# VinylDeck AI Agent Handoff (v2.6.0)
 
 Fast technical onboarding blueprint so any AI agent can pick up VinylDeck immediately without scanning the repository from scratch.
 
 ## 1. Current Baseline
-- The latest Windows release is v2.5.0, dated 2026-12-31. Build the MSI and NSIS installers locally with `npm run tauri build`. [Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0)
+- **Windows release**: `v2.6.0` (desktop updater and tag-driven Windows releases). Previous release: `v2.5.0` (2026-12-31). [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0)
 - **Android Branch**: Android development lives on the separate `android` branch; do not mix it into Windows releases.
 - **Active Shells**: `noir` (OLED velvet room) and `glass` (high-key liquid display case). Legacy `aurora`, `vapor`, and `paper` exist only as migration inputs in `src/lib/themes/applier.ts` and `src-tauri/src/settings/mod.rs`.
 - **Hard Scope Boundary**: **Never edit `landing/`** unless the user explicitly asks to modify the marketing website.
@@ -52,9 +52,14 @@ Fast technical onboarding blueprint so any AI agent can pick up VinylDeck immedi
 - `miniWidgetContent` (`"vinyl"` default, `"lyrics"`) selects Vinyl Widget or Lyrics Widget when `miniWidget` is enabled. Missing or invalid values default to `"vinyl"`. `src/lib/settings/miniSurface.ts` shares the surface cycle order (**Standard** → **Acrylic** → **Vinyl Widget** → **Lyrics Widget**) across **Settings → App → Advanced → Mini Surface**, `B` in Mini (press `M` to open Mini), and the Mini context menu. Both widget choices use the same frameless native Mini window.
 - **`src-tauri/src/window/`** manages Main, Fullscreen, and Mini. `backdrop.rs` (`sync_mini_surface`) serializes Mini shadow, SWCA/Tauri Acrylic (`accent_flags = 0`), and DWM border/corner state (`DWMWA_COLOR_NONE` + `DWMWCP_DONOTROUND` for Widget, `DWMWA_COLOR_DEFAULT` + `DWMWCP_ROUND` for Acrylic, defaults for Standard) on the window thread. `MiniView.css` keeps Acrylic background transparent while preserving rims and text treatments. `placement.rs` stores monitor-relative Mini bounds in `mini-placement.json`, with a `160`–`600` px clamp, `miniLocked`, and `miniSnap`.
 
+### G. Windows Desktop Updater (v2.6.0)
+- **Schedule & source**: Checks GitHub Releases over HTTPS for stable `latest.json` (with format keys for NSIS EXE vs. MSI) roughly `10s` after startup and every `24h` while running.
+- **Download & apply**: Downloads signed updater packages in the background so the app remains available. Installs on **full quit** (no reopen) or manually from **Settings → App → About** (apply & restart). **Close-to-tray alone does not apply** a pending update.
+- **Upgrade & signing**: Upgrading from `v2.5.0` or earlier requires a one-time manual EXE/MSI upgrade matching the installed format. Tauri updater signatures are distinct from Windows Authenticode code signing.
+
 ## 3. Known Quirks & Verification Notes
 - **Pre-existing Vitest 4 fake-timer quirk**: `src/lib/playback/store.test.ts` (`ignores stale pending seek after timeout`) may time out in `afterEach` (`vi.useRealTimers()`) under Vitest 4; all other frontend test suites run cleanly.
-- **No CI release workflow**: Releases are built locally on Windows via `npm run tauri build` (`msi` + `nsis`) and published to GitHub Releases against annotated tags (`git tag -a vX.Y.Z -m "VinylDeck vX.Y.Z"`).
+- **Repeatable Windows release process**: Tag `vX.Y.Z` from `main` to trigger `.github/workflows/windows-release.yml` using `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository Actions secrets (optional local Windows release build when the key is provided). Publishes `.exe`, `.msi`, `latest.json`, `SHA256SUMS`, and updater `.sig` files. Keep the private signing key in offline recovery custody and **never commit** it to git.
 - **Version Sync Checklist (6 files)** before every release tag:
   1. `package.json`
   2. `package-lock.json`

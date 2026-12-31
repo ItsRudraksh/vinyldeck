@@ -32,6 +32,16 @@ import {
 import type { MiniSurface } from "../../lib/settings/miniSurface";
 import { GPU_PREFERENCES, RENDER_QUALITIES, VINYL_PRESSINGS } from "../../lib/settings/types";
 import type { GpuPreference, RenderQuality, VinylPressing } from "../../lib/settings/types";
+import {
+  GITHUB_RELEASES_URL,
+  UNAVAILABLE_UPDATE_STATUS,
+  checkForUpdates,
+  connectUpdateStatus,
+  getUpdateStatusText,
+  installUpdate,
+  isUpdateBusy,
+} from "../../lib/updater";
+import type { UpdateStatus } from "../../lib/updater";
 import { setNativeAlwaysOnTop, setNativeWindowMode } from "../../lib/window";
 import type { WindowMode } from "../../lib/window/types";
 import "./Settings.css";
@@ -160,7 +170,12 @@ export function Settings({ open, onClose }: SettingsProps) {
     }
   });
   const [cacheStatus, setCacheStatus] = useState<"idle" | "clearing" | "cleared">("idle");
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>(UNAVAILABLE_UPDATE_STATUS);
+  const updateEventSeqRef = useRef(0);
+  const settingsOpenRef = useRef(open);
   const contentRef = useRef<HTMLDivElement | null>(null);
+
+  settingsOpenRef.current = open;
 
   useEffect(() => {
     if (!open) return;
@@ -168,8 +183,17 @@ export function Settings({ open, onClose }: SettingsProps) {
     void fetchGpuProfile().then((profile) => {
       if (active) setGpuProfile(profile);
     });
+    const disconnectUpdater = connectUpdateStatus(
+      (nextStatus) => {
+        if (active) setUpdateStatus(nextStatus);
+      },
+      () => {
+        updateEventSeqRef.current += 1;
+      },
+    );
     return () => {
       active = false;
+      disconnectUpdater();
     };
   }, [open]);
 
@@ -226,6 +250,32 @@ export function Settings({ open, onClose }: SettingsProps) {
     await clearAllLyricsCaches();
     setCacheStatus("cleared");
     window.setTimeout(() => setCacheStatus("idle"), 2000);
+  }
+
+  async function handleCheckForUpdates() {
+    if (isUpdateBusy(updateStatus) || updateStatus.phase === "unavailable" || updateStatus.phase === "ready") {
+      return;
+    }
+    const seqBefore = updateEventSeqRef.current;
+    setUpdateStatus({ phase: "checking", version: updateStatus.version, message: null });
+    const nextStatus = await checkForUpdates();
+    if (settingsOpenRef.current && updateEventSeqRef.current === seqBefore) {
+      setUpdateStatus(nextStatus);
+    }
+  }
+
+  async function handleInstallUpdate() {
+    if (updateStatus.phase !== "ready") return;
+    const seqBefore = updateEventSeqRef.current;
+    setUpdateStatus({
+      phase: "installing",
+      version: updateStatus.version,
+      message: null,
+    });
+    const nextStatus = await installUpdate();
+    if (settingsOpenRef.current && updateEventSeqRef.current === seqBefore) {
+      setUpdateStatus(nextStatus);
+    }
   }
 
   function applyCommittedSettings(nextSettings: typeof settings) {
@@ -1104,8 +1154,66 @@ export function Settings({ open, onClose }: SettingsProps) {
                     </div>
                   )}
 
+                  <div className="settings-update-card" aria-label="App updates">
+                    <div className="settings-update-card__header">
+                      <span className="settings-toggle-row__copy">
+                        <span className="settings-toggle-row__label">
+                          Updates
+                        </span>
+                        <span className="settings-toggle-row__description">
+                          Checks after launch and every 24h. Downloads in the background and applies on full quit.
+                        </span>
+                      </span>
+                      <span
+                        className="settings-update-card__status"
+                        aria-live="polite"
+                      >
+                        {getUpdateStatusText(updateStatus)}
+                      </span>
+                    </div>
+                    <div className="settings-update-card__actions">
+                      <button
+                        type="button"
+                        className="settings-inline-btn"
+                        disabled={
+                          isUpdateBusy(updateStatus) ||
+                          updateStatus.phase === "unavailable" ||
+                          updateStatus.phase === "ready"
+                        }
+                        onClick={() => void handleCheckForUpdates()}
+                      >
+                        {updateStatus.phase === "checking"
+                          ? "Checking..."
+                          : updateStatus.phase === "downloading"
+                            ? "Downloading..."
+                            : updateStatus.phase === "installing"
+                              ? "Installing..."
+                              : "Check for updates"}
+                      </button>
+                      {updateStatus.phase === "ready" && (
+                        <button
+                          type="button"
+                          className="settings-inline-btn settings-inline-btn--primary"
+                          onClick={() => void handleInstallUpdate()}
+                        >
+                          Apply and restart
+                        </button>
+                      )}
+                      {updateStatus.phase === "unavailable" && (
+                        <a
+                          href={GITHUB_RELEASES_URL}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="settings-inline-btn settings-update-link"
+                        >
+                          GitHub Releases
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="settings-about-compact" aria-label="About VinylDeck">
-                    <span>VinylDeck 2.5.0</span>
+                    <span>VinylDeck 2.6.0</span>
                     <span>WebGL2 PBR · Kinetic Lyrics · Persistent Acrylic</span>
                   </div>
                 </div>

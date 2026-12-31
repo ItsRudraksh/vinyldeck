@@ -1,7 +1,14 @@
 # VinylDeck: Current State
 
-**Current Windows version** `v2.5.0`, dated 2026-12-31. [Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0)
+**Current Windows version** `v2.6.0` (desktop updater; previous release `v2.5.0`, dated 2026-12-31). [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0)
 **Fast Agent Onboarding:** Read `AGENTS.md` -> `docs/AGENT_HANDOFF.md` -> this section (everything below is historical archive).
+
+## v2.6.0 Desktop Updater
+
+- **Updater behavior**: Checks GitHub Releases over HTTPS for stable `latest.json` (with format keys for NSIS EXE vs. MSI) roughly `10s` after startup and every `24h` while running. Downloads signed updater packages in the background while keeping the app available. Installs on **full quit** (no reopen) or manually from **Settings → App → About** (apply & restart). Close-to-tray alone does **not** apply a pending update.
+- **Upgrade & signing**: Users on `v2.5.0` or earlier perform a one-time manual EXE/MSI upgrade matching the installed format. Tauri updater package signatures are distinct from Windows Authenticode code signing.
+- **Repeatable Windows release process**: Tag `vX.Y.Z` from `main` for `.github/workflows/windows-release.yml` using `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repo Actions secrets (optional local Windows release build if key provided). Publishes `.exe`, `.msi`, `latest.json`, `SHA256SUMS`, and updater `.sig` files. Keep private signing key in offline recovery custody and never commit it.
+- **Release URL**: `https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0`. Android development remains on the `android` branch.
 
 ## v2.5.0 Release Baseline (2026-12-31)
 

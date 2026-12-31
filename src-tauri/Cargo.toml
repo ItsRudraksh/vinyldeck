@@ -1,6 +1,6 @@
 [package]
 name = "vinyldeck"
-version = "2.5.0"
+version = "2.6.0"
 description = "A cinematic vinyl experience for everything playing on your computer."
 authors = ["VinylDeck"]
 edition = "2021"
@@ -36,6 +36,7 @@ rust-glass = { version = "0.5", optional = true }
 
 # Windows-specific WinRT, DWM, DXGI, DirectComposition, and WASAPI loopback bindings
 [target.'cfg(windows)'.dependencies]
+tauri-plugin-updater = "2"
 wasapi = "0.16"
 windows = { version = "0.56", features = [
   "Win32_Foundation",

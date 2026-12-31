@@ -1,0 +1,152 @@
+name: Windows Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+      - '!v*-*'
+      - '!v*+*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, Sign & Publish Windows Release
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Validate trusted stable release tag
+        env:
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_REF -cnotmatch '^refs/tags/v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
+            throw "Refusing to run release workflow for non-stable ref '$env:RELEASE_REF'."
+          }
+          if ($env:RELEASE_REF -cne "refs/tags/$env:RELEASE_TAG") {
+            throw "Tag mismatch between ref '$env:RELEASE_REF' and ref_name '$env:RELEASE_TAG'."
+          }
+          Write-Host "Validated stable release tag: $env:RELEASE_TAG"
+
+      - name: Check remote release is not already published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $prevPref = $ErrorActionPreference
+          try {
+            $ErrorActionPreference = 'Continue'
+            $raw = & gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPO --json isDraft 2>&1
+            $code = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = $prevPref
+          }
+          if ($code -eq 0) {
+            $rel = ($raw | Out-String) | ConvertFrom-Json
+            if (-not $rel.isDraft) {
+              throw "Refusing to overwrite published GitHub release '$env:RELEASE_TAG'."
+            }
+            Write-Host "Existing draft found for $env:RELEASE_TAG; safe rerun will update draft."
+          } elseif (($raw | Out-String) -notmatch '(?i)release not found') {
+            throw "Failed to inspect GitHub release '$env:RELEASE_TAG': $($raw | Out-String)"
+          } else {
+            Write-Host "No existing release found for $env:RELEASE_TAG."
+          }
+
+      - name: Checkout tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the tag points to a commit on main
+        run: git merge-base --is-ancestor HEAD origin/main
+
+      - name: Verify version sync and changelog notes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode check-versions
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Restore Rust cache
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: 'src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm run test:frontend
+
+      - name: Run locked Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+
+      - name: Build and sign Windows MSI and NSIS installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw 'Missing required secret TAURI_SIGNING_PRIVATE_KEY.'
+          }
+          npx --no-install tauri build --bundles msi,nsis
+
+      - name: Prepare and verify release manifest, checksums, and notes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode prepare
+
+      - name: Upload release assets to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode upload-draft
+
+      - name: Verify draft release integrity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode verify-draft
+
+      - name: Publish verified draft as latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode publish

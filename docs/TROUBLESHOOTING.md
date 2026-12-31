@@ -1,4 +1,4 @@
-# Troubleshooting (v2.5.0)
+# Troubleshooting (v2.6.0)
 
 ## No Track Appears
 
@@ -44,7 +44,13 @@ VinylDeck persists up to 250 fetched lyric tracks and 250 enrichments in `%APPDA
 
 **Quit To Tray** is enabled by default. Use tray **Quit**, press `Ctrl+Q`, or disable **Quit To Tray** in **Settings -> Other**.
 
+## Desktop Updater Does Not Apply An Update
+
+- VinylDeck checks GitHub Releases over HTTPS (`latest.json` with installer format keys) roughly **10 seconds** after startup and every **24 hours** while running, downloading signed updater packages in the background.
+- **Close-to-tray alone does not apply** a pending update. Use tray **Quit**, press `Ctrl+Q`, disable **Quit To Tray** and close, or use **Settings → App → About** to manually apply & restart. Full quit installs silently with no reopen.
+- If you are on **v2.5.0 or earlier**, perform a one-time manual upgrade from [v2.6.0 Releases](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0), choosing the **same installer type** (EXE or MSI) you already installed.
+
 ## WebView2 Or Unsigned Installer Warnings
 
 - VinylDeck requires the Microsoft WebView2 Runtime on Windows.
-- Local unsigned installers display `Publisher: Unknown` in Windows UAC until code-signed with a trusted certificate.
+- Tauri updater package signatures are distinct from Windows Authenticode code signing. Unsigned installers may still display `Publisher: Unknown` in Windows UAC until signed with a trusted Authenticode certificate.

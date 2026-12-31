@@ -1,6 +1,9 @@
 use tauri::{AppHandle, Manager};
 
-use crate::window::{MAIN_LABEL, MINI_LABEL};
+use crate::{
+    updater,
+    window::{MAIN_LABEL, MINI_LABEL},
+};
 
 #[tauri::command]
 pub fn cmd_quit(app: AppHandle) {
@@ -8,6 +11,23 @@ pub fn cmd_quit(app: AppHandle) {
 }
 
 pub(crate) fn quit(app: &AppHandle) {
+    if updater::try_install_on_quit(app) {
+        return;
+    }
+    finish_quit(app);
+}
+
+pub(crate) fn hide_all_windows(app: &AppHandle) {
+    for label in quit_destroy_order() {
+        if let Some(window) = app.get_webview_window(label) {
+            if let Err(error) = window.hide() {
+                eprintln!("[VinylDeck lifecycle] failed to hide {label}: {error}");
+            }
+        }
+    }
+}
+
+pub(crate) fn finish_quit(app: &AppHandle) {
     for label in quit_destroy_order() {
         if let Some(window) = app.get_webview_window(label) {
             if let Err(error) = window.destroy() {

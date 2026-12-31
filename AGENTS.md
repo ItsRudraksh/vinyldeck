@@ -5,7 +5,7 @@
 - Use `rg` and `fd` for targeted lookups rather than reading unrelated directories.
 - Never touch `landing/` unless the user explicitly asks to change the marketing site.
 
-## Source Of Truth (v2.5.0)
+## Source Of Truth (v2.6.0)
 - **Fast AI onboarding**: `docs/AGENT_HANDOFF.md` (subsystem map, shader uniforms, invariants, release checklist)
 - **Current product state**: `.agents/memory/state.md`
 - **Architecture locks**: `.agents/memory/decisions.md`
@@ -45,7 +45,7 @@ npm run tauri build
 | Rust tests | `npm run test:rust` |
 | Whitespace | `git diff --check` |
 
-## Current Architectural Locks (v2.5.0)
+## Current Architectural Locks (v2.6.0)
 - **Active shells**: `noir` and `glass` only. Legacy `aurora`, `vapor`, and `paper` values migrate into Noir/Glass + `ambientMode`; do not re-expose them as shell choices.
 - **Active vinyl renderer**: WebGL2 PBR (`VinylPbrCanvas.tsx` + `pbrDisc.glsl.ts`) with CSS fallback in Eco/no-WebGL environments. `Auto` selects across all 16 physical crafts (`black`, `marble`, `liquid`, `dubplate`, `ceramic`, `frosted`, `cdr`, `kintsugi`, `dichroic`, `clear`, `smoke`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`).
 - **Curated ambient auto-pairing**: `ambientMode` defaults to `"auto"`, pairing each resolved vinyl craft to its matching GPU shader (`kawarp`, `caustics`, `shafts`, `beam`, `aurora`) via `getPairedAmbientMode()` with 450 ms GPU crossfades.
@@ -54,6 +54,7 @@ npm run tauri build
 - **Rust-owned authorities**: Playback (SMTC), persisted settings (`settings.json` v2, including `miniWidgetContent` defaulting to `"vinyl"`), lyrics cache (`lyrics_cache_v1.json`), Mini placement (`mini-placement.json`), WASAPI FFT, and window lifecycle are owned by Rust. WebViews act as readers/controllers.
 - **Shared Mini window & surfaces**: Standard, Acrylic, Vinyl Widget, and Lyrics Widget share the single frameless native Mini window (`Settings → App → Advanced → Mini Surface`, `M` to toggle Mini, `B` to cycle). Android is developed separately on the `android` branch.
 - **Version sync on release**: Keep `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lyrics/mod.rs` user-agent, and `src/components/Settings/index.tsx` About version identical before tagging.
+- **Desktop updater & release process (v2.6.0)**: Checks GitHub HTTPS stable `latest.json` (with format keys) ~10s after startup and every 24h while running; signed background download keeps app available; applies on full quit (no reopen) or manual **Settings → App → About** apply & restart (close-to-tray alone does not apply). One-time manual EXE/MSI upgrade from v2.5.0/earlier matching installer type. Updater signatures are distinct from Authenticode. Releases tag `vX.Y.Z` from `main` via `.github/workflows/windows-release.yml` using `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repo Actions secrets (never commit private keys; keep offline recovery custody).
 - **Windows PowerShell patches**: When giving PowerShell file patches to the user, always set `$ErrorActionPreference = "Stop"`, resolve paths with `Join-Path (Get-Location).Path $RelPath`, normalize CRLF to LF before `.Replace(...)`, and write UTF-8 without BOM (`New-Object System.Text.UTF8Encoding($false)`).
 
 ## Repo Hygiene

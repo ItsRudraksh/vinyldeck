@@ -1,4 +1,4 @@
-# Tauri API Reference (v2.5.0)
+# Tauri API Reference (v2.6.0)
 
 Internal command, Channel, and event contract between the React frontend and the Tauri v2 Rust backend (`src-tauri/src/lib.rs`).
 
@@ -110,3 +110,11 @@ Defined in `src-tauri/src/window/mod.rs` and `src-tauri/src/app_lifecycle.rs`.
 | `cmd_quit` | none | Destroy windows cleanly and exit process |
 
 Close requests hide to tray when `quitToTray` is `true` and exit when `false`. `startWithWindows` syncs directly with `tauri-plugin-autostart`. Mini placement persists monitor name, logical size (`160`–`600` px per axis), and work-area fractions in `mini-placement.json`.
+
+## Desktop Updater Contract (v2.6.0)
+
+- **Feed URL & format**: Fetches stable `latest.json` from GitHub Releases over HTTPS with format keys distinguishing NSIS EXE and MSI updater packages.
+- **Check cadence**: Runs roughly `10s` after startup and every `24h` while the app remains running.
+- **Download & install semantics**: Signed updater packages download in the background without interrupting playback or UI availability. Staged updates apply on **full quit** (no reopen) or via manual **Settings → App → About** apply & restart. Close-to-tray alone does **not** apply a pending update.
+- **Signatures**: Updater package signatures (`.sig`) are verified by Tauri and are distinct from Windows Authenticode code signing.
+- **Manual baseline**: Installs on `v2.5.0` or earlier require a one-time manual upgrade using the same installer type (EXE or MSI).

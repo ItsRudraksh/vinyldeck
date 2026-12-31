@@ -2806,6 +2806,54 @@
   cursor: default;
 }
 
+.settings-inline-btn--primary {
+  border-color: color-mix(in srgb, var(--ui-accent) 62%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-accent) 20%, var(--ui-bg));
+}
+
+.settings-inline-btn--primary:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 30%, var(--ui-bg));
+}
+
+.settings-update-card {
+  margin-top: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 68%, transparent);
+  background: color-mix(in srgb, var(--ui-bg) 42%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-update-card__header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-update-card__status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: var(--mono-tracking);
+  color: var(--ui-text-secondary);
+}
+
+.settings-update-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-update-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .settings-about-compact {
   margin-top: 20px;
   padding-top: 14px;
@@ -2833,7 +2881,8 @@
   color: rgba(14, 22, 32, 0.96);
 }
 
-[data-theme="glass"] .settings-ai-card {
+[data-theme="glass"] .settings-ai-card,
+[data-theme="glass"] .settings-update-card {
   background: rgba(255, 255, 255, 0.64);
   border-color: rgba(24, 48, 74, 0.16);
 }
@@ -2843,6 +2892,12 @@
   background: rgba(255, 255, 255, 0.86);
   border-color: rgba(24, 48, 74, 0.22);
   color: rgba(14, 22, 32, 0.94);
+}
+
+[data-theme="glass"] .settings-inline-btn--primary {
+  background: rgba(0, 112, 217, 0.14);
+  border-color: rgba(0, 112, 217, 0.48);
+  color: rgba(14, 22, 32, 0.96);
 }
 
 @media (max-width: 680px) {

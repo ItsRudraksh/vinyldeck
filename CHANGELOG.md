@@ -4,6 +4,18 @@ All notable changes to VinylDeck are documented in this file.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-31
+
+### Added
+- **Desktop Background Updater**: Checks GitHub Releases over HTTPS for stable `latest.json` (with installer format keys matching NSIS EXE vs. MSI) roughly 10 seconds after startup and every 24 hours while running.
+- **Non-Disruptive Signed Downloads & Deferred Install**: Downloads signed updater packages in the background so VinylDeck stays available during playback. Staged updates install automatically on **full quit** (with no reopen) or immediately on demand from **Settings → App → About** via apply & restart. Close-to-tray alone does **not** apply a pending update.
+- **Repeatable Windows Release Pipeline**: Added documented tag-driven release process (`vX.Y.Z` from `main`) backed by `.github/workflows/windows-release.yml` using `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository Actions secrets (with optional local Windows release builds when the signing key is provided). Publishes EXE, MSI, `latest.json`, `SHA256SUMS`, and updater signature files (`.sig`).
+
+### Notes
+- **One-Time Manual Upgrade**: Users on `v2.5.0` or earlier must perform a one-time manual upgrade to `v2.6.0` by downloading the **same installer type** (EXE or MSI) they already have installed.
+- **Signing Distinction**: Tauri updater package signatures verify update integrity and authenticity inside the app; they are distinct from Windows Authenticode code signing.
+- **Release**: [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0). Android development remains on the `android` branch.
+
 ## [2.5.0] - 2026-12-31
 
 ### Added

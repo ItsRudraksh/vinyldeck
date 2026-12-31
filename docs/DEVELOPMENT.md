@@ -1,4 +1,4 @@
-# Development Guide (v2.5.0)
+# Development Guide (v2.6.0)
 
 Contributor setup, verification gates, and architecture rules for working on VinylDeck locally.
 
@@ -86,10 +86,30 @@ npm run tauri build
 - Never modify `landing/` unless explicitly requested.
 - Mini mode stays a separate resizable (`160`–`600` px) frameless WebView shared by Standard, Acrylic, Vinyl Widget, and Lyrics Widget (`miniWidgetContent`), with placement saved in `mini-placement.json`. Android lives on the separate `android` branch.
 
-## Release Checklist
+## Windows Release Process
 
-1. Sync version across all 6 files: `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lyrics/mod.rs` user-agent, and `src/components/Settings/index.tsx` About version.
-2. Update `CHANGELOG.md`, `README.md`, `docs/AGENT_HANDOFF.md`, and `.agents/memory/state.md`.
-3. Run verification gates (`npm run build`, `npm run test:frontend`, Rust checks).
-4. Merge cleanly to `main`, create annotated tag (`git tag -a vX.Y.Z -m "VinylDeck vX.Y.Z"`), and push `main` + tag.
-5. Build local Windows installers (`npm run tauri build`) and attach the matching `X.Y.Z` `.msi` and `.exe` bundles to the GitHub Release.
+VinylDeck uses a repeatable tag-driven Windows release pipeline (`vX.Y.Z` tagged from `main`) targeting `.github/workflows/windows-release.yml`.
+
+### Pre-Release Checklist
+1. Sync the version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, the lyrics user-agent in `src-tauri/src/lyrics/mod.rs`, and the About panel in `src/components/Settings/index.tsx`.
+2. Update `CHANGELOG.md`, `README.md`, `docs/USER_GUIDE.md`, `docs/DEVELOPMENT.md`, `docs/AGENT_HANDOFF.md`, `docs/API.md`, `docs/TROUBLESHOOTING.md`, `llms.txt`, and `.agents/memory/state.md`.
+3. Run verification gates (`npm run build`, `npm run test:frontend`, `npm run fmt:rust`, `npm run clippy:rust`, `npm run test:rust`, `git diff --check`).
+4. Merge cleanly to `main`, create an annotated tag (`git tag -a vX.Y.Z -m "VinylDeck vX.Y.Z"`), and push `main` and the tag.
+
+### Automated Release Workflow (`.github/workflows/windows-release.yml`)
+- Triggered by pushing a `vX.Y.Z` tag from `main`.
+- Reads `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from GitHub repository Actions secrets.
+- Builds and signs the Windows x64 installers and publishes all release assets to GitHub Releases:
+  - NSIS installer (`.exe`) and updater signature (`.sig`)
+  - MSI installer (`.msi`) and updater signature (`.sig`)
+  - Stable updater manifest (`latest.json`) with format keys for EXE (NSIS) and MSI
+  - `SHA256SUMS`
+
+### Optional Local Windows Release
+Build with `npm run tauri build -- --ci` after setting `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in the build environment. Run `./scripts/prepare-release.ps1 -Tag vX.Y.Z -Mode prepare` to stage the assets. For a manual release, run the script with `-Mode upload-draft`, then `-Mode publish` to verify the uploaded assets and publish. Use the manual path after the GitHub Actions run has stopped.
+
+### Signing Key Custody & Security
+- **Never commit** the Tauri updater private key or password to git, artifacts, or release notes.
+- Store the private key and password in secure offline/recovery custody in addition to repository Actions secrets.
+- Losing the private key breaks seamless in-app upgrades for existing installs (requiring a manual reinstall to rotate the public key).
+- Tauri updater signatures are **distinct from Windows Authenticode** code signing.

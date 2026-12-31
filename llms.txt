@@ -1,4 +1,4 @@
-# VinylDeck (v2.5.0)
+# VinylDeck (v2.6.0)
 > Windows desktop app that renders the active system media session as a WebGL2 PBR vinyl deck with GPU ambient shaders, WASAPI audio reactivity, and realtime synced lyrics.
 
 ## Primary Docs
@@ -20,6 +20,7 @@
 - GPU ambient shaders (`AmbientShaderCanvas.tsx`) support `auto` (default, curated per-craft pairing via `getPairedAmbientMode()`), `kawarp`, `caustics`, `shafts`, `beam`, `aurora`, and `off`, with 450 ms GPU crossfades and zero beat-synced zoom/thump.
 - Realtime lyrics resolve through a Rust-backed multi-tier cascade (`cmd_lyrics_fetch`: LyricsPlus, KuGou KRC, BetterLyrics TTML, LRCLIB) with prosodic word-timing synthesis (`timingSynthesizer.ts`), feathered 2-layer karaoke sweep, 3-dot instrumental interludes, background vocals, damped-spring scrolling, instant offline romanization (Hangul, Kana, Gurmukhi, Devanagari), and optional BYOK AI literary translation (Gemini 2.5 Flash / OpenAI GPT-4o Mini) or free GTX fallback (`cmd_lyrics_enrich`).
 - Mini mode (`M`) is a shared frameless `160`–`600` px always-on-top WebView supporting **Standard**, **Acrylic**, **Vinyl Widget**, and **Lyrics Widget** surfaces (**Settings → App → Advanced → Mini Surface**, cycle with `B` or the Mini right-click menu). Lyrics Widget renders `LyricsStage` (`widget` presentation, `strip` layout) using the saved font, formatting, romanization, and translation settings independently of Main's Show Lyrics toggle. Supports position lock (`L`), independent edge snapping (`G`), and saved monitor placement. Android development lives on the separate `android` branch.
+- Desktop updater (v2.6.0) checks GitHub HTTPS stable `latest.json` (with format keys for NSIS EXE vs. MSI) roughly `10s` after startup and every `24h` while running, downloads signed updater packages in the background, and installs on full quit (no reopen) or manual **Settings → App → About** apply & restart (close-to-tray alone does not apply). Upgrades from `v2.5.0`/earlier require a one-time manual EXE/MSI install matching the current installer type. Updater signatures are distinct from Windows Authenticode. Release pipeline targets `.github/workflows/windows-release.yml` on `vX.Y.Z` tags from `main` using `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` Actions secrets.
 
 ## Important Paths
 - `src/App.tsx`: app boot, settings hydration, playback source setup, and render-mode routing

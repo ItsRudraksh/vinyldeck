@@ -20,10 +20,12 @@ flowchart TB
     Lyrics["Lyrics fetch, AI/GTX enrich + LRU cache"]
     Settings["Settings authority (settings.json v2)"]
     Window["Window, Win11 Acrylic, Mini placement & tray"]
+    Updater["Windows updater and installer handoff"]
   end
 
   subgraph Frontend["React + WebGL2 Frontend"]
     Source["PlaybackSource (TauriSource / MockSource)"]
+    UpdateControls["Settings update controls"]
     Reactor["audioReactor (8-float telemetry)"]
     Store["Zustand state cache"]
     Palette["Oklab quantizer + 16-craft pressingEngine"]
@@ -42,7 +44,11 @@ flowchart TB
   Stage <-->|"cmd_lyrics_*"| Lyrics
   Store <-->|"cmd_settings_* / settings-changed"| Settings
   Window --> Store
+  Releases["GitHub Releases"] -->|"HTTPS manifest and signed installer"| Updater
+  Updater <-->|"cmd_update_* / update-status-changed"| UpdateControls
 ```
+
+VinylDeck stages verified installers in memory. Tauri chooses the package for the installed format, verifies the package signature with the embedded public key, and checks that the signed version matches the manifest. The frontend displays status and requests checks or installation through Rust commands. The tray and window lifecycle apply a pending update on a full quit.
 
 ## Playback Flow
 

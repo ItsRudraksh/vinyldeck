@@ -1,4 +1,4 @@
-# User Guide (v2.5.0)
+# User Guide (v2.6.0)
 
 This guide covers using VinylDeck as a desktop companion for music playing on Windows.
 
@@ -92,6 +92,19 @@ Shortcuts work while a VinylDeck window is focused (disable in **Settings -> Oth
 | Close settings / leave fullscreen | `Escape` |
 | Quit | `Ctrl+Q` |
 
+## Updates
+
+Starting with **v2.6.0**, VinylDeck includes a built-in Windows desktop updater:
+
+- **Automatic checks**: Checks GitHub Releases over HTTPS for stable `latest.json` (using installer format keys for EXE/NSIS vs. MSI) roughly **10 seconds** after startup and every **24 hours** while running.
+- **Background downloads**: Signed updater packages download in the background so playback and the app remain available.
+- **How updates apply**:
+  - **Full quit** VinylDeck (tray **Quit**, `Ctrl+Q`, or closing with Quit To Tray disabled) to install the staged update silently with **no reopen**.
+  - Or open **Settings → App → About** to manually apply & restart right away.
+  - **Close-to-tray alone does not apply** a pending update.
+- **Upgrading from v2.5.0 or earlier**: Perform a one-time manual upgrade from the [v2.6.0 Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0). Choose the **same installer type** (EXE or MSI) you already have installed.
+- **Signing note**: Updater package signatures are verified by Tauri and are distinct from Windows Authenticode code signing (so unsigned installers may still show `Publisher: Unknown` in Windows UAC).
+
 ## Settings Overview
 
 | Section | Options |
@@ -101,8 +114,8 @@ Shortcuts work while a VinylDeck window is focused (disable in **Settings -> Oth
 | Lyrics | Show Lyrics, Kinetic Motion, Stage Layout, Lyrics Side, Font Style, Text Size, Auto-Romanize, Romanized, Translated, Translation Language, optional BYOK AI Translation |
 | App (`Advanced`) | Window mode, Always On Top, Lean-Back Mode, Cursor Hide, Idle Timeout, Mini Surface (Standard, Acrylic, Vinyl Widget, Lyrics Widget), Lock Mini, Snap to edges |
 | Other | GPU Preference (`Auto` / `dGPU` / `iGPU`), Keyboard Shortcuts, Quit To Tray, Start With Windows |
-| About | App version (`2.5.0` target), detected GPU profile, and build information |
+| Updates and About | Update status, **Check for updates**, **Apply and restart**, and the installed version |
 
 ## Troubleshooting
 
-See [Troubleshooting](./TROUBLESHOOTING.md) for media-session detection, GPU/WebGL2, WASAPI audio, lyrics cache, Mini surface, and shortcut issues.
+See [Troubleshooting](./TROUBLESHOOTING.md) for media-session detection, GPU/WebGL2, WASAPI audio, lyrics cache, Mini surface, updater, and shortcut issues.

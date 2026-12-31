@@ -5,6 +5,7 @@ mod lyrics;
 mod media;
 mod settings;
 mod tray;
+mod updater;
 mod window;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -21,6 +22,7 @@ pub fn run() {
         .manage(media::MediaState::new())
         .manage(settings::SettingsState::new())
         .manage(lyrics::LyricsState::new())
+        .manage(updater::UpdaterRuntimeState::new())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -45,6 +47,9 @@ pub fn run() {
             lyrics::cmd_lyrics_enrich,
             lyrics::cmd_lyrics_clear_cache,
             app_lifecycle::cmd_quit,
+            updater::cmd_update_status,
+            updater::cmd_update_check,
+            updater::cmd_update_install,
             window::cmd_set_always_on_top,
             window::cmd_set_window_mode,
         ])
@@ -54,6 +59,7 @@ pub fn run() {
             tauri::async_runtime::block_on(lyrics::initialize_lyrics_cache(app_handle));
             media::poller::start_smtc_poller(app.handle().clone());
             tray::setup_tray(app)?;
+            updater::initialize(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

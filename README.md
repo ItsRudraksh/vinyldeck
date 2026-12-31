@@ -39,6 +39,7 @@ Built with Tauri v2, Rust, React 19, WebGL2, and Windows SMTC + WASAPI loopback 
 - **Realtime synced lyrics** — multi-tier fetch (LyricsPlus, KuGou KRC, BetterLyrics TTML, LRCLIB) with prosodic word-timing synthesis, feathered karaoke sweep, 3-dot instrumental gap interludes, background vocals, damped-spring scrolling (Split View or Compact Strip), click-to-seek, automatic hide on instrumentals, offline romanization (Hangul, Kana, Gurmukhi, Devanagari), and optional BYOK AI literary translation (Gemini 2.5 Flash / OpenAI GPT-4o Mini) or free GTX translation in 12 languages.
 - **Native Windows desktop feel** — Main, Fullscreen, and a shared frameless Mini window (`160`–`600` px per axis) with **Standard**, live Win11 frosted **Acrylic**, **Vinyl Widget**, and **Lyrics Widget** surfaces (**Settings → App → Advanced → Mini Surface** or press `M`, then cycle with `B`). Lyrics Widget shares your font, formatting, romanization, and translation settings independently of Main's Show Lyrics toggle. Includes saved monitor placement, edge snapping, position lock, Lean-Back idle choreography, DXGI GPU preference, and tray lifecycle.
 - **Pressing card export** — right-click Main or Fullscreen to copy a 1080 × 1080 PNG pressing card to the clipboard.
+- **Background desktop updater (v2.6.0)** — checks GitHub Releases over HTTPS (`latest.json` with installer format keys) roughly 10 seconds after startup and every 24 hours while running, downloads signed updater packages in the background without interrupting playback, and installs on full quit (no reopen) or manually from **Settings → App → About** (apply & restart). Close-to-tray alone does not apply updates. Upgrading from v2.5.0 or earlier requires a one-time manual EXE or MSI install matching your current installer type.
 
 ## Preview
 
@@ -146,7 +147,7 @@ Shortcuts can be turned off in **Settings -> Other**. `Escape` remains available
 
 ## Project Status
 
-The current Windows release is v2.5.0 with x64 EXE and MSI installers. Android development lives on the `android` branch. [Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0) · [Android branch](https://github.com/ItsRudraksh/vinyldeck/tree/android)
+The v2.6.0 Windows release adds background desktop auto-updates with signed x64 EXE (NSIS) and MSI installers, a `latest.json` updater manifest, and SHA-256 checksums. Upgrading from v2.5.0 or earlier requires a one-time manual upgrade using the same installer type. Android development lives on the `android` branch. [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0) · [Android branch](https://github.com/ItsRudraksh/vinyldeck/tree/android)
 
 ## License
 
