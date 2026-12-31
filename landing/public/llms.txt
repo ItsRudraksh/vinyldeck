@@ -1,14 +1,15 @@
-# VinylDeck v2.5.0
+# VinylDeck v2.6.0
 
 > A native Windows 10 & 11 desktop music visualizer, turntable instrument, and word-synced lyrics widget built with Tauri v2, Rust, and WebGL2.
 
 ## Key Facts
-- Latest Version: v2.5.0 (released 2026-12-31)
+- Latest Version: v2.6.0 (released 2026-12-31)
 - Platform: Windows 10 & Windows 11 (x64)
 - License: MIT (Free & Open Source)
 - Installers:
-  - NSIS Setup (.exe): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.5.0/VinylDeck_2.5.0_x64-setup.exe (4.02 MiB, SHA-256: edfa7e934bf12884effd7c051d067f65fe83c7233727783b4aa9aa8d7ce71229)
-  - MSI Installer (.msi): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.5.0/VinylDeck_2.5.0_x64_en-US.msi (5.57 MiB, SHA-256: 30bfa1cfce6cacbb0c109fc69e9d4200a20ae2d8f5e3713ab3a9b23b5f67e46c)
+  - NSIS Setup (.exe): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.6.0/VinylDeck_2.6.0_x64-setup.exe (4.32 MiB, SHA-256: ecad9dd4723fa51f06a158d386479978fbbd1ace2570541e34223e5af1e46fc2)
+  - MSI Installer (.msi): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.6.0/VinylDeck_2.6.0_x64_en-US.msi (6.13 MiB, SHA-256: d7e8fb38b23d9c13772d81c2d1345ad84101f614a29e6545626accf48e8fcfb8)
+- Updates: VinylDeck checks shortly after launch and every 24 hours. Signed updates install on full quit or from Settings → App → About. Upgrade once from v2.5.0 or earlier using your existing installer type (.exe or .msi).
 - Source Code: https://github.com/ItsRudraksh/vinyldeck
 - Media Integration: Native Windows WinRT SMTC (System Media Transport Controls) — works with Spotify, YouTube Music, Apple Music, Tidal, browser tabs, and local players with zero account login or API keys.
 
