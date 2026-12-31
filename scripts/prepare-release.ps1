@@ -221,7 +221,7 @@ function Get-StablePubDateUtc {
       $ErrorActionPreference = 'Continue'
       $null = & git rev-parse --verify --quiet "refs/tags/$ReleaseTag" 2>$null
       $ref = if ($LASTEXITCODE -eq 0) { "refs/tags/$ReleaseTag" } else { 'HEAD' }
-      $gitDate = (& git show -s --format=%cI $ref 2>$null)
+      $gitDate = (& git log -1 --format=%cI $ref 2>$null)
       if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($gitDate)) {
         throw "Failed to derive stable pub_date from git ref '$ref'."
       }
