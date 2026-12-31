@@ -4,6 +4,9 @@ All notable changes to VinylDeck are documented in this file.
 
 ## [Unreleased]
 
+### Removed
+- Retired the Android project and removed obsolete development branches.
+
 ## [2.6.0] - 2026-12-31
 
 ### Added
@@ -14,7 +17,7 @@ All notable changes to VinylDeck are documented in this file.
 ### Notes
 - **One-Time Manual Upgrade**: Users on `v2.5.0` or earlier must perform a one-time manual upgrade to `v2.6.0` by downloading the **same installer type** (EXE or MSI) they already have installed.
 - **Signing Distinction**: Tauri updater package signatures verify update integrity and authenticity inside the app; they are distinct from Windows Authenticode code signing.
-- **Release**: [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0). Android development remains on the `android` branch.
+- [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0)
 
 ## [2.5.0] - 2026-12-31
 
@@ -27,7 +30,7 @@ All notable changes to VinylDeck are documented in this file.
 - **Frameless Widget Chrome**: `sync_mini_surface` clears the native backdrop, DWM border, and corner rounding (`DWMWA_COLOR_NONE`, `DWMWCP_DONOTROUND`) when opening Widget directly or switching via `B` or the Mini context menu.
 
 ### Notes
-- Windows x64 EXE and MSI installers are available from GitHub. Android development lives on the `android` branch. [Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0)
+- Windows x64 EXE and MSI installers are available from GitHub. [Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0)
 
 ## [2.4.0] - 2026-12-30
 

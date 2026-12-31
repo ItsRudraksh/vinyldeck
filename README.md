@@ -147,7 +147,7 @@ Shortcuts can be turned off in **Settings -> Other**. `Escape` remains available
 
 ## Project Status
 
-The v2.6.0 Windows release adds background desktop auto-updates with signed x64 EXE (NSIS) and MSI installers, a `latest.json` updater manifest, and SHA-256 checksums. Upgrading from v2.5.0 or earlier requires a one-time manual upgrade using the same installer type. Android development lives on the `android` branch. [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0) · [Android branch](https://github.com/ItsRudraksh/vinyldeck/tree/android)
+The v2.6.0 Windows release adds background desktop auto-updates with signed x64 EXE (NSIS) and MSI installers, a `latest.json` updater manifest, and SHA-256 checksums. Upgrading from v2.5.0 or earlier requires a one-time manual upgrade using the same installer type. [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0)
 
 ## License
 

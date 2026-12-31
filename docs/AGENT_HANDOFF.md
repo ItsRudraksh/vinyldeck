@@ -4,7 +4,7 @@ Fast technical onboarding blueprint so any AI agent can pick up VinylDeck immedi
 
 ## 1. Current Baseline
 - **Windows release**: `v2.6.0` (desktop updater and tag-driven Windows releases). Previous release: `v2.5.0` (2026-12-31). [Windows release (v2.6.0)](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0)
-- **Android Branch**: Android development lives on the separate `android` branch; do not mix it into Windows releases.
+- **Repository scope**: `main` contains the Windows desktop project.
 - **Active Shells**: `noir` (OLED velvet room) and `glass` (high-key liquid display case). Legacy `aurora`, `vapor`, and `paper` exist only as migration inputs in `src/lib/themes/applier.ts` and `src-tauri/src/settings/mod.rs`.
 - **Hard Scope Boundary**: **Never edit `landing/`** unless the user explicitly asks to modify the marketing website.
 

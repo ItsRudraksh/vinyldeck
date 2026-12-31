@@ -84,7 +84,7 @@ npm run tauri build
 - **Zero beat-synced zoom/thump**: Never add looming scale/zoom pulses or bass width-stretching to vinyl, lyrics, or ambient backgrounds.
 - Do not restore the vinyl center spindle hole (`.vinyl-hole`).
 - Never modify `landing/` unless explicitly requested.
-- Mini mode stays a separate resizable (`160`–`600` px) frameless WebView shared by Standard, Acrylic, Vinyl Widget, and Lyrics Widget (`miniWidgetContent`), with placement saved in `mini-placement.json`. Android lives on the separate `android` branch.
+- Mini mode stays a separate resizable (`160`–`600` px) frameless WebView shared by Standard, Acrylic, Vinyl Widget, and Lyrics Widget (`miniWidgetContent`), with placement saved in `mini-placement.json`.
 
 ## Windows Release Process
 

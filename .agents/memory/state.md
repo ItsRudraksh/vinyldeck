@@ -8,13 +8,14 @@
 - **Updater behavior**: Checks GitHub Releases over HTTPS for stable `latest.json` (with format keys for NSIS EXE vs. MSI) roughly `10s` after startup and every `24h` while running. Downloads signed updater packages in the background while keeping the app available. Installs on **full quit** (no reopen) or manually from **Settings → App → About** (apply & restart). Close-to-tray alone does **not** apply a pending update.
 - **Upgrade & signing**: Users on `v2.5.0` or earlier perform a one-time manual EXE/MSI upgrade matching the installed format. Tauri updater package signatures are distinct from Windows Authenticode code signing.
 - **Repeatable Windows release process**: Tag `vX.Y.Z` from `main` for `.github/workflows/windows-release.yml` using `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repo Actions secrets (optional local Windows release build if key provided). Publishes `.exe`, `.msi`, `latest.json`, `SHA256SUMS`, and updater `.sig` files. Keep private signing key in offline recovery custody and never commit it.
-- **Release URL**: `https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0`. Android development remains on the `android` branch.
+- **Release URL**: `https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.6.0`.
+- **Repository scope**: `main` contains the Windows desktop project. The Android project and obsolete development branches were retired.
 
 ## v2.5.0 Release Baseline (2026-12-31)
 
 - **Lyrics Widget**: Uses Mini’s shared frameless native window (`160`–`600` px per axis) and `LyricsStage` (`widget` presentation, `strip` layout). Open Mini with `M`, select it under **Settings → App → Advanced → Mini Surface**, or cycle **Standard**, **Acrylic**, **Vinyl Widget**, and **Lyrics Widget** with `B` or the Mini context menu. Shares font family/size, formatting, romanization, translation, and calm-motion settings while Main keeps its own Show Lyrics toggle (seeking disabled in Mini). Rust `settings.json` v2 adds `miniWidgetContent` (`"vinyl"` default, `"lyrics"`); missing or invalid values default to `"vinyl"`.
 - **Mini Acrylic and Widget**: `sync_mini_surface` updates the Mini backdrop, shadow, border, and corners on the window thread. Acrylic uses SWCA flag `0` and a transparent WebView background. Widget disables the DWM border and rounding (`DWMWA_COLOR_NONE`, `DWMWCP_DONOTROUND`) and clears the backdrop. On Windows 11 build `26300.10253`, Mini Noir measured an 81 px color transition across a test backdrop versus 84 px for Windows Terminal at 30% opacity, up from 39 px before the fix. Noir and Glass retained live blur after losing focus. Widget captures matched all 2,808 sampled corner pixels after launch via `M`, after `B` and menu transitions, and after a direct Standard-to-Widget transition.
-- The Windows release includes x64 MSI and NSIS installers with SHA-256 checksums. Android development lives on the `android` branch.
+- The Windows release includes x64 MSI and NSIS installers with SHA-256 checksums.
 
 ## v2.4.0 Release Baseline (2026-12-30)
 
