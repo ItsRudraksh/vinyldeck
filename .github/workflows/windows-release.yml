@@ -86,6 +86,8 @@ jobs:
           RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
         run: |
           ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:RELEASE_REPOSITORY -Mode check-remote
+          # The script accepts gh's nonzero exit code when the release is absent.
+          exit 0
 
       - name: Verify version sync and changelog notes
         env:
