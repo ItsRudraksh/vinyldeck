@@ -5,85 +5,93 @@ on:
     tags:
       - 'v[0-9]*.[0-9]*.[0-9]*'
       - '!v*-*'
-      - '!v*+*'
+      - '!v*\+*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing stable release tag to build and publish (e.g. v2.6.0)'
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-release-${{ github.ref }}
+  group: windows-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
     name: Build, Sign & Publish Windows Release
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: windows-2025
     timeout-minutes: 45
     permissions:
       contents: write
+    env:
+      RELEASE_REPOSITORY: ${{ github.repository }}
     defaults:
       run:
         shell: pwsh
 
     steps:
       - name: Validate trusted stable release tag
+        id: resolve
         env:
-          RELEASE_REF: ${{ github.ref }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          TRIGGER_REF: ${{ github.ref }}
+          TRIGGER_REF_NAME: ${{ github.ref_name }}
+          DISPATCH_TAG: ${{ inputs.tag }}
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
-          if ($env:RELEASE_REF -cnotmatch '^refs/tags/v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
-            throw "Refusing to run release workflow for non-stable ref '$env:RELEASE_REF'."
-          }
-          if ($env:RELEASE_REF -cne "refs/tags/$env:RELEASE_TAG") {
-            throw "Tag mismatch between ref '$env:RELEASE_REF' and ref_name '$env:RELEASE_TAG'."
-          }
-          Write-Host "Validated stable release tag: $env:RELEASE_TAG"
-
-      - name: Check remote release is not already published
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          GITHUB_REPO: ${{ github.repository }}
-        run: |
-          Set-StrictMode -Version Latest
-          $ErrorActionPreference = 'Stop'
-          $prevPref = $ErrorActionPreference
-          try {
-            $ErrorActionPreference = 'Continue'
-            $raw = & gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPO --json isDraft 2>&1
-            $code = $LASTEXITCODE
-          } finally {
-            $ErrorActionPreference = $prevPref
-          }
-          if ($code -eq 0) {
-            $rel = ($raw | Out-String) | ConvertFrom-Json
-            if (-not $rel.isDraft) {
-              throw "Refusing to overwrite published GitHub release '$env:RELEASE_TAG'."
+          $strictTag = '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$'
+          if ($env:EVENT_NAME -eq 'workflow_dispatch') {
+            if ($env:TRIGGER_REF -cne 'refs/heads/main') {
+              throw "Refusing workflow_dispatch from non-main ref '$env:TRIGGER_REF'. Run from refs/heads/main."
             }
-            Write-Host "Existing draft found for $env:RELEASE_TAG; safe rerun will update draft."
-          } elseif (($raw | Out-String) -notmatch '(?i)release not found') {
-            throw "Failed to inspect GitHub release '$env:RELEASE_TAG': $($raw | Out-String)"
+            $tag = $env:DISPATCH_TAG
+            if ([string]::IsNullOrWhiteSpace($tag) -or $tag -cnotmatch $strictTag) {
+              throw "Refusing workflow_dispatch for non-stable tag '$tag'. Expected vX.Y.Z."
+            }
+          } elseif ($env:EVENT_NAME -eq 'push') {
+            if ($env:TRIGGER_REF -cnotmatch '^refs/tags/v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
+              throw "Refusing to run release workflow for non-stable ref '$env:TRIGGER_REF'."
+            }
+            $tag = $env:TRIGGER_REF_NAME
+            if ($env:TRIGGER_REF -cne "refs/tags/$tag") {
+              throw "Tag mismatch between ref '$env:TRIGGER_REF' and ref_name '$tag'."
+            }
           } else {
-            Write-Host "No existing release found for $env:RELEASE_TAG."
+            throw "Unsupported trigger event '$env:EVENT_NAME'."
           }
+          $releaseRef = "refs/tags/$tag"
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "ref=$releaseRef" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Validated stable release tag: $tag ($releaseRef)"
 
       - name: Checkout tag
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ steps.resolve.outputs.ref }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Verify the tag points to a commit on main
         run: git merge-base --is-ancestor HEAD origin/main
 
+      - name: Check remote release is not already published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:RELEASE_REPOSITORY -Mode check-remote
+
       - name: Verify version sync and changelog notes
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
-          GITHUB_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
         run: |
-          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode check-versions
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:RELEASE_REPOSITORY -Mode check-versions
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -122,31 +130,27 @@ jobs:
 
       - name: Prepare and verify release manifest, checksums, and notes
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
-          GITHUB_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
         run: |
-          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode prepare
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:RELEASE_REPOSITORY -Mode prepare
 
       - name: Upload release assets to draft
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          GITHUB_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
         run: |
-          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode upload-draft
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:RELEASE_REPOSITORY -Mode upload-draft
 
       - name: Verify draft release integrity
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          GITHUB_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
         run: |
-          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode verify-draft
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:RELEASE_REPOSITORY -Mode verify-draft
 
       - name: Publish verified draft as latest release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          GITHUB_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
         run: |
-          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPO -Mode publish
+          ./scripts/prepare-release.ps1 -Tag $env:RELEASE_TAG -Repository $env:RELEASE_REPOSITORY -Mode publish

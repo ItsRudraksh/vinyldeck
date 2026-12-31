@@ -98,6 +98,7 @@ VinylDeck uses a repeatable tag-driven Windows release pipeline (`vX.Y.Z` tagged
 
 ### Automated Release Workflow (`.github/workflows/windows-release.yml`)
 - Triggered by pushing a `vX.Y.Z` tag from `main`.
+- To retry an unpublished tag with the current workflow, run `gh workflow run windows-release.yml --ref main -f tag=vX.Y.Z`.
 - Reads `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from GitHub repository Actions secrets.
 - Builds and signs the Windows x64 installers and publishes all release assets to GitHub Releases:
   - NSIS installer (`.exe`) and updater signature (`.sig`)
