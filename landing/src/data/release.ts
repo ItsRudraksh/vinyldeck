@@ -27,25 +27,25 @@ export interface HeroPressingPreset {
 }
 
 export const RELEASE = {
-  version: '2.4.0',
-  tag: 'v2.4.0',
-  datePublished: '2026-12-29',
+  version: '2.5.0',
+  tag: 'v2.5.0',
+  datePublished: '2026-12-31',
   os: 'Windows 10 & Windows 11 (x64)',
   license: 'MIT License',
   repoUrl: 'https://github.com/ItsRudraksh/vinyldeck',
   releasesUrl: 'https://github.com/ItsRudraksh/vinyldeck/releases',
-  releaseTagUrl: 'https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.4.0',
+  releaseTagUrl: 'https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0',
   siteUrl: 'https://vinyldeck.netlify.app',
-  ogImage: 'https://vinyldeck.netlify.app/assets/meta/og-vinyldeck-v2.4.jpg',
+  ogImage: 'https://vinyldeck.netlify.app/assets/meta/og-vinyldeck-v2.5.jpg',
   installers: [
     {
       id: 'exe',
       label: 'Download for Windows (.exe)',
       shortLabel: 'NSIS Setup (.exe)',
-      filename: 'VinylDeck_2.4.0_x64-setup.exe',
-      size: '4.02 MB',
-      url: 'https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.4.0/VinylDeck_2.4.0_x64-setup.exe',
-      sha256: '798ddc4c5cf55dc9552311f94caa8f4d26d7687f465e503da84312711a302002',
+      filename: 'VinylDeck_2.5.0_x64-setup.exe',
+      size: '4.02 MiB',
+      url: 'https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.5.0/VinylDeck_2.5.0_x64-setup.exe',
+      sha256: 'edfa7e934bf12884effd7c051d067f65fe83c7233727783b4aa9aa8d7ce71229',
       recommended: true,
       notes: 'Fast per-user installer. Zero admin bloat, clean uninstall.',
     },
@@ -53,10 +53,10 @@ export const RELEASE = {
       id: 'msi',
       label: 'Windows Installer (.msi)',
       shortLabel: 'MSI Package (.msi)',
-      filename: 'VinylDeck_2.4.0_x64_en-US.msi',
-      size: '5.57 MB',
-      url: 'https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.4.0/VinylDeck_2.4.0_x64_en-US.msi',
-      sha256: '16eac9062354355e338230da31e38c66a521769dbf8535634559d26544d399f6',
+      filename: 'VinylDeck_2.5.0_x64_en-US.msi',
+      size: '5.57 MiB',
+      url: 'https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.5.0/VinylDeck_2.5.0_x64_en-US.msi',
+      sha256: '30bfa1cfce6cacbb0c109fc69e9d4200a20ae2d8f5e3713ab3a9b23b5f67e46c',
       notes: 'Standard Microsoft Installer package for managed or silent installs.',
     },
   ] satisfies InstallerArtifact[],
@@ -197,14 +197,18 @@ export const LIVING_SHADERS = [
   },
 ] as const;
 
+const PRIMARY_INSTALLER = RELEASE.installers[0];
+const MSI_INSTALLER = RELEASE.installers[1];
+
 export const HARDWARE_SPECS = [
   { label: 'Architecture', value: 'Tauri v2 · Rust Core · WebGL2 GLSL 300 es' },
   { label: 'Media Hook', value: 'Native Windows WinRT SMTC (Zero API keys / Zero login)' },
   { label: 'Compatible Apps', value: 'Spotify, YouTube Music, Apple Music, Tidal, Chrome/Edge, Local Players' },
-  { label: 'Installer Size', value: '4.02 MB (.exe) · 5.57 MB (.msi)' },
+  { label: 'Installer Size', value: `${PRIMARY_INSTALLER.size} (.exe) · ${MSI_INSTALLER.size} (.msi)` },
   { label: 'Operating System', value: 'Windows 10 (1903+) & Windows 11 (x64)' },
   { label: 'GPU Acceleration', value: 'Hardware DXGI WebView2 · Adaptive FPS & Tray Idle Sleep' },
-  { label: 'Lyrics Engine', value: 'Word-level sync · 3 layouts · 7 type styles · Auto-Romanize · AI Translation' },
+  { label: 'Lyrics Engine', value: 'Word-level sync · Split, Strip, Kinetic & Lyrics Widget · 7 type styles · Auto-Romanize · AI Translation' },
+  { label: 'Mini Surfaces', value: 'Standard, Win11 Acrylic, Vinyl Widget & Lyrics Widget · 160–600px · Position lock & snap' },
   { label: 'License & Privacy', value: 'MIT Open Source · Zero telemetry · Zero account required' },
 ] as const;
 
@@ -215,18 +219,18 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Why does Windows Defender SmartScreen show a warning on the installer?',
-    a: 'VinylDeck v2.4.0 is an independent open-source Windows release currently distributed without a paid commercial Authenticode certificate. Windows SmartScreen flags new unsigned executables until enough reputation builds or open-source code signing is attached. Every release publishes exact SHA-256 checksums on GitHub Releases so you can verify the binary byte-for-byte before running it.',
+    a: `VinylDeck ${RELEASE.tag} is an independent open-source Windows release currently distributed without a paid commercial Authenticode certificate. Windows SmartScreen flags new unsigned executables until enough reputation builds or open-source code signing is attached. Every release publishes exact SHA-256 checksums on GitHub Releases so you can verify the binary byte-for-byte before running it.`,
   },
   {
     q: 'How does VinylDeck handle non-Latin lyrics like Hindi, Punjabi, Japanese, or Korean?',
-    a: 'Built-in automatic romanization converts Devanagari, Gurmukhi, Japanese Kana/Kanji, Hangul, Cyrillic, and Arabic scripts into readable Latin phonetics inline alongside the original line—plus optional AI poetic translation when you want meaning without losing timing.',
+    a: 'Built-in automatic romanization converts Devanagari, Gurmukhi, Japanese Kana/Kanji, Hangul, Cyrillic, and Arabic scripts into readable Latin phonetics inline alongside the original line—plus optional AI poetic translation when you want meaning without losing timing. Your font, romanization, and translation settings carry into the floating Lyrics Widget too.',
   },
   {
-    q: 'Can I keep VinylDeck floating over games, code editors, or my desktop wallpaper?',
-    a: 'Yes. Switch to Mini Player for Standard, Windows 11 frosted Acrylic, or a completely frameless floating Widget. Resize smoothly from 160px to 600px, snap to screen edges, lock pointer pass-through, or minimize cleanly to the Windows System Tray.',
+    q: 'Can I keep VinylDeck or standalone lyrics floating over my desktop?',
+    a: 'Yes. Open Settings → App → Advanced → Mini Surface (or press B while Mini is focused) to cycle between Standard, Windows 11 frosted Acrylic, frameless Vinyl Widget, and standalone Lyrics Widget. Resize from 160px to 600px, snap to screen edges (G), minimize to the Windows System Tray, or lock Mini (L) to prevent dragging or resizing—note that Lock Mini locks position and size, not click-through.',
   },
   {
     q: 'How is VinylDeck different from Rainmeter or Wallpaper Engine music skins?',
-    a: 'Rainmeter requires installing skins, tweaking .ini files, and maintaining third-party plugins like WebNowPlaying when browsers update. VinylDeck is a single 4.02 MB native installer that works out of the box in under ten seconds with real WebGL2 PBR vinyl materials and word-synced lyrics.',
+    a: `Rainmeter requires installing skins, tweaking .ini files, and maintaining third-party plugins like WebNowPlaying when browsers update. VinylDeck is a single ${PRIMARY_INSTALLER.size} native installer that works out of the box in under ten seconds with real WebGL2 PBR vinyl materials, living shaders, and word-synced lyrics.`,
   },
 ] as const;

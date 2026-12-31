@@ -1,4 +1,4 @@
-# User Guide (v2.4.0)
+# User Guide (v2.5.0)
 
 This guide covers using VinylDeck as a desktop companion for music playing on Windows.
 
@@ -59,11 +59,12 @@ VinylDeck fetches word-by-word and line-synced lyrics across LyricsPlus, KuGou K
   <img src="../app-screenshots/01-mini-noir-playing-controls-visible.png" width="400" alt="Mini Player Mode" />
 </p>
 
-Choose a Mini surface in **Settings -> Display -> Mini Surface** (or press `B` in Mini):
+Press `M` to open or leave Mini. Choose a Mini surface in **Settings → App → Advanced → Mini Surface**, press `B` in Mini, or use the Mini right-click menu to cycle all four surfaces on the same frameless native Mini window:
 
 - **Standard**: Noir or Glass shell behind the vinyl and controls.
-- **Acrylic**: Native Windows 11 frosted Acrylic blur behind a transparent Mini background.
-- **Widget**: Floating frameless vinyl surface without window shadow or Acrylic.
+- **Acrylic**: Live native Windows 11 frosted Acrylic blur behind a transparent Mini background in Noir and Glass, including when Mini loses focus.
+- **Vinyl Widget**: Floating frameless vinyl surface without backdrop, DWM border/rounding, or window shadow.
+- **Lyrics Widget**: Floating frameless synced lyrics surface (`LyricsStage` `widget` presentation, `strip` layout) without backdrop, DWM border/rounding, or window shadow. Shares font style, text size, formatting, romanization, translation, and calm-motion settings with Main while Main keeps its own Show Lyrics toggle (seeking is disabled in Mini).
 
 Lock Mini position/size with **Lock Mini** (`L` in Mini) and dock to screen edges/corners with **Snap to edges** (`G` in Mini). Placement saves per monitor in `mini-placement.json`.
 
@@ -86,7 +87,7 @@ Shortcuts work while a VinylDeck window is focused (disable in **Settings -> Oth
 | Cycle shell (`Noir` / `Glass`) | `T` |
 | Fullscreen | `F` |
 | Mini player | `M` |
-| Mini surface / lock / snap | `B` / `L` / `G` (Mini) |
+| Mini surface (Standard / Acrylic / Vinyl Widget / Lyrics Widget) / lock / snap | `B` / `L` / `G` (Mini) |
 | Settings | `S` |
 | Close settings / leave fullscreen | `Escape` |
 | Quit | `Ctrl+Q` |
@@ -98,9 +99,9 @@ Shortcuts work while a VinylDeck window is focused (disable in **Settings -> Oth
 | Look | Noir / Glass shells, Ambient mode (`Auto`, `Kawarp`, `Caustics`, `Shafts`, `Beam`, `Aurora`, `Off`), Film Grain |
 | Vinyl | Pressing (`Auto` + 16 crafts), Render Quality (`Auto`, `Eco`, `Full`), Audio Reactivity, Vinyl Wobble |
 | Lyrics | Show Lyrics, Kinetic Motion, Stage Layout, Lyrics Side, Font Style, Text Size, Auto-Romanize, Romanized, Translated, Translation Language, optional BYOK AI Translation |
-| Display | Window mode, Always On Top, Lean-Back Mode, Cursor Hide, Idle Timeout, Mini Surface, Lock Mini, Snap to edges |
+| App (`Advanced`) | Window mode, Always On Top, Lean-Back Mode, Cursor Hide, Idle Timeout, Mini Surface (Standard, Acrylic, Vinyl Widget, Lyrics Widget), Lock Mini, Snap to edges |
 | Other | GPU Preference (`Auto` / `dGPU` / `iGPU`), Keyboard Shortcuts, Quit To Tray, Start With Windows |
-| About | App version (`2.4.0`), detected GPU profile, and build information |
+| About | App version (`2.5.0` target), detected GPU profile, and build information |
 
 ## Troubleshooting
 

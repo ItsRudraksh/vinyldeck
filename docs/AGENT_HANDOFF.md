@@ -1,9 +1,10 @@
-# VinylDeck AI Agent Handoff (v2.4.0)
+# VinylDeck AI Agent Handoff (v2.5.0)
 
 Fast technical onboarding blueprint so any AI agent can pick up VinylDeck immediately without scanning the repository from scratch.
 
 ## 1. Current Baseline
-- **Latest Release**: `v2.4.0` (tagged on `main` as `v2.4.0`, Windows MSI + NSIS installers built locally via `npm run tauri build`).
+- The latest Windows release is v2.5.0, dated 2026-12-31. Build the MSI and NSIS installers locally with `npm run tauri build`. [Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0)
+- **Android Branch**: Android development lives on the separate `android` branch; do not mix it into Windows releases.
 - **Active Shells**: `noir` (OLED velvet room) and `glass` (high-key liquid display case). Legacy `aurora`, `vapor`, and `paper` exist only as migration inputs in `src/lib/themes/applier.ts` and `src-tauri/src/settings/mod.rs`.
 - **Hard Scope Boundary**: **Never edit `landing/`** unless the user explicitly asks to modify the marketing website.
 
@@ -43,12 +44,12 @@ Fast technical onboarding blueprint so any AI agent can pick up VinylDeck immedi
 - **`src/lib/lyrics/parsers.ts`** + **`timingSynthesizer.ts`** + **`romanize.ts`**: Pure parsers, prosodic word-timing synthesis for line-synced tracks, instant offline romanization (Hangul, Kana, Gurmukhi, Devanagari).
 - **Enrichment (`cmd_lyrics_enrich`)**: Optional BYOK AI literary translation (**Gemini 2.5 Flash** or **OpenAI GPT-4o Mini**) with automatic free per-line GTX fallback (`5` concurrent workers, chorus-deduplicated).
 - **`src/components/LyricsStage/`** + **`src/hooks/useLyricsSync.ts`**: DOM-ref 60 fps karaoke sweep (`--word-progress`), 3-dot interludes, damped-spring scroll, calm motion fallback under `lyricMotion=false`, `prefers-reduced-motion`, or Eco quality.
-- Mini’s Lyrics Widget uses the Strip presentation of `LyricsStage`. It follows the current track and shares font, romanization, and translation preferences. The Main view keeps its own Show Lyrics toggle.
+- Mini’s Lyrics Widget uses the `widget` presentation (`layout="strip"`) of `LyricsStage`. It follows the current track and shares font family/size, formatting, romanization, translation, and calm-motion preferences (with seeking disabled in Mini). The Main view keeps its own Show Lyrics toggle (`lyricsEnabled`).
 
 ### F. Windows SMTC, Settings, Window & Tray Authorities
 - **`src-tauri/src/media/`**: 500 ms SMTC poller (`poller.rs`), bounded artwork decoder (`artwork.rs`), shared SMTC command helpers (`commands.rs`, `smtc.rs`) used by both UI and system tray (`tray.rs`).
 - **`src-tauri/src/settings/mod.rs`** ↔ **`src/lib/settings/types.ts`**: Rust-owned persisted settings v2 (`settings.json`). Any new setting MUST be added to both TypeScript and Rust (`PersistedSettings`, `SettingsPatch`, `default()`, `sanitize()`, `apply_patch()`).
-- `miniWidgetContent` selects Vinyl or Lyrics when `miniWidget` is enabled. Older settings default to Vinyl. `src/lib/settings/miniSurface.ts` shares the surface order across Settings, `B`, and the Mini context menu. Both widget choices use the same frameless native Mini window.
+- `miniWidgetContent` (`"vinyl"` default, `"lyrics"`) selects Vinyl Widget or Lyrics Widget when `miniWidget` is enabled. Missing or invalid values default to `"vinyl"`. `src/lib/settings/miniSurface.ts` shares the surface cycle order (**Standard** → **Acrylic** → **Vinyl Widget** → **Lyrics Widget**) across **Settings → App → Advanced → Mini Surface**, `B` in Mini (press `M` to open Mini), and the Mini context menu. Both widget choices use the same frameless native Mini window.
 - **`src-tauri/src/window/`** manages Main, Fullscreen, and Mini. `backdrop.rs` (`sync_mini_surface`) serializes Mini shadow, SWCA/Tauri Acrylic (`accent_flags = 0`), and DWM border/corner state (`DWMWA_COLOR_NONE` + `DWMWCP_DONOTROUND` for Widget, `DWMWA_COLOR_DEFAULT` + `DWMWCP_ROUND` for Acrylic, defaults for Standard) on the window thread. `MiniView.css` keeps Acrylic background transparent while preserving rims and text treatments. `placement.rs` stores monitor-relative Mini bounds in `mini-placement.json`, with a `160`–`600` px clamp, `miniLocked`, and `miniSnap`.
 
 ## 3. Known Quirks & Verification Notes

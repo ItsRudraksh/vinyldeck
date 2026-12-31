@@ -1,4 +1,4 @@
-# Troubleshooting (v2.4.0)
+# Troubleshooting (v2.5.0)
 
 ## No Track Appears
 
@@ -36,8 +36,9 @@ VinylDeck persists up to 250 fetched lyric tracks and 250 enrichments in `%APPDA
 
 ## Mini Surface Does Not Blur, Drag, Or Snap
 
-- Acrylic blur requires **Settings -> Display -> Mini Surface -> Acrylic** on Windows 10/11 builds with transparency effects enabled. **Widget** mode intentionally disables Acrylic and window shadow.
+- Acrylic blur requires **Settings → App → Advanced → Mini Surface → Acrylic** on Windows 10/11 builds with transparency effects enabled. Live single-tint Acrylic stays translucent behind Noir and Glass even when Mini loses focus. **Vinyl Widget** and **Lyrics Widget** intentionally disable Acrylic, DWM border/rounding, and window shadow.
 - If Mini will not drag or resize, unlock **Lock Mini** (`L` in Mini or via Mini right-click menu). Enable **Snap to edges** (`G` in Mini) to dock near screen edges/corners.
+- Lyrics Widget uses Mini's shared frameless window independently of Main's Show Lyrics toggle and shares your font, formatting, romanization, and translation settings; click-to-seek is intentionally disabled in Mini.
 
 ## App Closes To Tray Instead Of Exiting
 

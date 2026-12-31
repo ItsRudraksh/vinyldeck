@@ -1,5 +1,14 @@
 # VinylDeck: Architectural Decisions Record
 
+## v2.5.0 Architectural Locks (2026-12-31 — ACTIVE)
+
+| Date | Area | Decision | Reason |
+| --- | --- | --- | --- |
+| 2026-12-31 | Mini Surfaces | **One shared frameless Mini window for Standard, Acrylic, Vinyl Widget, and Lyrics Widget** | Avoids duplicating window lifecycle, placement (`mini-placement.json`), lock (`L`), and snap (`G`). Cycle order is centralized in `src/lib/settings/miniSurface.ts` across **Settings → App → Advanced → Mini Surface**, `B`, and the Mini context menu. |
+| 2026-12-31 | Settings Schema | **Rust v2 `miniWidgetContent` (`"vinyl"` default, `"lyrics"`)** | Preserves existing Vinyl Widget configs when upgrading while keeping Main's Show Lyrics toggle independent of the Lyrics Widget. |
+| 2026-12-31 | Mini Chrome | **Window-thread `sync_mini_surface` for Acrylic & Widget** | SWCA `accent_flags = 0` + transparent WebView keeps live blur across Noir/Glass (including unfocused); widgets clear backdrop, shadow, DWM border, and rounding (`DWMWA_COLOR_NONE`, `DWMWCP_DONOTROUND`). |
+| 2026-12-31 | Platform Split | **Android lives on the separate `android` branch** | Keeps Windows `v2.5.0` releases and root docs cleanly scoped. |
+
 ## v2.4.0 Architectural Locks (2026-12-30 — ACTIVE)
 
 The following decisions supersede the historical 2026-06-08 (`fast-average-color`) and 2026-06-14 (`CSS-only vinyl`) records below:
@@ -93,4 +102,4 @@ The following decisions supersede the historical 2026-06-08 (`fast-average-color
 
 **NEVER use `--force`, `--yes` combined with destructive scaffold tools, or any flag that overwrites/clears an existing non-empty directory in `c:\Coding\vinyldeck\`.** On 2026-06-08, `npx create-tauri-app . --force` destroyed all pre-existing files. User restored from backup. Always scaffold into a clean temp directory and copy only what is needed.
 
-**Last Updated:** 2026-07-03
+**Last Updated:** 2026-12-31

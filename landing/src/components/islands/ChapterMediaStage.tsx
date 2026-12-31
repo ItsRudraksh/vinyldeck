@@ -7,7 +7,10 @@ export interface MediaTab {
   code: string;
   caption: string;
   poster: string;
-  src: string;
+  src?: string;
+  alt?: string;
+  fit?: 'cover' | 'contain';
+  captureLabel?: string;
 }
 
 interface Props {
@@ -21,11 +24,12 @@ export default function ChapterMediaStage({ tabs, ariaLabel }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const current = tabs[active] ?? tabs[0];
+  const isVideo = Boolean(current.src);
 
   useEffect(() => {
     const el = videoRef.current;
     const wrap = wrapRef.current;
-    if (!el || !wrap) return;
+    if (!isVideo || !el || !wrap) return;
 
     // Enforce muted attribute directly on the DOM node for reliable autoplay across browsers
     el.defaultMuted = true;
@@ -51,7 +55,7 @@ export default function ChapterMediaStage({ tabs, ariaLabel }: Props) {
     );
     io.observe(wrap);
     return () => io.disconnect();
-  }, [active, current.src, pausedByUser]);
+  }, [active, current.src, isVideo, pausedByUser]);
 
   const togglePlay = () => {
     const el = videoRef.current;
@@ -65,6 +69,8 @@ export default function ChapterMediaStage({ tabs, ariaLabel }: Props) {
       el.pause();
     }
   };
+
+  const fitClass = current.fit === 'contain' ? 'object-contain' : 'object-cover';
 
   return (
     <div ref={wrapRef} className="chassis-well overflow-hidden rounded-[3px]">
@@ -101,33 +107,47 @@ export default function ChapterMediaStage({ tabs, ariaLabel }: Props) {
       )}
 
       <div className="relative aspect-video w-full bg-[var(--stage-well)]">
-        <video
-          key={current.src}
-          ref={videoRef}
-          src={current.src}
-          poster={current.poster}
-          muted
-          loop
-          playsInline
-          autoPlay
-          preload="auto"
-          className="h-full w-full object-cover"
-        />
-        <button
-          type="button"
-          onClick={togglePlay}
-          aria-label={pausedByUser ? 'Play capture' : 'Pause capture'}
-          className="font-mono-spec absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--line-1)] bg-[var(--surface-elevated)] px-2.5 text-[10px] uppercase tracking-wider text-[var(--ink-0)] backdrop-blur-md transition-colors hover:border-[var(--ink-0)]"
-        >
-          {pausedByUser ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-          <span>{pausedByUser ? 'Play' : 'Pause'}</span>
-        </button>
+        {isVideo ? (
+          <>
+            <video
+              key={current.src}
+              ref={videoRef}
+              src={current.src}
+              poster={current.poster}
+              muted
+              loop
+              playsInline
+              autoPlay
+              preload="auto"
+              aria-label={current.alt ?? current.caption}
+              className={`h-full w-full ${fitClass}`}
+            />
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label={pausedByUser ? 'Play capture' : 'Pause capture'}
+              className="font-mono-spec absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--line-1)] bg-[var(--surface-elevated)] px-2.5 text-[10px] uppercase tracking-wider text-[var(--ink-0)] backdrop-blur-md transition-colors hover:border-[var(--ink-0)]"
+            >
+              {pausedByUser ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+              <span>{pausedByUser ? 'Play' : 'Pause'}</span>
+            </button>
+          </>
+        ) : (
+          <img
+            key={current.poster}
+            src={current.poster}
+            alt={current.alt ?? current.caption}
+            loading="lazy"
+            decoding="async"
+            className={`h-full w-full ${fitClass}`}
+          />
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-[var(--line-0)] bg-[var(--surface-1)] px-4 py-2.5">
         <p className="text-xs text-[var(--ink-1)]">{current.caption}</p>
         <span className="font-mono-spec shrink-0 text-[10px] uppercase tracking-wider text-[var(--ink-2)]">
-          v2.4.0 CAPTURE
+          {current.captureLabel ?? (isVideo ? 'CAPTURE' : 'NATIVE STILL')}
         </span>
       </div>
     </div>

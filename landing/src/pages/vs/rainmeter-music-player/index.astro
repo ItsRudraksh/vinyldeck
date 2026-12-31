@@ -8,7 +8,7 @@ const primary = RELEASE.installers[0];
 const rows = [
   {
     feature: 'Setup Time',
-    vinyldeck: '10 seconds (single 4.02 MB installer)',
+    vinyldeck: `10 seconds (single ${primary.size} installer)`,
     rainmeter: '20–60 minutes (skin hunting, .ini edits, WebNowPlaying plugin)',
   },
   {
@@ -23,12 +23,12 @@ const rows = [
   },
   {
     feature: 'Synced Lyrics & Romanization',
-    vinyldeck: 'Word-level sync, 3 layouts, auto-romanize, AI translation',
+    vinyldeck: 'Word-level sync, Split/Strip/Kinetic, standalone Lyrics Widget, auto-romanize & AI translation',
     rainmeter: 'Separate external lyric apps or fragile scrapers',
   },
   {
-    feature: 'Windows 11 Acrylic & Tray',
-    vinyldeck: 'Native Acrylic, Frameless Widget, 160–600px live resize',
+    feature: 'Windows 11 Mini Surfaces',
+    vinyldeck: 'Standard, Win11 Acrylic, Vinyl Widget & Lyrics Widget (160–600px, snap, position lock—not click-through)',
     rainmeter: 'Manual skin coordinate editing per monitor DPI',
   },
 ];
@@ -36,7 +36,7 @@ const rows = [
 
 <BaseLayout
   title="VinylDeck vs. Rainmeter Music Players (2026 Comparison)"
-  description="Honest comparison of VinylDeck v2.4.0 vs. Rainmeter music skins on Windows 10 & 11: setup time, WinRT SMTC reliability, WebGL2 vinyl materials, and synced lyrics."
+  description={`Honest comparison of VinylDeck ${RELEASE.tag} vs. Rainmeter music skins on Windows 10 & 11: setup time, WinRT SMTC reliability, WebGL2 vinyl materials, synced lyrics, and floating Mini surfaces.`}
   canonicalPath="/vs/rainmeter-music-player/"
 >
   <article class="instrument-rail py-14 sm:py-20">

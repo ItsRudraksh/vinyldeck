@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { RELEASE } from '../data/release';
 ---
 
 <BaseLayout
@@ -15,8 +16,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       This groove doesn’t exist.
     </h1>
     <p class="mt-3 max-w-md text-sm leading-relaxed text-[var(--ink-1)]">
-      The page you requested has moved or was retired during the v2.4.0 launch revamp.
+      The page you requested has moved or is no longer part of the VinylDeck site.
     </p>
-    <a href="/" class="cta-primary mt-6">Return to VinylDeck v2.4.0</a>
+    <a href="/" class="cta-primary mt-6">Return to VinylDeck {RELEASE.tag}</a>
   </section>
 </BaseLayout>

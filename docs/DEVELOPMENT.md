@@ -1,4 +1,4 @@
-# Development Guide (v2.4.0)
+# Development Guide (v2.5.0)
 
 Contributor setup, verification gates, and architecture rules for working on VinylDeck locally.
 
@@ -63,7 +63,7 @@ npm run tauri build
 | `src/lib/gpu/index.ts` | DXGI GPU profile query |
 | `src/lib/lyrics/` | Parsers (LyricsPlus, KuGou KRC, TTML, LRC), `timingSynthesizer.ts`, `romanize.ts`, `provider.ts` |
 | `src/lib/playback/` | Playback contracts, Zustand store, `MockSource`, `TauriSource` |
-| `src/lib/settings/` | Frontend settings types & backend adapter |
+| `src/lib/settings/` | Frontend settings types, backend adapter, and shared Mini surface cycling (`miniSurface.ts`) |
 | `src/hooks/useRenderQuality.ts` | Effective render quality (`auto`, `eco`, `full`) and `data-quality` attributes |
 | `src-tauri/src/audio/mod.rs` | 60 Hz Windows WASAPI loopback FFT thread |
 | `src-tauri/src/gpu.rs` | DXGI GPU adapter profiling & WebView2 GPU policy |
@@ -84,7 +84,7 @@ npm run tauri build
 - **Zero beat-synced zoom/thump**: Never add looming scale/zoom pulses or bass width-stretching to vinyl, lyrics, or ambient backgrounds.
 - Do not restore the vinyl center spindle hole (`.vinyl-hole`).
 - Never modify `landing/` unless explicitly requested.
-- Mini mode stays a separate resizable (`160`–`600` px) frameless WebView with placement saved in `mini-placement.json`.
+- Mini mode stays a separate resizable (`160`–`600` px) frameless WebView shared by Standard, Acrylic, Vinyl Widget, and Lyrics Widget (`miniWidgetContent`), with placement saved in `mini-placement.json`. Android lives on the separate `android` branch.
 
 ## Release Checklist
 

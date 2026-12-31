@@ -37,7 +37,7 @@ Built with Tauri v2, Rust, React 19, WebGL2, and Windows SMTC + WASAPI loopback 
 - **Curated GPU ambient shaders** — 7 modes (`Auto`, `Kawarp`, `Caustics`, `Shafts`, `Beam`, `Aurora`, `Off`) that automatically pair to each vinyl pressing with smooth 450 ms GPU crossfades across Noir and high-key Glass shells.
 - **Calm WASAPI audio reactivity** — 60 Hz Windows WASAPI loopback FFT drives subtle atmospheric sheen and vocal presence without jarring beat-zoom or thump.
 - **Realtime synced lyrics** — multi-tier fetch (LyricsPlus, KuGou KRC, BetterLyrics TTML, LRCLIB) with prosodic word-timing synthesis, feathered karaoke sweep, 3-dot instrumental gap interludes, background vocals, damped-spring scrolling (Split View or Compact Strip), click-to-seek, automatic hide on instrumentals, offline romanization (Hangul, Kana, Gurmukhi, Devanagari), and optional BYOK AI literary translation (Gemini 2.5 Flash / OpenAI GPT-4o Mini) or free GTX translation in 12 languages.
-- **Native Windows desktop feel** — Main, Fullscreen, and resizable Mini player (`160`–`600` px per axis) with Standard, Win11 frosted Acrylic, and frameless Widget surfaces, saved monitor placement, edge snapping, position lock, Lean-Back idle choreography, DXGI GPU preference, and tray lifecycle.
+- **Native Windows desktop feel** — Main, Fullscreen, and a shared frameless Mini window (`160`–`600` px per axis) with **Standard**, live Win11 frosted **Acrylic**, **Vinyl Widget**, and **Lyrics Widget** surfaces (**Settings → App → Advanced → Mini Surface** or press `M`, then cycle with `B`). Lyrics Widget shares your font, formatting, romanization, and translation settings independently of Main's Show Lyrics toggle. Includes saved monitor placement, edge snapping, position lock, Lean-Back idle choreography, DXGI GPU preference, and tray lifecycle.
 - **Pressing card export** — right-click Main or Fullscreen to copy a 1080 × 1080 PNG pressing card to the clipboard.
 
 ## Preview
@@ -52,6 +52,9 @@ VinylDeck is a desktop-first visual player, not a streaming service. Start music
 </p>
 <p align="center">
   <img src="./app-screenshots/03-mini-glass-playing.png" width="400" alt="VinylDeck Mini Player" />
+  <img src="./landing/public/media/lyrics-widget-v2.5.webp" width="400" alt="VinylDeck Lyrics Widget" />
+</p>
+<p align="center">
   <img src="./app-screenshots/17-spotify-source-playing.png" width="400" alt="Spotify Integration" />
 </p>
 
@@ -101,7 +104,7 @@ npm run dev
 | Cycle shell (`Noir` / `Glass`) | `T` |
 | Fullscreen | `F` |
 | Mini player | `M` |
-| Mini surface / lock / snap | `B` / `L` / `G` (Mini) |
+| Mini surface (Standard / Acrylic / Vinyl Widget / Lyrics Widget) / lock / snap | `B` / `L` / `G` (Mini) |
 | Settings | `S` |
 | Close settings / leave fullscreen | `Escape` |
 | Quit | `Ctrl+Q` |
@@ -143,7 +146,7 @@ Shortcuts can be turned off in **Settings -> Other**. `Escape` remains available
 
 ## Project Status
 
-VinylDeck is actively developed for Windows. The current release is `2.4.0`. Ready-to-use MSI and NSIS installers are available on the [GitHub Releases](https://github.com/ItsRudraksh/vinyldeck/releases) page.
+The current Windows release is v2.5.0 with x64 EXE and MSI installers. Android development lives on the `android` branch. [Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0) · [Android branch](https://github.com/ItsRudraksh/vinyldeck/tree/android)
 
 ## License
 

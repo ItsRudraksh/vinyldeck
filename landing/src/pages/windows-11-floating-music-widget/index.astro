@@ -1,14 +1,57 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import ChapterMediaStage, { type MediaTab } from '../../components/islands/ChapterMediaStage';
 import SmartScreenDrawer, { InstallerMatrix } from '../../components/islands/SmartScreenDrawer';
 import { RELEASE } from '../../data/release';
 
 const primary = RELEASE.installers[0];
+
+const widgetTabs: MediaTab[] = [
+  {
+    id: 'mini-acrylic',
+    code: '01',
+    label: 'Acrylic',
+    caption: 'Refined Windows 11 Acrylic backdrop with deeper live blur that holds after losing focus.',
+    poster: '/media/mini-acrylic-v2.5.webp',
+    alt: 'VinylDeck Mini Player using refined Windows 11 Acrylic frosted blur on the desktop',
+    fit: 'contain',
+    captureLabel: 'v2.5.0 STILL',
+  },
+  {
+    id: 'mini-vinyl',
+    code: '02',
+    label: 'Vinyl Widget',
+    caption: 'Frameless Vinyl Widget with cleared backdrop, no window border, and unrounded transparent corners.',
+    poster: '/media/mini-vinyl-widget-v2.5.webp',
+    alt: 'VinylDeck frameless floating Vinyl Widget on Windows 11 with clean borderless edges',
+    fit: 'contain',
+    captureLabel: 'v2.5.0 STILL',
+  },
+  {
+    id: 'lyrics-widget',
+    code: '03',
+    label: 'Lyrics Widget',
+    caption: 'Standalone floating Lyrics Widget inside the same frameless Mini window.',
+    poster: '/media/lyrics-widget-v2.5.webp',
+    alt: 'VinylDeck standalone floating Lyrics Widget inside the frameless Mini window',
+    fit: 'contain',
+    captureLabel: 'v2.5.0 STILL',
+  },
+  {
+    id: 'mini-archival',
+    code: '04',
+    label: 'Archival Clip',
+    caption: 'Archival v2.4.0 capture showing earlier Mini resize, corner snap, and Tray restore flow.',
+    poster: '/media/poster-mini-widget.webp',
+    src: '/media/clip-mini-widget.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
+  },
+];
 ---
 
 <BaseLayout
-  title="Windows 11 Floating Music Widget (Acrylic & Frameless) — VinylDeck v2.4.0"
-  description="Pin a frosted Windows 11 Acrylic or frameless spinning vinyl music widget over your desktop wallpaper. Live 160–600px resize, edge snap, pointer lock, and System Tray restore in 4.02 MB."
+  title={`Windows 11 Floating Music Widget (Acrylic, Vinyl & Lyrics) — VinylDeck ${RELEASE.tag}`}
+  description={`Pin a refined Windows 11 Acrylic, frameless Vinyl Widget, or standalone Lyrics Widget over your wallpaper. Live 160–600px resize, edge snap, position lock (not click-through), and System Tray restore in ${primary.size}.`}
   canonicalPath="/windows-11-floating-music-widget/"
 >
   <article class="instrument-rail py-14 sm:py-20">
@@ -16,12 +59,13 @@ const primary = RELEASE.installers[0];
       GUIDE · WINDOWS 11 DESKTOP WIDGET
     </p>
     <h1 class="font-display mt-3 max-w-3xl text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-5xl">
-      A floating Windows 11 Acrylic music widget that stays out of your way.
+      Four floating Windows 11 Mini surfaces that stay out of your way.
     </h1>
     <p class="mt-5 max-w-2xl text-base leading-relaxed text-[var(--ink-1)]">
-      VinylDeck’s Mini Player collapses into three desktop surfaces—Standard Mini, native Windows 11
-      frosted Acrylic, and a zero-chrome Frameless Widget—so your spinning record and transport
-      controls float cleanly over any wallpaper or workspace.
+      Pick your surface from <strong>Settings → App → Advanced → Mini Surface</strong> (or press{' '}
+      <strong>B</strong> while Mini is focused): Standard, refined Windows 11 Acrylic with deeper
+      live blur even when unfocused, frameless Vinyl Widget with clean borderless edges, or
+      standalone Lyrics Widget.
     </p>
 
     <div class="mt-7 flex flex-wrap gap-3">
@@ -31,16 +75,11 @@ const primary = RELEASE.installers[0];
       <a href="/" class="cta-secondary">View All 16 Vinyl Pressings</a>
     </div>
 
-    <div class="chassis-well mt-10 overflow-hidden rounded-[3px]">
-      <video
-        src="/media/clip-mini-widget.mp4"
-        poster="/media/poster-mini-widget.webp"
-        muted
-        loop
-        playsinline
-        autoplay
-        preload="auto"
-        class="aspect-video w-full object-cover"
+    <div class="mt-10">
+      <ChapterMediaStage
+        client:visible
+        tabs={widgetTabs}
+        ariaLabel="Windows 11 Mini surface captures"
       />
     </div>
 
@@ -49,16 +88,17 @@ const primary = RELEASE.installers[0];
         <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">160PX TO 600PX</p>
         <h2 class="font-display mt-2 text-lg font-semibold">Continuous Live Resize</h2>
         <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
-          Scale smoothly from a compact corner disc to a bold desktop centerpiece without pixelation
-          or aspect-ratio clipping.
+          Scale smoothly from a compact corner disc or lyric strip to a bold desktop centerpiece
+          without clipping or aspect-ratio distortion.
         </p>
       </div>
       <div class="chassis-panel rounded-[3px] p-5">
-        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">LOCK &amp; SNAP</p>
+        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">LOCK POSITION &amp; SNAP</p>
         <h2 class="font-display mt-2 text-lg font-semibold">Always-on-Top Precision</h2>
         <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
-          Snap neatly to screen corners, lock position from accidental drags, and toggle hover-only
-          playback controls from the right-click context menu.
+          Snap neatly to screen corners with <strong>G</strong> and lock position and resizing
+          with <strong>L</strong> from the keyboard or right-click menu. Lock Mini prevents
+          accidental dragging or resizing—it does not enable click-through.
         </p>
       </div>
       <div class="chassis-panel rounded-[3px] p-5">
@@ -66,7 +106,7 @@ const primary = RELEASE.installers[0];
         <h2 class="font-display mt-2 text-lg font-semibold">One-Click Tray Restore</h2>
         <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
           Minimize cleanly to the Windows notification tray when you need full screen space, and
-          summon your exact widget layout back instantly.
+          summon your exact Mini surface back instantly.
         </p>
       </div>
     </div>

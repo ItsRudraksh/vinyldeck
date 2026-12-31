@@ -4,12 +4,18 @@ All notable changes to VinylDeck are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-31
+
 ### Added
-- Lyrics Widget shows synced lyrics in a frameless Mini window. Choose it under App → Advanced → Mini Surface, or cycle to it with `B` or the Mini context menu.
+- **Frameless Lyrics Widget**: Added **Lyrics Widget** as a fourth Mini surface sharing the same frameless native Mini window (`160`–`600` px per axis). Open Mini with `M`, select it under **Settings → App → Advanced → Mini Surface**, or cycle **Standard**, **Acrylic**, **Vinyl Widget**, and **Lyrics Widget** with `B` or the Mini right-click menu. Uses `LyricsStage` (`widget` presentation, `strip` layout) and shares font family/size, romanization, translation, and calm-motion settings while Main keeps its own Show Lyrics toggle.
+- **Mini Surface Setting (`miniWidgetContent`)**: Added `miniWidgetContent` (`"vinyl"` default, `"lyrics"`) to Rust-owned `settings.json` v2 so existing widget configs stay on Vinyl Widget; shared surface cycling logic lives in `src/lib/settings/miniSurface.ts`.
 
 ### Fixed
-- Mini Acrylic now uses a single native tint so live background colors remain visible through the blur in Noir and Glass, including when Mini loses focus.
-- Widget clears the Windows frame when opened directly or selected with `B` or the context menu.
+- **Live Mini Acrylic**: Restored single-tint native Windows Acrylic (`accent_flags = 0`, transparent WebView background) so background colors remain visible through blur in Noir and Glass, including when Mini loses focus.
+- **Frameless Widget Chrome**: `sync_mini_surface` clears the native backdrop, DWM border, and corner rounding (`DWMWA_COLOR_NONE`, `DWMWCP_DONOTROUND`) when opening Widget directly or switching via `B` or the Mini context menu.
+
+### Notes
+- Windows x64 EXE and MSI installers are available from GitHub. Android development lives on the `android` branch. [Windows release](https://github.com/ItsRudraksh/vinyldeck/releases/tag/v2.5.0)
 
 ## [2.4.0] - 2026-12-30
 

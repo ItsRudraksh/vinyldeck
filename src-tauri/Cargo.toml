@@ -1,6 +1,6 @@
 [package]
 name = "vinyldeck"
-version = "2.4.0"
+version = "2.5.0"
 description = "A cinematic vinyl experience for everything playing on your computer."
 authors = ["VinylDeck"]
 edition = "2021"

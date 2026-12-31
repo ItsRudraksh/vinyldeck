@@ -1105,7 +1105,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                   )}
 
                   <div className="settings-about-compact" aria-label="About VinylDeck">
-                    <span>VinylDeck 2.4.0</span>
+                    <span>VinylDeck 2.5.0</span>
                     <span>WebGL2 PBR · Kinetic Lyrics · Persistent Acrylic</span>
                   </div>
                 </div>

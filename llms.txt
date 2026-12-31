@@ -1,4 +1,4 @@
-# VinylDeck (v2.4.0)
+# VinylDeck (v2.5.0)
 > Windows desktop app that renders the active system media session as a WebGL2 PBR vinyl deck with GPU ambient shaders, WASAPI audio reactivity, and realtime synced lyrics.
 
 ## Primary Docs
@@ -14,12 +14,12 @@
 
 ## Core Concepts
 - Browser mode uses `MockSource` (with deterministic demo lyrics fixtures); Tauri desktop mode uses `TauriSource` over Rust Windows SMTC commands and a 500 ms poller.
-- Rust owns SMTC playback, persisted settings (`settings.json` v2), on-disk LRU lyrics cache (`lyrics_cache_v1.json`), Mini monitor placement (`mini-placement.json`), 60 Hz WASAPI loopback FFT (`cmd_audio_subscribe`), DXGI GPU profiling (`cmd_gpu_profile`), Win11 frosted acrylic (`SetWindowCompositionAttribute`), and tray lifecycle.
+- Rust owns SMTC playback, persisted settings (`settings.json` v2, including `miniWidgetContent` defaulting to `"vinyl"`), on-disk LRU lyrics cache (`lyrics_cache_v1.json`), Mini monitor placement (`mini-placement.json`), 60 Hz WASAPI loopback FFT (`cmd_audio_subscribe`), DXGI GPU profiling (`cmd_gpu_profile`), Win11 frosted acrylic (`SetWindowCompositionAttribute`), and tray lifecycle.
 - Active visual shells are `noir` and `glass` only (legacy `aurora`/`vapor`/`paper` migrate automatically).
 - Vinyl rendering uses a WebGL2 PBR shader (`VinylPbrCanvas.tsx`, `pbrDisc.glsl.ts`) with CSS fallback. `Auto` selects across all 16 physical crafts (`black`, `marble`, `liquid`, `dubplate`, `ceramic`, `frosted`, `cdr`, `kintsugi`, `dichroic`, `clear`, `smoke`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`) driven by salient Oklab album-art extraction (`artworkPalette.ts`, `pressingEngine.ts`).
 - GPU ambient shaders (`AmbientShaderCanvas.tsx`) support `auto` (default, curated per-craft pairing via `getPairedAmbientMode()`), `kawarp`, `caustics`, `shafts`, `beam`, `aurora`, and `off`, with 450 ms GPU crossfades and zero beat-synced zoom/thump.
 - Realtime lyrics resolve through a Rust-backed multi-tier cascade (`cmd_lyrics_fetch`: LyricsPlus, KuGou KRC, BetterLyrics TTML, LRCLIB) with prosodic word-timing synthesis (`timingSynthesizer.ts`), feathered 2-layer karaoke sweep, 3-dot instrumental interludes, background vocals, damped-spring scrolling, instant offline romanization (Hangul, Kana, Gurmukhi, Devanagari), and optional BYOK AI literary translation (Gemini 2.5 Flash / OpenAI GPT-4o Mini) or free GTX fallback (`cmd_lyrics_enrich`).
-- Mini mode is a separate frameless `160`–`600` px always-on-top WebView supporting Standard, Acrylic, and Widget surfaces, position lock, independent edge snapping, and saved monitor placement.
+- Mini mode (`M`) is a shared frameless `160`–`600` px always-on-top WebView supporting **Standard**, **Acrylic**, **Vinyl Widget**, and **Lyrics Widget** surfaces (**Settings → App → Advanced → Mini Surface**, cycle with `B` or the Mini right-click menu). Lyrics Widget renders `LyricsStage` (`widget` presentation, `strip` layout) using the saved font, formatting, romanization, and translation settings independently of Main's Show Lyrics toggle. Supports position lock (`L`), independent edge snapping (`G`), and saved monitor placement. Android development lives on the separate `android` branch.
 
 ## Important Paths
 - `src/App.tsx`: app boot, settings hydration, playback source setup, and render-mode routing

@@ -5,7 +5,7 @@
 - Use `rg` and `fd` for targeted lookups rather than reading unrelated directories.
 - Never touch `landing/` unless the user explicitly asks to change the marketing site.
 
-## Source Of Truth (v2.4.0)
+## Source Of Truth (v2.5.0)
 - **Fast AI onboarding**: `docs/AGENT_HANDOFF.md` (subsystem map, shader uniforms, invariants, release checklist)
 - **Current product state**: `.agents/memory/state.md`
 - **Architecture locks**: `.agents/memory/decisions.md`
@@ -22,7 +22,7 @@
 | DXGI GPU Profiling | `src-tauri/src/gpu.rs`, `src/lib/gpu/index.ts`, `src/hooks/useRenderQuality.ts` |
 | Realtime Lyrics & Romanization | `src-tauri/src/lyrics/mod.rs`, `src/lib/lyrics/parsers.ts`, `src/lib/lyrics/timingSynthesizer.ts`, `src/lib/lyrics/romanize.ts`, `src/components/LyricsStage/` |
 | Windows SMTC & Playback Store | `src-tauri/src/media/`, `src/lib/playback/tauriSource.ts`, `src/lib/playback/store.ts` |
-| Settings Authority | `src-tauri/src/settings/mod.rs`, `src/lib/settings/types.ts`, `src/components/Settings/index.tsx` |
+| Settings Authority | `src-tauri/src/settings/mod.rs`, `src/lib/settings/types.ts`, `src/lib/settings/miniSurface.ts`, `src/components/Settings/index.tsx` |
 | Window, Acrylic & Mini Placement | `src-tauri/src/window/mod.rs`, `src-tauri/src/window/backdrop.rs`, `src-tauri/src/window/placement.rs`, `src-tauri/src/tray.rs` |
 | Keyboard Shortcuts | `src/hooks/useKeyboardShortcuts.ts` |
 
@@ -45,13 +45,14 @@ npm run tauri build
 | Rust tests | `npm run test:rust` |
 | Whitespace | `git diff --check` |
 
-## Current Architectural Locks (v2.4.0)
+## Current Architectural Locks (v2.5.0)
 - **Active shells**: `noir` and `glass` only. Legacy `aurora`, `vapor`, and `paper` values migrate into Noir/Glass + `ambientMode`; do not re-expose them as shell choices.
 - **Active vinyl renderer**: WebGL2 PBR (`VinylPbrCanvas.tsx` + `pbrDisc.glsl.ts`) with CSS fallback in Eco/no-WebGL environments. `Auto` selects across all 16 physical crafts (`black`, `marble`, `liquid`, `dubplate`, `ceramic`, `frosted`, `cdr`, `kintsugi`, `dichroic`, `clear`, `smoke`, `splatter`, `split`, `core`, `galaxy`, `pinwheel`).
 - **Curated ambient auto-pairing**: `ambientMode` defaults to `"auto"`, pairing each resolved vinyl craft to its matching GPU shader (`kawarp`, `caustics`, `shafts`, `beam`, `aurora`) via `getPairedAmbientMode()` with 450 ms GPU crossfades.
 - **Zero beat-synced zoom/thump**: Do NOT add beat-synced scale/zoom pumping, looming pulses, or bass width-stretching to the vinyl disc, lyrics, or ambient backgrounds. Audio reactivity must remain calm, atmospheric, and non-fatiguing.
 - **No vinyl center spindle hole**: Keep album artwork unobscured; do not restore `.vinyl-hole`.
-- **Rust-owned authorities**: Playback (SMTC), persisted settings (`settings.json` v2), lyrics cache (`lyrics_cache_v1.json`), Mini placement (`mini-placement.json`), WASAPI FFT, and window lifecycle are owned by Rust. WebViews act as readers/controllers.
+- **Rust-owned authorities**: Playback (SMTC), persisted settings (`settings.json` v2, including `miniWidgetContent` defaulting to `"vinyl"`), lyrics cache (`lyrics_cache_v1.json`), Mini placement (`mini-placement.json`), WASAPI FFT, and window lifecycle are owned by Rust. WebViews act as readers/controllers.
+- **Shared Mini window & surfaces**: Standard, Acrylic, Vinyl Widget, and Lyrics Widget share the single frameless native Mini window (`Settings → App → Advanced → Mini Surface`, `M` to toggle Mini, `B` to cycle). Android is developed separately on the `android` branch.
 - **Version sync on release**: Keep `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lyrics/mod.rs` user-agent, and `src/components/Settings/index.tsx` About version identical before tagging.
 - **Windows PowerShell patches**: When giving PowerShell file patches to the user, always set `$ErrorActionPreference = "Stop"`, resolve paths with `Join-Path (Get-Location).Path $RelPath`, normalize CRLF to LF before `.Replace(...)`, and write UTF-8 without BOM (`New-Object System.Text.UTF8Encoding($false)`).
 

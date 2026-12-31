@@ -32,17 +32,17 @@ const softwareSchema = {
     priceCurrency: 'USD',
   },
   description:
-    'Native Windows 10 & 11 desktop vinyl turntable instrument, 16 WebGL2 PBR pressings, 7 living GPU shaders, word-synced multilingual lyrics, and Windows 11 Acrylic floating music widget.',
+    'Native Windows 10 & 11 desktop vinyl turntable instrument, 16 WebGL2 PBR pressings, 7 living GPU shaders, word-synced multilingual lyrics, standalone Lyrics Widget, and Windows 11 Acrylic floating Mini surfaces.',
 };
 
 const videoSchema = {
   '@context': 'https://schema.org',
   '@type': 'VideoObject',
-  name: 'VinylDeck v2.4.0 — 16 WebGL2 PBR Vinyl Pressings & Ambient Shaders',
+  name: 'VinylDeck — 16 WebGL2 PBR Vinyl Pressings & Ambient Shaders (Archival v2.4.0 Capture)',
   description:
-    'Live desktop capture of VinylDeck cycling physically based vinyl pressings, living GPU backgrounds, and synced lyrics on Windows 11.',
+    'Archival v2.4.0 desktop capture of VinylDeck cycling physically based vinyl pressings, living GPU backgrounds, and synced lyrics on Windows 11.',
   thumbnailUrl: `${RELEASE.siteUrl}/media/poster-16-crafts.webp`,
-  uploadDate: RELEASE.datePublished,
+  uploadDate: '2026-12-29',
   contentUrl: `${RELEASE.siteUrl}/media/clip-16-crafts.mp4`,
 };
 
@@ -51,17 +51,19 @@ const pressingTabs: MediaTab[] = [
     id: 'crafts',
     code: '01',
     label: '16 PBR Crafts',
-    caption: 'Live v2.4.0 capture cycling procedural WebGL2 vinyl crafts on the same track.',
+    caption: 'Archival v2.4.0 capture cycling procedural WebGL2 vinyl crafts on the same track.',
     poster: '/media/poster-16-crafts.webp',
     src: '/media/clip-16-crafts.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
   },
   {
     id: 'autopair',
     code: '02',
     label: 'Auto-Pairing',
-    caption: 'Every track switch automatically pairs a matching pressing craft and living GPU shader.',
+    caption: 'Archival v2.4.0 capture showing automatic pressing craft and GPU shader pairing on track switch.',
     poster: '/media/poster-auto-pair.webp',
     src: '/media/clip-auto-pair.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
   },
 ];
 
@@ -73,6 +75,7 @@ const shaderTabs: MediaTab[] = [
     caption: 'Kawarp Fluid, Optical Caustics, Light Shafts, Studio Beam, and Aurora Ribbon with 450 ms GPU crossfades.',
     poster: '/media/poster-living-bg.webp',
     src: '/media/clip-living-bg.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
   },
   {
     id: 'glass-shell',
@@ -81,51 +84,96 @@ const shaderTabs: MediaTab[] = [
     caption: 'Daylight studio Glass shell with translucent modals and warm frosted vinyl contrast.',
     poster: '/media/poster-glass-shell.webp',
     src: '/media/clip-glass-shell.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
   },
 ];
 
 const lyricsTabs: MediaTab[] = [
   {
-    id: 'split-kinetic',
+    id: 'lyrics-widget',
     code: '01',
+    label: 'Lyrics Widget',
+    caption: 'Standalone floating Lyrics Widget in the frameless Mini window—shares font, romanization, and translation settings.',
+    poster: '/media/lyrics-widget-v2.5.webp',
+    alt: 'VinylDeck standalone floating Lyrics Widget rendering compact synced lyrics in the frameless Mini window on Windows 11',
+    fit: 'contain',
+    captureLabel: 'v2.5.0 STILL',
+  },
+  {
+    id: 'split-kinetic',
+    code: '02',
     label: 'Split & Kinetic',
     caption: 'Feathered word-level sweep, 3-dot instrumental interludes, and 7 typography styles.',
     poster: '/media/poster-lyrics-modes.webp',
     src: '/media/clip-lyrics-modes.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
   },
   {
     id: 'romanize',
-    code: '02',
+    code: '03',
     label: 'Auto-Romanize',
     caption: 'Inline phonetics for Hindi, Punjabi, Japanese, Korean, Cyrillic, and Arabic tracks.',
     poster: '/media/japanese-split.webp',
     src: '/media/multilingual-jp.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
   },
   {
     id: 'compact',
-    code: '03',
+    code: '04',
     label: 'Compact Strip',
     caption: 'Single-band horizontal lyrics strip built to sit quietly below your turntable or work window.',
     poster: '/media/compact-strip.webp',
     src: '/media/compact-strip.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
   },
 ];
 
 const widgetTabs: MediaTab[] = [
   {
-    id: 'mini-widget',
-    code: 'MINI',
-    label: 'Acrylic & Frameless',
-    caption: 'Native Windows 11 frosted Acrylic, frameless floating Widget, 160–600px live resize, Lock/Snap & System Tray restore.',
+    id: 'mini-acrylic',
+    code: '01',
+    label: 'Acrylic',
+    caption: 'Refined native Windows 11 Acrylic Mini surface with deeper live blur that holds after losing focus.',
+    poster: '/media/mini-acrylic-v2.5.webp',
+    alt: 'VinylDeck Mini Player using refined Windows 11 Acrylic frosted blur over a desktop backdrop',
+    fit: 'contain',
+    captureLabel: 'v2.5.0 STILL',
+  },
+  {
+    id: 'mini-vinyl',
+    code: '02',
+    label: 'Vinyl Widget',
+    caption: 'Frameless floating Vinyl Widget with cleared backdrop, no window border, and unrounded corner transparency.',
+    poster: '/media/mini-vinyl-widget-v2.5.webp',
+    alt: 'VinylDeck frameless floating Vinyl Widget spinning cleanly on Windows 11 without window borders or rounding artifacts',
+    fit: 'contain',
+    captureLabel: 'v2.5.0 STILL',
+  },
+  {
+    id: 'lyrics-widget',
+    code: '03',
+    label: 'Lyrics Widget',
+    caption: 'Standalone floating Lyrics Widget inside the same frameless Mini window—toggle from Settings → App → Advanced → Mini Surface or press B.',
+    poster: '/media/lyrics-widget-v2.5.webp',
+    alt: 'VinylDeck standalone floating Lyrics Widget inside the frameless Mini window',
+    fit: 'contain',
+    captureLabel: 'v2.5.0 STILL',
+  },
+  {
+    id: 'mini-archival',
+    code: '04',
+    label: 'Archival Clip',
+    caption: 'Archival v2.4.0 capture showing earlier Mini resize, corner snapping, and Tray restore flow.',
     poster: '/media/poster-mini-widget.webp',
     src: '/media/clip-mini-widget.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
   },
 ];
 ---
 
 <BaseLayout
-  title="VinylDeck v2.4.0 — Windows Vinyl Music Player, GPU Visualizer & Lyrics Widget"
-  description="A 4.02 MB native Windows 10 & 11 desktop turntable instrument for Spotify, YouTube Music, Apple Music, and local audio. 16 WebGL2 PBR vinyl pressings, 7 living shaders, word-synced romanized lyrics, and Win11 Acrylic floating widget."
+  title={`VinylDeck ${RELEASE.tag} — Windows Vinyl Music Player, GPU Visualizer & Lyrics Widget`}
+  description={`A ${primary.size} native Windows 10 & 11 desktop turntable instrument for Spotify, YouTube Music, Apple Music, and local audio. 16 WebGL2 PBR vinyl pressings, 7 living shaders, word-synced romanized lyrics, standalone Lyrics Widget, and refined Win11 Acrylic Mini surfaces.`}
   canonicalPath="/"
   structuredData={[softwareSchema, videoSchema]}
 >
@@ -197,7 +245,7 @@ const widgetTabs: MediaTab[] = [
           <dt class="font-mono-spec text-[10px] uppercase tracking-widest text-[var(--ink-2)]">
             Installer Weight
           </dt>
-          <dd class="font-display mt-1 text-xl font-semibold text-[var(--ink-0)]">4.02 MB</dd>
+          <dd class="font-display mt-1 text-xl font-semibold text-[var(--ink-0)]">{primary.size}</dd>
         </div>
         <div>
           <dt class="font-mono-spec text-[10px] uppercase tracking-widest text-[var(--ink-2)]">
@@ -317,10 +365,10 @@ const widgetTabs: MediaTab[] = [
             Word-synced lyrics that actually work—including Hindi, Japanese, and Korean.
           </h2>
           <p class="mt-4 text-base leading-relaxed text-[var(--ink-1)]">
-            Choose Split View, Compact Strip, or full Kinetic Poster with feathered word-by-word
-            sweep, 3-dot instrumental interludes, and seven editorial typography styles. Non-Latin
-            tracks automatically romanize inline—with optional AI poetic translation when you want
-            meaning without breaking rhythm.
+            Choose Split View, Compact Strip, full Kinetic Poster, or the standalone floating{' '}
+            <strong>Lyrics Widget</strong> inside the frameless Mini window—sharing your font,
+            romanization, and translation settings while Main keeps its own lyrics toggle. Non-Latin
+            tracks automatically romanize inline with optional AI poetic translation.
           </p>
 
           <div class="mt-6 grid grid-cols-3 gap-3">
@@ -380,13 +428,18 @@ const widgetTabs: MediaTab[] = [
             04 / DESKTOP ACCESSORY
           </p>
           <h2 class="font-display mt-3 text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-4xl">
-            Shrinks into a floating Windows 11 Acrylic widget over your wallpaper.
+            Four floating Mini surfaces—including refined Acrylic and standalone Lyrics Widget.
           </h2>
           <p class="mt-4 text-base leading-relaxed text-[var(--ink-1)]">
-            When you go back to work or gaming, collapse VinylDeck into Standard Mini, native
-            Windows 11 frosted Acrylic, or a completely frameless floating Widget. Resize smoothly
-            from <strong>160px to 600px</strong>, snap to edges, lock pointer position, or tuck it
-            into the Windows System Tray with one click.
+            Open <strong>Settings → App → Advanced → Mini Surface</strong> (or press{' '}
+            <kbd class="font-mono-spec rounded-[2px] border border-[var(--line-1)] px-1.5 py-0.5 text-xs">B</kbd>{' '}
+            while Mini is focused) to switch between Standard, refined Windows 11 Acrylic with live
+            blur that holds unfocused, frameless Vinyl Widget with clean borderless edges, and
+            standalone Lyrics Widget. Resize from <strong>160px to 600px</strong>, snap to edges
+            (<kbd class="font-mono-spec rounded-[2px] border border-[var(--line-1)] px-1 py-0.5 text-xs">G</kbd>),
+            or tuck into the Windows System Tray. Lock Mini
+            (<kbd class="font-mono-spec rounded-[2px] border border-[var(--line-1)] px-1 py-0.5 text-xs">L</kbd>)
+            locks position and resizing—not click-through.
           </p>
 
           <div class="mt-6 flex flex-wrap gap-4 text-xs">

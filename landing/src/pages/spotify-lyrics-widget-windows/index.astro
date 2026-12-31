@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import ChapterMediaStage, { type MediaTab } from '../../components/islands/ChapterMediaStage';
 import SmartScreenDrawer, { InstallerMatrix } from '../../components/islands/SmartScreenDrawer';
 import { RELEASE } from '../../data/release';
 
@@ -16,11 +17,33 @@ const schema = {
   downloadUrl: primary.url,
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
+
+const mediaTabs: MediaTab[] = [
+  {
+    id: 'lyrics-widget',
+    code: '01',
+    label: 'Lyrics Widget',
+    caption: 'Standalone floating Lyrics Widget inside the frameless Mini window—toggle from Settings → App → Advanced → Mini Surface or press B.',
+    poster: '/media/lyrics-widget-v2.5.webp',
+    alt: 'VinylDeck standalone floating Lyrics Widget displaying synced lyrics on Windows 11',
+    fit: 'contain',
+    captureLabel: 'v2.5.0 STILL',
+  },
+  {
+    id: 'lyrics-archival',
+    code: '02',
+    label: 'Split, Strip & Kinetic',
+    caption: 'Archival v2.4.0 capture demonstrating Split View, Compact Strip, and Kinetic Poster layouts.',
+    poster: '/media/poster-lyrics-modes.webp',
+    src: '/media/clip-lyrics-modes.mp4',
+    captureLabel: 'ARCHIVAL v2.4.0',
+  },
+];
 ---
 
 <BaseLayout
-  title="Spotify Lyrics Widget for Windows 10 & 11 — VinylDeck v2.4.0"
-  description="Fix broken Spotify desktop lyrics on Windows 10 & 11. VinylDeck delivers feathered word-synced lyrics, Split/Strip/Kinetic modes, and auto-romanization with zero Spotify login or API keys."
+  title={`Spotify Lyrics Widget for Windows 10 & 11 — VinylDeck ${RELEASE.tag}`}
+  description={`Standalone floating Spotify lyrics widget for Windows 10 & 11. Word-synced lyrics, Split/Strip/Kinetic modes, and auto-romanization in a ${primary.size} native Tauri app with zero login or API keys.`}
   canonicalPath="/spotify-lyrics-widget-windows/"
   structuredData={schema}
 >
@@ -34,7 +57,9 @@ const schema = {
     <p class="mt-5 max-w-2xl text-base leading-relaxed text-[var(--ink-1)]">
       When Spotify’s built-in desktop lyrics panel breaks or hides behind your work window,
       VinylDeck reads your active track straight from Windows System Media Transport Controls (WinRT
-      SMTC) and renders crisp word-synced lyrics in a 4.02 MB native Tauri app.
+      SMTC) and floats crisp word-synced lyrics in a {primary.size} native Tauri app. Switch to the
+      standalone Lyrics Widget via <strong>Settings → App → Advanced → Mini Surface</strong> (or
+      press <strong>B</strong> inside Mini).
     </p>
 
     <div class="mt-7 flex flex-wrap gap-3">
@@ -44,16 +69,11 @@ const schema = {
       <a href="/" class="cta-secondary">Explore Full Turntable Stage</a>
     </div>
 
-    <div class="chassis-well mt-10 overflow-hidden rounded-[3px]">
-      <video
-        src="/media/clip-lyrics-modes.mp4"
-        poster="/media/poster-lyrics-modes.webp"
-        muted
-        loop
-        playsinline
-        autoplay
-        preload="auto"
-        class="aspect-video w-full object-cover"
+    <div class="mt-10">
+      <ChapterMediaStage
+        client:visible
+        tabs={mediaTabs}
+        ariaLabel="Spotify lyrics widget captures"
       />
     </div>
 
@@ -67,19 +87,21 @@ const schema = {
         </p>
       </div>
       <div class="chassis-panel rounded-[3px] p-5">
-        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">02 / THREE LAYOUTS</p>
-        <h2 class="font-display mt-2 text-lg font-semibold">Split, Strip &amp; Kinetic Poster</h2>
+        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">02 / FOUR PRESENTATIONS</p>
+        <h2 class="font-display mt-2 text-lg font-semibold">Standalone Widget, Split, Strip &amp; Kinetic</h2>
         <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
-          Switch between side-by-side Split View, a low-profile Compact Strip beneath your code
-          editor, or fullscreen Kinetic Poster with feathered word sweep and 3-dot interludes.
+          Float the standalone Lyrics Widget inside Mini (lock position and size with L—not
+          click-through) while Main keeps its own Show Lyrics toggle for Split View, Compact Strip,
+          or Kinetic Poster.
         </p>
       </div>
       <div class="chassis-panel rounded-[3px] p-5">
         <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">03 / SEVEN TYPE STYLES</p>
-        <h2 class="font-display mt-2 text-lg font-semibold">Built for Readability</h2>
+        <h2 class="font-display mt-2 text-lg font-semibold">Shared Across Main &amp; Mini</h2>
         <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
-          Pick from seven curated typography styles plus automatic romanization for Hindi, Punjabi,
-          Japanese, Korean, Cyrillic, and Arabic tracks.
+          Pick from seven typography styles plus automatic romanization and optional AI translation
+          for Hindi, Punjabi, Japanese, Korean, Cyrillic, and Arabic tracks—carried straight into
+          the floating Lyrics Widget.
         </p>
       </div>
     </div>

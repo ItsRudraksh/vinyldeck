@@ -17,7 +17,7 @@ const scripts = [
 
 <BaseLayout
   title="Multilingual & Romanized Lyrics for Windows (Hindi, Japanese, Korean) — VinylDeck"
-  description="Read synced romanized lyrics for Hindi, Punjabi, Japanese, Korean, Cyrillic, and Arabic songs on Windows 10 & 11—plus optional AI poetic translation in VinylDeck v2.4.0."
+  description={`Read synced romanized lyrics for Hindi, Punjabi, Japanese, Korean, Cyrillic, and Arabic songs on Windows 10 & 11—including inside the standalone Lyrics Widget—in VinylDeck ${RELEASE.tag}.`}
   canonicalPath="/multilingual-romanized-lyrics/"
 >
   <article class="instrument-rail py-14 sm:py-20">
@@ -30,8 +30,8 @@ const scripts = [
     <p class="mt-5 max-w-2xl text-base leading-relaxed text-[var(--ink-1)]">
       Most desktop music players still drop non-Latin lyrics into raw script with no phonetic line.
       VinylDeck detects non-Latin lines automatically and displays clean inline romanization—with
-      optional AI poetic translation—synced to the beat across Spotify, YouTube Music, and Apple
-      Music.
+      optional AI poetic translation—across Main and the standalone floating Lyrics Widget
+      (<strong>Settings → App → Advanced → Mini Surface</strong> / <strong>B</strong>).
     </p>
 
     <div class="mt-7 flex flex-wrap gap-3">
@@ -49,10 +49,19 @@ const scripts = [
         playsinline
         autoplay
         preload="metadata"
+        aria-label="Archival v2.4.0 capture of inline Japanese romanized lyrics in Split View"
         class="aspect-video w-full object-cover"
       >
         <source src="/media/multilingual-jp.mp4" type="video/mp4" />
       </video>
+      <div class="flex items-center justify-between gap-3 border-t border-[var(--line-0)] bg-[var(--surface-1)] px-4 py-2.5">
+        <p class="text-xs text-[var(--ink-1)]">
+          Archival v2.4.0 capture showing Japanese Split View with inline Romaji; the same romanization and translation preferences carry into the standalone Lyrics Widget.
+        </p>
+        <span class="font-mono-spec shrink-0 text-[10px] uppercase tracking-wider text-[var(--ink-2)]">
+          ARCHIVAL v2.4.0
+        </span>
+      </div>
     </div>
 
     <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -137,7 +137,7 @@ pub struct LyricsState {
 impl LyricsState {
     pub fn new() -> Self {
         let client = Client::builder()
-            .user_agent("VinylDeck/2.4.0 (https://github.com/ItsRudraksh/vinyldeck)")
+            .user_agent("VinylDeck/2.5.0 (https://github.com/ItsRudraksh/vinyldeck)")
             .timeout(Duration::from_secs(8))
             .build()
             .unwrap_or_else(|_| Client::new());

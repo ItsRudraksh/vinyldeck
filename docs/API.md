@@ -1,4 +1,4 @@
-# Tauri API Reference (v2.4.0)
+# Tauri API Reference (v2.5.0)
 
 Internal command, Channel, and event contract between the React frontend and the Tauri v2 Rust backend (`src-tauri/src/lib.rs`).
 
@@ -93,7 +93,9 @@ Persisted fields (`src/lib/settings/types.ts`):
 - **Appearance & Ambient**: `theme` (`"noir" | "glass"`), `ambientMode` (`"auto" | "off" | "kawarp" | "caustics" | "shafts" | "beam" | "aurora"`), `artAmbient` (legacy derived boolean), `filmGrain`.
 - **Vinyl & Performance**: `vinylPressing` (`"auto"` + 16 crafts: `"black" | "marble" | "liquid" | "dubplate" | "ceramic" | "frosted" | "cdr" | "kintsugi" | "dichroic" | "clear" | "smoke" | "splatter" | "split" | "core" | "galaxy" | "pinwheel"`), `vinylWobble`, `renderQuality` (`"auto" | "eco" | "full"`), `gpuPreference` (`"auto" | "dgpu" | "igpu"`), `audioReactive`.
 - **Lyrics**: `lyricsEnabled`, `lyricMotion`, `lyricsLayout` (`"split" | "strip"`), `lyricsRomanized`, `lyricsAutoRomanize`, `lyricsTranslated`, `lyricsTargetLang` (`"en" | "es" | "fr" | "de" | "hi" | "pa" | "ja" | "ko" | "zh" | "pt" | "ar" | "ru"`), `lyricsFontFamily` (`"display" | "sans" | "serif" | "mono"`), `lyricsFontSize` (`"sm" | "md" | "lg" | "xl"`), `lyricsSide` (`"right" | "left"`).
-- **Window & System**: `windowMode` (`"main" | "fullscreen" | "mini"`), `alwaysOnTop`, `leanBackMode`, `cursorHide`, `idleTimeoutSeconds`, `miniTransparentMode`, `miniWidget`, `miniLocked`, `miniSnap`, `keyboardShortcutsEnabled`, `quitToTray`, `startWithWindows`.
+- **Window & System**: `windowMode` (`"main" | "fullscreen" | "mini"`), `alwaysOnTop`, `leanBackMode`, `cursorHide`, `idleTimeoutSeconds`, `miniTransparentMode`, `miniWidget`, `miniWidgetContent` (`"vinyl" | "lyrics"`, default `"vinyl"`), `miniLocked`, `miniSnap`, `keyboardShortcutsEnabled`, `quitToTray`, `startWithWindows`.
+
+When `miniWidget` is `true`, `miniWidgetContent` selects **Vinyl Widget** (`"vinyl"`) or **Lyrics Widget** (`"lyrics"`). Missing or invalid `miniWidgetContent` values fall back to `"vinyl"` on load/validation/serde default so existing widget configs stay on Vinyl Widget. When `miniWidget` is `false`, `miniTransparentMode` selects **Acrylic** (`true`) or **Standard** (`false`). `src/lib/settings/miniSurface.ts` shares the cycle order across **Settings → App → Advanced → Mini Surface**, `B` in Mini, and the Mini right-click menu.
 
 Legacy theme values (`aurora`, `vapor`, `paper`) migrate automatically into `noir` / `glass` + `ambientMode`.
 

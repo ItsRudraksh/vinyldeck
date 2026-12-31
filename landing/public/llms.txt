@@ -1,14 +1,14 @@
-# VinylDeck v2.4.0
+# VinylDeck v2.5.0
 
 > A native Windows 10 & 11 desktop music visualizer, turntable instrument, and word-synced lyrics widget built with Tauri v2, Rust, and WebGL2.
 
 ## Key Facts
-- Latest Version: v2.4.0 (released 2026-12-29)
+- Latest Version: v2.5.0 (released 2026-12-31)
 - Platform: Windows 10 & Windows 11 (x64)
 - License: MIT (Free & Open Source)
 - Installers:
-  - NSIS Setup (.exe): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.4.0/VinylDeck_2.4.0_x64-setup.exe (4.02 MB, SHA-256: 798ddc4c5cf55dc9552311f94caa8f4d26d7687f465e503da84312711a302002)
-  - MSI Installer (.msi): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.4.0/VinylDeck_2.4.0_x64_en-US.msi (5.57 MB, SHA-256: 16eac9062354355e338230da31e38c66a521769dbf8535634559d26544d399f6)
+  - NSIS Setup (.exe): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.5.0/VinylDeck_2.5.0_x64-setup.exe (4.02 MiB, SHA-256: edfa7e934bf12884effd7c051d067f65fe83c7233727783b4aa9aa8d7ce71229)
+  - MSI Installer (.msi): https://github.com/ItsRudraksh/vinyldeck/releases/download/v2.5.0/VinylDeck_2.5.0_x64_en-US.msi (5.57 MiB, SHA-256: 30bfa1cfce6cacbb0c109fc69e9d4200a20ae2d8f5e3713ab3a9b23b5f67e46c)
 - Source Code: https://github.com/ItsRudraksh/vinyldeck
 - Media Integration: Native Windows WinRT SMTC (System Media Transport Controls) — works with Spotify, YouTube Music, Apple Music, Tidal, browser tabs, and local players with zero account login or API keys.
 
@@ -16,8 +16,8 @@
 - 16 Procedural WebGL2 PBR Vinyl Crafts (Classic 180g, Marble Swirl, Splatter, Kintsugi Gold, Frosted Glass, Holographic CD-R, Acetate Dubplate, Liquid-Filled, and more) with automatic track-artwork Auto-Pairing.
 - 7 Living GPU Ambient Shaders (Kawarp Fluid, Optical Caustics, Light Shafts, Studio Beam, Aurora Ribbon, Vinyl Glow, Auto Paired) with 450 ms GPU crossfades.
 - Two Architectural Shells: Noir (obsidian dark) and Glass (high-key frosted studio).
-- Word-Synced Lyrics Engine: Split View, Compact Strip, and Kinetic Poster with feathered word-sweep, 3-dot instrumental interludes, 7 typography styles, automatic romanization (Hindi, Punjabi, Japanese, Korean, Cyrillic, Arabic), and optional AI poetic translation.
-- Floating Mini Player & Windows 11 Acrylic Widget: Standard, Acrylic, and Frameless modes, 160–600px live resize, Lock/Snap, and Windows System Tray restore.
+- Word-Synced Lyrics Engine: Split View, Compact Strip, Kinetic Poster, and standalone floating Lyrics Widget inside Mini (shares font, romanization, and translation settings while Main keeps its own Show Lyrics toggle) with feathered word-sweep, 3-dot instrumental interludes, 7 typography styles, automatic romanization (Hindi, Punjabi, Japanese, Korean, Cyrillic, Arabic), and optional AI poetic translation.
+- Floating Mini Player & Windows 11 Surfaces: Four surfaces selectable from Settings → App → Advanced → Mini Surface (or pressing B in Mini) — Standard, refined Windows 11 Acrylic (deeper live blur retained when unfocused), frameless Vinyl Widget (cleared backdrop, no window border, unrounded corners), and standalone Lyrics Widget. Supports 160–600px live resize, edge snapping (G), position/resize lock (L — not click-through), and Windows System Tray restore.
 
 ## Site Pages
 - Home: https://vinyldeck.netlify.app/
