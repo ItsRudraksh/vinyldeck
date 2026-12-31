@@ -10,12 +10,21 @@ import { AmbientLayer } from "../components/AmbientLayer";
 import { AppContextMenu } from "../components/AppContextMenu";
 import type { AppContextMenuAction } from "../components/AppContextMenu";
 import { Controls } from "../components/Controls";
+import { LyricsStage } from "../components/LyricsStage";
 import { TrackInfo } from "../components/TrackInfo";
 import { VinylRecord } from "../components/VinylRecord";
 import { useColorExtraction } from "../hooks/useColorExtraction";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+import { useLyrics } from "../hooks/useLyrics";
+import type { LyricsStatus } from "../hooks/useLyrics";
 import { commitSettings } from "../lib/settings";
 import type { SettingsPatch } from "../lib/settings";
+import {
+  getMiniSurfaceCycleLabel,
+  getMiniSurfacePatch,
+  getNextMiniSurface,
+  resolveMiniSurface,
+} from "../lib/settings/miniSurface";
 import { setNativeWindowMode } from "../lib/window";
 import {
   EMPTY_PLAYBACK,
@@ -37,7 +46,7 @@ const CONTROLS_BASE_WIDTH = 190;
 const CONTROLS_BASE_HEIGHT = 74;
 
 const INTERACTIVE_DRAG_IGNORE_SELECTOR =
-  "button, a, input, textarea, select, [role='button'], [role='menuitem'], [role='menu'], .app-context-menu, .mini-view__controls, .mini-view__return";
+  "button:not(:disabled), a, input, textarea, select, [role='button'], [role='menuitem'], [role='menu'], .app-context-menu, .mini-view__controls, .mini-view__return, .lyrics-plain__scroll";
 
 /**
  * Class toggled on <html> only inside the Mini window's own document, so it
@@ -46,7 +55,6 @@ const INTERACTIVE_DRAG_IGNORE_SELECTOR =
  */
 const MINI_TRANSPARENT_HTML_CLASS = "mini-transparent-active";
 
-type MiniSurface = "standard" | "acrylic" | "widget";
 type MiniLayoutMode = "compact" | "stacked" | "horizontal" | "widget";
 
 interface MiniLayoutMetrics {
@@ -84,13 +92,11 @@ export function MiniView() {
   );
   const devForceEmpty = useVinylDeckStore((s) => s.devForceEmpty);
 
-  const isWidget = Boolean(settings.miniWidget);
-  const isAcrylic = !isWidget && Boolean(settings.miniTransparentMode);
-  const surface: MiniSurface = isWidget
-    ? "widget"
-    : isAcrylic
-      ? "acrylic"
-      : "standard";
+  const surface = resolveMiniSurface(settings);
+  const isLyricsWidget = surface === "lyrics";
+  const isVinylWidget = surface === "widget";
+  const isWidget = isVinylWidget || isLyricsWidget;
+  const isAcrylic = surface === "acrylic";
   const isTransparentSurface = isWidget || isAcrylic;
 
   useKeyboardShortcuts({ renderMode: "mini" });
@@ -98,6 +104,39 @@ export function MiniView() {
   const effectivePlayback = devForceEmpty ? EMPTY_PLAYBACK : playback;
   const isPlaying = devForceEmpty ? false : rawIsPlaying;
   const artworkDataUrl = devForceEmpty ? null : rawArtworkDataUrl;
+  const trackTitle = effectivePlayback.track.trim();
+  const hasTrack = Boolean(trackTitle);
+
+  const lyrics = useLyrics(
+    {
+      track: effectivePlayback.track,
+      artist: effectivePlayback.artist,
+      album: effectivePlayback.album,
+      duration: effectivePlayback.duration,
+      sourceName: effectivePlayback.sourceName,
+    },
+    {
+      enabled: isLyricsWidget && hasTrack,
+      romanized: settings.lyricsAutoRomanize || settings.lyricsRomanized,
+      translated: settings.lyricsTranslated,
+      targetLang: settings.lyricsTargetLang,
+    },
+  );
+
+  // Guard against previous-track doc/status flash on track switches.
+  const currentLyricsDoc =
+    lyrics.document &&
+    lyrics.trackKey &&
+    lyrics.document.trackKey === lyrics.trackKey
+      ? lyrics.document
+      : null;
+  const lyricsWidgetStatus: LyricsStatus = !hasTrack
+    ? "idle"
+    : currentLyricsDoc
+      ? lyrics.status
+      : lyrics.status === "error"
+        ? "error"
+        : "loading";
 
   const [controlsVisible, setControlsVisible] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -200,7 +239,7 @@ export function MiniView() {
     };
   }, [isTransparentSurface]);
 
-  useColorExtraction(artworkDataUrl, {
+  useColorExtraction(isLyricsWidget ? null : artworkDataUrl, {
     ambientEnabled: !isTransparentSurface && settings.ambientMode !== "off",
     seed: `${effectivePlayback.album || effectivePlayback.track || "Unknown Album"}|${effectivePlayback.artist || "Unknown Artist"}`,
   });
@@ -215,15 +254,11 @@ export function MiniView() {
       });
   }, []);
 
+  const nextSurface = getNextMiniSurface(surface);
+
   const handleCycleSurface = useCallback(() => {
-    const patch: SettingsPatch =
-      surface === "standard"
-        ? { miniTransparentMode: true, miniWidget: false }
-        : surface === "acrylic"
-          ? { miniTransparentMode: false, miniWidget: true }
-          : { miniTransparentMode: false, miniWidget: false };
-    commitMiniPatch(patch, "Cycle surface");
-  }, [commitMiniPatch, surface]);
+    commitMiniPatch(getMiniSurfacePatch(nextSurface), "Cycle surface");
+  }, [commitMiniPatch, nextSurface]);
 
   const handleToggleLock = useCallback(() => {
     commitMiniPatch({ miniLocked: !settings.miniLocked }, "Toggle lock");
@@ -266,12 +301,7 @@ export function MiniView() {
     () => [
       {
         id: "cycle-surface",
-        label:
-          surface === "standard"
-            ? "Use Acrylic"
-            : surface === "acrylic"
-              ? "Use Widget"
-              : "Use Standard",
+        label: getMiniSurfaceCycleLabel(nextSurface),
         kbd: "B",
         onSelect: handleCycleSurface,
       },
@@ -299,9 +329,9 @@ export function MiniView() {
       handleReturnToMain,
       handleToggleLock,
       handleToggleSnap,
+      nextSurface,
       settings.miniLocked,
       settings.miniSnap,
-      surface,
     ],
   );
 
@@ -312,13 +342,14 @@ export function MiniView() {
     isTransparentSurface ? "mini-view--transparent" : "",
     isAcrylic ? "mini-view--acrylic" : "",
     isWidget ? "mini-view--widget" : "",
+    isLyricsWidget ? "mini-view--lyrics" : "",
     layout.width < 216 ? "mini-view--narrow" : "",
     settings.miniLocked ? "mini-view--locked" : "",
   ]
     .filter(Boolean)
     .join(" ");
 
-  const trackTitle = effectivePlayback.track.trim();
+  const noop = useCallback(() => {}, []);
 
   return (
     <main
@@ -341,34 +372,90 @@ export function MiniView() {
         />
       )}
 
-      <div className="mini-view__stage">
-        <section className="mini-view__centerpiece" aria-label="Mini player">
-          <VinylRecord
+      {isLyricsWidget ? (
+        <div className="mini-view__lyrics-stage">
+          <LyricsStage
+            key={lyrics.trackKey || "standby"}
+            presentation="widget"
+            layout="strip"
+            fontFamily={settings.lyricsFontFamily}
+            fontSize={settings.lyricsFontSize}
+            status={lyricsWidgetStatus}
+            document={currentLyricsDoc}
             isPlaying={isPlaying}
-            vinylWobble={settings.vinylWobble}
-            artworkDataUrl={artworkDataUrl}
-            trackTitle={effectivePlayback.track}
-            size={layout.vinylSize}
-            trackChangeDirection={trackChangeDirection}
-            trackChangeNonce={trackChangeNonce}
+            isIdle={false}
+            canSeek={false}
+            duration={effectivePlayback.duration}
+            showRomanized={settings.lyricsAutoRomanize || settings.lyricsRomanized}
+            showTranslated={settings.lyricsTranslated}
+            targetLang={settings.lyricsTargetLang}
+            hasNonLatin={currentLyricsDoc ? lyrics.hasNonLatin : false}
+            isSameAsTargetLang={
+              currentLyricsDoc ? lyrics.isSameAsTargetLang : false
+            }
+            isEnriching={currentLyricsDoc ? lyrics.isEnriching : false}
+            enrichmentNonce={lyrics.enrichmentNonce}
+            onSeek={noop}
+            onLayoutChange={noop}
+            onToggleRomanized={noop}
+            onToggleTranslated={noop}
+            onRetry={lyrics.retry}
           />
-        </section>
+        </div>
+      ) : (
+        <>
+          <div className="mini-view__stage">
+            <section className="mini-view__centerpiece" aria-label="Mini player">
+              <VinylRecord
+                isPlaying={isPlaying}
+                vinylWobble={settings.vinylWobble}
+                artworkDataUrl={artworkDataUrl}
+                trackTitle={effectivePlayback.track}
+                size={layout.vinylSize}
+                trackChangeDirection={trackChangeDirection}
+                trackChangeNonce={trackChangeNonce}
+              />
+            </section>
 
-        {!isWidget && (layout.showTrack || layout.mode === "horizontal") && (
-          <div className="mini-view__details">
-            {layout.showTrack && (
-              <div className="mini-view__track">
-                <TrackInfo
-                  track={effectivePlayback.track || "Nothing Playing"}
-                  artist={effectivePlayback.artist}
-                  album={layout.showAlbum ? effectivePlayback.album : undefined}
-                  direction={trackChangeDirection}
-                  showTooltip={false}
-                />
-              </div>
-            )}
+            {!isVinylWidget &&
+              (layout.showTrack || layout.mode === "horizontal") && (
+                <div className="mini-view__details">
+                  {layout.showTrack && (
+                    <div className="mini-view__track">
+                      <TrackInfo
+                        track={effectivePlayback.track || "Nothing Playing"}
+                        artist={effectivePlayback.artist}
+                        album={
+                          layout.showAlbum ? effectivePlayback.album : undefined
+                        }
+                        direction={trackChangeDirection}
+                        showTooltip={false}
+                      />
+                    </div>
+                  )}
 
-            {layout.mode === "horizontal" && (
+                  {layout.mode === "horizontal" && (
+                    <div className="mini-view__controls-slot">
+                      <div
+                        className={`mini-view__controls${controlsShown ? " mini-view__controls--visible" : ""}`}
+                      >
+                        <Controls
+                          isPlaying={isPlaying}
+                          canControl={effectivePlayback.canControl}
+                          canSkip={effectivePlayback.canSkip}
+                          onPlay={handlePlay}
+                          onPause={handlePause}
+                          onNext={handleNext}
+                          onPrevious={handlePrevious}
+                          showTooltips={false}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+            {!isVinylWidget && layout.mode === "stacked" && (
               <div className="mini-view__controls-slot">
                 <div
                   className={`mini-view__controls${controlsShown ? " mini-view__controls--visible" : ""}`}
@@ -387,12 +474,21 @@ export function MiniView() {
               </div>
             )}
           </div>
-        )}
 
-        {!isWidget && layout.mode === "stacked" && (
-          <div className="mini-view__controls-slot">
+          {isVinylWidget && layout.showWidgetTitle && trackTitle && (
             <div
-              className={`mini-view__controls${controlsShown ? " mini-view__controls--visible" : ""}`}
+              className={`mini-view__widget-title${controlsShown ? " mini-view__widget-title--visible" : ""}`}
+              aria-hidden={!controlsShown}
+            >
+              <span className="mini-view__widget-title-text">
+                {trackTitle}
+              </span>
+            </div>
+          )}
+
+          {(isVinylWidget || layout.mode === "compact") && (
+            <div
+              className={`mini-view__controls mini-view__controls--floating${controlsShown ? " mini-view__controls--visible" : ""}`}
             >
               <Controls
                 isPlaying={isPlaying}
@@ -405,34 +501,8 @@ export function MiniView() {
                 showTooltips={false}
               />
             </div>
-          </div>
-        )}
-      </div>
-
-      {isWidget && layout.showWidgetTitle && trackTitle && (
-        <div
-          className={`mini-view__widget-title${controlsShown ? " mini-view__widget-title--visible" : ""}`}
-          aria-hidden={!controlsShown}
-        >
-          <span className="mini-view__widget-title-text">{trackTitle}</span>
-        </div>
-      )}
-
-      {(isWidget || layout.mode === "compact") && (
-        <div
-          className={`mini-view__controls mini-view__controls--floating${controlsShown ? " mini-view__controls--visible" : ""}`}
-        >
-          <Controls
-            isPlaying={isPlaying}
-            canControl={effectivePlayback.canControl}
-            canSkip={effectivePlayback.canSkip}
-            onPlay={handlePlay}
-            onPause={handlePause}
-            onNext={handleNext}
-            onPrevious={handlePrevious}
-            showTooltips={false}
-          />
-        </div>
+          )}
+        </>
       )}
 
       <button

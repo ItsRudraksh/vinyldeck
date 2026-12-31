@@ -5,6 +5,8 @@
 
 ## v2.4.0 Release Baseline (2026-12-30)
 
+- **Lyrics Widget (unreleased, 2026-12-31)** uses Mini’s frameless window and the compact `LyricsStage` renderer. Select it from App → Advanced → Mini Surface or with the Mini surface shortcuts. Old settings retain Vinyl Widget. Native QA with synthetic lyrics covered synced playback, paused seeks, plain scrolling, missing and instrumental tracks, 160 px and 500 px widths, and translation with calm motion.
+
 - **Mini Acrylic and Widget (unreleased, 2026-12-31)**: `sync_mini_surface` updates the Mini backdrop, shadow, border, and corners on the window thread. Acrylic uses SWCA flag `0` and a transparent WebView background. Widget disables the DWM border and rounding and clears the backdrop. On Windows 11 build `26300.10253`, Mini Noir measured an 81 px color transition across a test backdrop versus 84 px for Windows Terminal at 30% opacity, up from 39 px before the fix. Noir and Glass retained live blur after losing focus. Widget captures matched all 2,808 sampled corner pixels after launch via `M`, after `B` and menu transitions, and after a direct Standard-to-Widget transition.
 
 - **This section supersedes all older CSS-only vinyl, fast-average-color, 9-pressing, and v2.3.2 notes below.**

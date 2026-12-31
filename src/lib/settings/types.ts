@@ -33,6 +33,9 @@ export type {
   WindowMode,
 };
 
+export const MINI_WIDGET_CONTENTS = ["vinyl", "lyrics"] as const;
+export type MiniWidgetContent = (typeof MINI_WIDGET_CONTENTS)[number];
+
 export const VINYL_PRESSINGS = [
   "auto",
   "black",
@@ -79,6 +82,7 @@ export interface PersistedSettings {
   windowMode: WindowMode;
   miniTransparentMode: boolean;
   miniWidget: boolean;
+  miniWidgetContent: MiniWidgetContent;
   miniLocked: boolean;
   miniSnap: boolean;
   vinylPressing: VinylPressing;
@@ -116,6 +120,7 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   windowMode: "main",
   miniTransparentMode: false,
   miniWidget: false,
+  miniWidgetContent: "vinyl",
   miniLocked: false,
   miniSnap: true,
   vinylPressing: "auto",

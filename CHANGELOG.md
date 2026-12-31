@@ -4,6 +4,9 @@ All notable changes to VinylDeck are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Lyrics Widget shows synced lyrics in a frameless Mini window. Choose it under App → Advanced → Mini Surface, or cycle to it with `B` or the Mini context menu.
+
 ### Fixed
 - Mini Acrylic now uses a single native tint so live background colors remain visible through the blur in Noir and Glass, including when Mini loses focus.
 - Widget clears the Windows frame when opened directly or selected with `B` or the context menu.

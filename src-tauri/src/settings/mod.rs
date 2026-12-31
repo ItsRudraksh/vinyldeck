@@ -23,6 +23,7 @@ const PRESSINGS: &[&str] = &[
 const RENDER_QUALITY: &[&str] = &["auto", "eco", "full"];
 const GPU_PREFERENCES: &[&str] = &["auto", "dgpu", "igpu"];
 const WINDOW_MODES: &[&str] = &["main", "fullscreen", "mini"];
+const MINI_WIDGET_CONTENTS: &[&str] = &["vinyl", "lyrics"];
 const LYRICS_LAYOUTS: &[&str] = &["split", "strip", "kinetic"];
 const LYRICS_FONT_FAMILIES: &[&str] = &[
     "display", "sans", "serif", "mono", "kinetic", "editorial", "wide",
@@ -69,6 +70,10 @@ fn default_audio_reactive() -> bool {
     true
 }
 
+fn default_mini_widget_content() -> String {
+    "vinyl".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PersistedSettings {
@@ -91,6 +96,8 @@ pub struct PersistedSettings {
     /// Mini-only: applies a persistent native Windows Acrylic blur-through effect.
     pub mini_transparent_mode: bool,
     pub mini_widget: bool,
+    #[serde(default = "default_mini_widget_content")]
+    pub mini_widget_content: String,
     pub mini_locked: bool,
     pub mini_snap: bool,
     pub vinyl_pressing: String,
@@ -139,6 +146,7 @@ impl Default for PersistedSettings {
             window_mode: "main".to_string(),
             mini_transparent_mode: false,
             mini_widget: false,
+            mini_widget_content: default_mini_widget_content(),
             mini_locked: false,
             mini_snap: true,
             vinyl_pressing: "auto".to_string(),
@@ -177,6 +185,7 @@ pub struct SettingsPatch {
     pub window_mode: Option<String>,
     pub mini_transparent_mode: Option<bool>,
     pub mini_widget: Option<bool>,
+    pub mini_widget_content: Option<String>,
     pub mini_locked: Option<bool>,
     pub mini_snap: Option<bool>,
     pub vinyl_pressing: Option<String>,
@@ -332,6 +341,9 @@ fn validate_settings(value: Option<Value>) -> PersistedSettings {
         .unwrap_or_else(|| ambient_from_legacy_theme(&legacy_theme, art_ambient).to_string());
     let window_mode = read_string_choice(raw.get("windowMode"), WINDOW_MODES)
         .unwrap_or_else(|| defaults.window_mode.clone());
+    let mini_widget_content =
+        read_string_choice(raw.get("miniWidgetContent"), MINI_WIDGET_CONTENTS)
+            .unwrap_or_else(|| defaults.mini_widget_content.clone());
     let lyrics_layout = read_string_choice(raw.get("lyricsLayout"), LYRICS_LAYOUTS)
         .unwrap_or_else(|| defaults.lyrics_layout.clone());
     let lyrics_target_lang = read_string_choice(raw.get("lyricsTargetLang"), LYRICS_TARGET_LANGS)
@@ -366,6 +378,7 @@ fn validate_settings(value: Option<Value>) -> PersistedSettings {
             defaults.mini_transparent_mode,
         ),
         mini_widget: read_bool(raw.get("miniWidget"), defaults.mini_widget),
+        mini_widget_content,
         mini_locked: read_bool(raw.get("miniLocked"), defaults.mini_locked),
         mini_snap: read_bool(raw.get("miniSnap"), defaults.mini_snap),
         vinyl_pressing: read_string_choice(raw.get("vinylPressing"), PRESSINGS)
@@ -448,6 +461,12 @@ fn apply_patch(current: &PersistedSettings, patch: SettingsPatch) -> PersistedSe
     }
     if let Some(value) = patch.mini_widget {
         next.mini_widget = value;
+    }
+    if let Some(value) = patch
+        .mini_widget_content
+        .filter(|v| MINI_WIDGET_CONTENTS.contains(&v.as_str()))
+    {
+        next.mini_widget_content = value;
     }
     if let Some(value) = patch.mini_locked {
         next.mini_locked = value;
@@ -587,4 +606,112 @@ fn read_idle_timeout(value: Option<&Value>) -> u8 {
         .and_then(Value::as_u64)
         .map(|value| value.clamp(1, 5) as u8)
         .unwrap_or(PersistedSettings::default().idle_timeout_seconds)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn mini_widget_content_defaults_and_roundtrips_camel_case() {
+        let defaults = PersistedSettings::default();
+        assert_eq!(defaults.version, 2);
+        assert!(!defaults.mini_widget);
+        assert_eq!(defaults.mini_widget_content, "vinyl");
+
+        let serialized = serde_json::to_value(&defaults).expect("serialize defaults");
+        assert_eq!(serialized["miniWidgetContent"], json!("vinyl"));
+
+        let mut with_lyrics = defaults;
+        with_lyrics.mini_widget_content = "lyrics".to_string();
+        let json = serde_json::to_value(&with_lyrics).expect("serialize lyrics");
+        assert_eq!(json["miniWidgetContent"], json!("lyrics"));
+        let decoded: PersistedSettings =
+            serde_json::from_value(json).expect("deserialize roundtrip");
+        assert_eq!(decoded, with_lyrics);
+    }
+
+    #[test]
+    fn validate_and_serde_default_missing_or_invalid_mini_widget_content() {
+        let legacy_v1 = json!({
+            "version": 1,
+            "theme": "noir",
+            "miniWidget": true
+        });
+        let validated_v1 = validate_settings(Some(legacy_v1));
+        assert_eq!(validated_v1.version, 2);
+        assert!(validated_v1.mini_widget);
+        assert_eq!(validated_v1.mini_widget_content, "vinyl");
+
+        let mut v2_missing = serde_json::to_value(PersistedSettings::default()).unwrap();
+        v2_missing
+            .as_object_mut()
+            .unwrap()
+            .remove("miniWidgetContent");
+        let deserialized: PersistedSettings =
+            serde_json::from_value(v2_missing.clone()).expect("serde default missing field");
+        assert_eq!(deserialized.mini_widget_content, "vinyl");
+        assert_eq!(
+            validate_settings(Some(v2_missing)).mini_widget_content,
+            "vinyl"
+        );
+
+        let valid_lyrics = json!({
+            "version": 2,
+            "miniWidget": true,
+            "miniWidgetContent": "lyrics"
+        });
+        assert_eq!(
+            validate_settings(Some(valid_lyrics)).mini_widget_content,
+            "lyrics"
+        );
+
+        for invalid in [json!("invalid"), json!("Lyrics"), json!(42), json!(null)] {
+            let payload = json!({
+                "version": 2,
+                "miniWidgetContent": invalid
+            });
+            assert_eq!(
+                validate_settings(Some(payload)).mini_widget_content,
+                "vinyl"
+            );
+        }
+    }
+
+    #[test]
+    fn apply_patch_validates_mini_widget_content_without_affecting_mini_widget() {
+        let base = PersistedSettings::default();
+        let patch_lyrics: SettingsPatch = serde_json::from_value(json!({
+            "miniWidgetContent": "lyrics"
+        }))
+        .expect("deserialize patch");
+        let next = apply_patch(&base, patch_lyrics);
+        assert!(!next.mini_widget);
+        assert_eq!(next.mini_widget_content, "lyrics");
+        assert_eq!(next.version, 2);
+
+        let patch_invalid: SettingsPatch = serde_json::from_value(json!({
+            "miniWidgetContent": "unknown"
+        }))
+        .expect("deserialize invalid patch");
+        let unchanged = apply_patch(&next, patch_invalid);
+        assert_eq!(unchanged.mini_widget_content, "lyrics");
+
+        let patch_toggle = SettingsPatch {
+            mini_widget: Some(true),
+            ..Default::default()
+        };
+        let toggled = apply_patch(&next, patch_toggle);
+        assert!(toggled.mini_widget);
+        assert_eq!(toggled.mini_widget_content, "lyrics");
+
+        let patch_vinyl = SettingsPatch {
+            mini_widget_content: Some("vinyl".to_string()),
+            ..Default::default()
+        };
+        let back_to_vinyl = apply_patch(&toggled, patch_vinyl);
+        assert!(back_to_vinyl.mini_widget);
+        assert_eq!(back_to_vinyl.mini_widget_content, "vinyl");
+    }
 }

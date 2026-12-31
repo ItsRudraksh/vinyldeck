@@ -1,6 +1,11 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { commitSettings } from "../lib/settings";
+import {
+  getMiniSurfacePatch,
+  getNextMiniSurface,
+  resolveMiniSurface,
+} from "../lib/settings/miniSurface";
 import { VINYL_PRESSINGS } from "../lib/settings/types";
 import {
   AMBIENT_MODE_IDS,
@@ -359,12 +364,8 @@ async function toggleMiniSnap() {
 }
 
 async function cycleMiniSurface() {
-  const { miniWidget, miniTransparentMode } = useVinylDeckStore.getState().settings;
-  const patch = miniWidget
-    ? { miniTransparentMode: false, miniWidget: false }
-    : miniTransparentMode
-      ? { miniTransparentMode: false, miniWidget: true }
-      : { miniTransparentMode: true, miniWidget: false };
+  const current = resolveMiniSurface(useVinylDeckStore.getState().settings);
+  const patch = getMiniSurfacePatch(getNextMiniSurface(current));
   const settings = await commitSettings(patch);
   useVinylDeckStore.getState().hydrateSettings(settings);
 }

@@ -19,6 +19,7 @@ import {
   LYRICS_LAYOUTS,
   LYRICS_SIDES,
   LYRICS_TARGET_LANGS,
+  MINI_WIDGET_CONTENTS,
   RENDER_QUALITIES,
   VINYL_PRESSINGS,
   WINDOW_MODES,
@@ -30,6 +31,7 @@ import type {
   LyricsLayout,
   LyricsSide,
   LyricsTargetLang,
+  MiniWidgetContent,
   PersistedSettings,
   RenderQuality,
   VinylPressing,
@@ -77,6 +79,9 @@ export function validateSettings(value: unknown): PersistedSettings {
   const lyricsSide = isLyricsSide(raw.lyricsSide)
     ? raw.lyricsSide
     : DEFAULT_SETTINGS.lyricsSide;
+  const miniWidgetContent = isMiniWidgetContent(raw.miniWidgetContent)
+    ? raw.miniWidgetContent
+    : DEFAULT_SETTINGS.miniWidgetContent;
   const vinylPressing = isVinylPressing(raw.vinylPressing)
     ? raw.vinylPressing
     : DEFAULT_SETTINGS.vinylPressing;
@@ -113,6 +118,7 @@ export function validateSettings(value: unknown): PersistedSettings {
       DEFAULT_SETTINGS.miniTransparentMode,
     ),
     miniWidget: readBoolean(raw.miniWidget, DEFAULT_SETTINGS.miniWidget),
+    miniWidgetContent,
     miniLocked: readBoolean(raw.miniLocked, DEFAULT_SETTINGS.miniLocked),
     miniSnap: readBoolean(raw.miniSnap, DEFAULT_SETTINGS.miniSnap),
     vinylPressing,
@@ -266,6 +272,13 @@ function isLyricsSide(value: unknown): value is LyricsSide {
   return (
     typeof value === "string" &&
     LYRICS_SIDES.includes(value as LyricsSide)
+  );
+}
+
+function isMiniWidgetContent(value: unknown): value is MiniWidgetContent {
+  return (
+    typeof value === "string" &&
+    MINI_WIDGET_CONTENTS.includes(value as MiniWidgetContent)
   );
 }
 

@@ -24,6 +24,12 @@ import {
 } from "../../lib/lyrics/types";
 import { selectSettings, useVinylDeckStore } from "../../lib/playback/store";
 import { commitSettings } from "../../lib/settings";
+import {
+  MINI_SURFACE_OPTIONS,
+  getMiniSurfacePatch,
+  resolveMiniSurface,
+} from "../../lib/settings/miniSurface";
+import type { MiniSurface } from "../../lib/settings/miniSurface";
 import { GPU_PREFERENCES, RENDER_QUALITIES, VINYL_PRESSINGS } from "../../lib/settings/types";
 import type { GpuPreference, RenderQuality, VinylPressing } from "../../lib/settings/types";
 import { setNativeAlwaysOnTop, setNativeWindowMode } from "../../lib/window";
@@ -121,14 +127,6 @@ const RENDER_QUALITY_LABELS: Record<RenderQuality, string> = {
   eco: "Eco",
   full: "Full",
 };
-
-type MiniSurfaceMode = "standard" | "acrylic" | "widget";
-
-const MINI_SURFACE_OPTIONS: Array<{ value: MiniSurfaceMode; label: string }> = [
-  { value: "standard", label: "Standard" },
-  { value: "acrylic", label: "Acrylic" },
-  { value: "widget", label: "Widget" },
-];
 
 const AI_PROVIDER_OPTIONS = [
   { value: "gemini", label: "Gemini 2.5 Flash" },
@@ -279,18 +277,11 @@ export function Settings({ open, onClose }: SettingsProps) {
       });
   }
 
-  const miniSurfaceMode: MiniSurfaceMode = settings.miniWidget
-    ? "widget"
-    : settings.miniTransparentMode
-      ? "acrylic"
-      : "standard";
+  const miniSurfaceMode = resolveMiniSurface(settings);
 
   function handleMiniSurfaceChange(value: string) {
-    const mode = value as MiniSurfaceMode;
-    updateBackendSettings({
-      miniWidget: mode === "widget",
-      miniTransparentMode: mode === "acrylic",
-    });
+    const mode = value as MiniSurface;
+    updateBackendSettings(getMiniSurfacePatch(mode));
   }
 
   return (
@@ -1033,7 +1024,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                             Mini Surface
                           </span>
                           <span className="settings-toggle-row__description">
-                            Solid shell, blurred acrylic, or floating frameless widget.
+                            Solid shell, blurred acrylic, vinyl widget, or floating lyrics widget.
                           </span>
                         </span>
                         <SettingsSelect

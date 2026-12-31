@@ -35,6 +35,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../Tooltip";
 import "./LyricsStage.css";
 
 interface LyricsStageProps {
+  presentation?: "default" | "widget";
   layout: LyricsLayout;
   fontFamily: LyricsFontFamily;
   fontSize: LyricsFontSize;
@@ -120,6 +121,7 @@ function chunkKineticBreathGroups<T extends { text: string }>(
 }
 
 export function LyricsStage({
+  presentation = "default",
   layout,
   fontFamily,
   fontSize,
@@ -168,6 +170,8 @@ export function LyricsStage({
     };
   }, []);
   const expressiveMotion = lyricMotion && !environmentCalm;
+  const isWidget = presentation === "widget";
+  const effectiveLayout: LyricsLayout = isWidget ? "strip" : layout;
 
   const lines = useMemo(
     () => buildDisplayLinesWithInterludes(document?.lines ?? []),
@@ -285,7 +289,7 @@ export function LyricsStage({
 
   const scrollToLine = useCallback(
     (lineIdx: number, instant = false) => {
-      if (layout !== "split") return;
+      if (effectiveLayout !== "split") return;
       const container = scrollContainerRef.current;
       const lineEl = lineRefs.current.get(lineIdx);
       if (!container || !lineEl) return;
@@ -368,16 +372,16 @@ export function LyricsStage({
 
       spring.rafId = window.requestAnimationFrame(step);
     },
-    [layout, stopSpringScroll, expressiveMotion],
+    [effectiveLayout, stopSpringScroll, expressiveMotion],
   );
 
   useEffect(() => {
-    if (layout !== "split" || userScrolling || activeLineIndex < 0) return;
+    if (effectiveLayout !== "split" || userScrolling || activeLineIndex < 0) return;
     scrollToLine(activeLineIndex);
-  }, [activeLineIndex, layout, userScrolling, scrollToLine]);
+  }, [activeLineIndex, effectiveLayout, userScrolling, scrollToLine]);
 
   useEffect(() => {
-    if (layout !== "split" || userScrolling || activeLineIndex < 0) return;
+    if (effectiveLayout !== "split" || userScrolling || activeLineIndex < 0) return;
     const rafId = window.requestAnimationFrame(() => {
       scrollToLine(activeLineIndex);
     });
@@ -390,14 +394,14 @@ export function LyricsStage({
     showTranslated,
     targetLang,
     enrichmentNonce,
-    layout,
+    effectiveLayout,
     userScrolling,
     activeLineIndex,
     scrollToLine,
   ]);
 
   useEffect(() => {
-    if (layout !== "split") return;
+    if (effectiveLayout !== "split") return;
     const container = scrollContainerRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
 
@@ -407,7 +411,7 @@ export function LyricsStage({
     });
     observer.observe(container);
     return () => observer.disconnect();
-  }, [layout, userScrolling, activeLineIndex, scrollToLine]);
+  }, [effectiveLayout, userScrolling, activeLineIndex, scrollToLine]);
 
   const handleManualScrollIntent = useCallback(() => {
     stopSpringScroll();
@@ -645,13 +649,13 @@ export function LyricsStage({
     if (lines.length === 0) return [];
     const center = activeLineIndex < 0 ? 0 : activeLineIndex;
     const result: Array<{ idx: number; role: "prev" | "active" | "next" }> = [];
-    if (center > 0) result.push({ idx: center - 1, role: "prev" });
+    if (!isWidget && center > 0) result.push({ idx: center - 1, role: "prev" });
     result.push({ idx: center, role: activeLineIndex < 0 ? "next" : "active" });
     if (center + 1 < lines.length) {
       result.push({ idx: center + 1, role: "next" });
     }
     return result;
-  }, [lines.length, activeLineIndex]);
+  }, [lines.length, activeLineIndex, isWidget]);
 
   const activeKineticIdx = activeLineIndex < 0 ? 0 : activeLineIndex;
   const activeKineticLine = lines[activeKineticIdx];
@@ -660,6 +664,7 @@ export function LyricsStage({
     activeKineticIdx + 1 < lines.length ? lines[activeKineticIdx + 1] : undefined;
 
   const showUtilityBar =
+    !isWidget &&
     status !== "idle" &&
     document?.kind !== "instrumental" &&
     document?.kind !== "not_found";
@@ -684,18 +689,23 @@ export function LyricsStage({
   return (
     <section
       ref={stageRef}
-      className={`lyrics-stage lyrics-stage--${layout}${isIdle ? " lyrics-stage--idle" : ""}`}
+      className={`lyrics-stage lyrics-stage--${effectiveLayout}${isWidget ? " lyrics-stage--widget" : ""}${isIdle ? " lyrics-stage--idle" : ""}`}
       style={{ "--lyrics-font-family": fontStack } as CSSProperties}
       aria-label="Realtime lyrics"
       data-testid="lyrics-stage"
-      data-layout={layout}
+      data-presentation={presentation}
+      data-layout={effectiveLayout}
       data-font={fontFamily}
       data-size={fontSize}
       data-lyrics-kind={document?.kind ?? status}
       data-motion={expressiveMotion ? "expressive" : "calm"}
     >
       {/* ── Body ─────────────────────────────────────────────── */}
-      {status === "loading" ? (
+      {isWidget && status === "idle" ? (
+        <div className="lyrics-state lyrics-state--widget" role="status">
+          <p className="lyrics-state__title">No active track</p>
+        </div>
+      ) : status === "loading" ? (
         <div
           className="lyrics-state lyrics-state--loading"
           role="status"
@@ -704,14 +714,35 @@ export function LyricsStage({
         >
           <span className="lyrics-skeleton lyrics-skeleton--wide" />
           <span className="lyrics-skeleton lyrics-skeleton--mid" />
-          <span className="lyrics-skeleton lyrics-skeleton--short" />
+          {!isWidget && <span className="lyrics-skeleton lyrics-skeleton--short" />}
         </div>
       ) : status === "error" ? (
         <div className="lyrics-state" role="status">
           <p className="lyrics-state__title">Couldn&rsquo;t load lyrics</p>
-          <p className="lyrics-state__hint">
-            Check your connection and try again.
-          </p>
+          {!isWidget && (
+            <p className="lyrics-state__hint">
+              Check your connection and try again.
+            </p>
+          )}
+          <button
+            type="button"
+            className="lyrics-action-btn"
+            onClick={onRetry}
+          >
+            Retry
+          </button>
+        </div>
+      ) : isWidget && document?.kind === "instrumental" ? (
+        <div className="lyrics-state lyrics-state--widget" role="status">
+          <p className="lyrics-state__title">Instrumental</p>
+        </div>
+      ) : isWidget &&
+        (document?.kind === "not_found" ||
+          (status === "ready" &&
+            document?.kind !== "plain" &&
+            lines.length === 0)) ? (
+        <div className="lyrics-state lyrics-state--widget" role="status">
+          <p className="lyrics-state__title">No lyrics found</p>
           <button
             type="button"
             className="lyrics-action-btn"
@@ -723,7 +754,12 @@ export function LyricsStage({
       ) : document?.kind === "plain" ? (
         <div className="lyrics-plain-wrap">
           <p className="lyrics-plain__caption">Unsynced lyrics</p>
-          <div className="lyrics-plain__scroll">
+          <div
+            className="lyrics-plain__scroll"
+            tabIndex={isWidget ? 0 : undefined}
+            role={isWidget ? "region" : undefined}
+            aria-label={isWidget ? "Unsynced lyrics" : undefined}
+          >
             {(document.plainText || "").split(/\r?\n/).map((row, idx) => (
               <p key={idx} className="lyrics-plain__line">
                 {row || "\u00A0"}
@@ -731,7 +767,7 @@ export function LyricsStage({
             ))}
           </div>
         </div>
-      ) : layout === "split" ? (
+      ) : effectiveLayout === "split" ? (
         <div className="lyrics-split-wrap">
           <div
             ref={scrollContainerRef}
@@ -865,7 +901,7 @@ export function LyricsStage({
             )}
           </AnimatePresence>
         </div>
-      ) : layout === "kinetic" ? (
+      ) : effectiveLayout === "kinetic" ? (
         /* ── Kinetic Studio Mode (progressive ink-sweep choreography, zero pre-highlight) ── */
         <div className="lyrics-kinetic" aria-live="off">
           {/* Subtle atmospheric echo typography */}
@@ -1078,54 +1114,65 @@ export function LyricsStage({
                   ? line.romanized
                   : line.text;
 
+              const stripMotionProps = {
+                layout: expressiveMotion ? ("position" as const) : false,
+                initial: expressiveMotion
+                  ? {
+                      opacity: 0,
+                      y: role === "prev" ? -12 : 14,
+                      scale: 0.96,
+                    }
+                  : (false as const),
+                animate: {
+                  opacity: isActive ? 1 : role === "prev" ? 0.76 : 0.86,
+                  y: 0,
+                  scale: 1,
+                },
+                exit: expressiveMotion
+                  ? {
+                      opacity: 0,
+                      y: role === "prev" ? -14 : 12,
+                      scale: 0.96,
+                    }
+                  : { opacity: 0 },
+                transition: expressiveMotion
+                  ? {
+                      layout: { type: "spring" as const, stiffness: 260, damping: 28 },
+                      opacity: { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
+                      y: { duration: 0.42, ease: [0.22, 1, 0.36, 1] as const },
+                      scale: { duration: 0.36, ease: [0.22, 1, 0.36, 1] as const },
+                    }
+                  : { duration: 0 },
+                className: [
+                  "lyrics-strip__line",
+                  `lyrics-strip__line--${role}`,
+                  line.isBackground ? "lyrics-line--background" : "",
+                  !isWidget && canSeek ? "lyrics-line--seekable" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+                "aria-current": isActive ? ("true" as const) : undefined,
+              };
+
+              const stripContent = renderLineContent(line, idx, isActive, true);
+
+              if (isWidget) {
+                return (
+                  <motion.div
+                    key={line.id}
+                    {...stripMotionProps}
+                  >
+                    {stripContent}
+                  </motion.div>
+                );
+              }
+
               return (
                 <motion.button
                   key={line.id}
-                  layout={expressiveMotion ? "position" : false}
+                  {...stripMotionProps}
                   type="button"
                   disabled={!canSeek}
-                  initial={
-                    expressiveMotion
-                      ? {
-                          opacity: 0,
-                          y: role === "prev" ? -12 : 14,
-                          scale: 0.96,
-                        }
-                      : false
-                  }
-                  animate={{
-                    opacity: isActive ? 1 : role === "prev" ? 0.76 : 0.86,
-                    y: 0,
-                    scale: 1,
-                  }}
-                  exit={
-                    expressiveMotion
-                      ? {
-                          opacity: 0,
-                          y: role === "prev" ? -14 : 12,
-                          scale: 0.96,
-                        }
-                      : { opacity: 0 }
-                  }
-                  transition={
-                    expressiveMotion
-                      ? {
-                          layout: { type: "spring", stiffness: 260, damping: 28 },
-                          opacity: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
-                          y: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
-                          scale: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
-                        }
-                      : { duration: 0 }
-                  }
-                  className={[
-                    "lyrics-strip__line",
-                    `lyrics-strip__line--${role}`,
-                    line.isBackground ? "lyrics-line--background" : "",
-                    canSeek ? "lyrics-line--seekable" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  aria-current={isActive ? "true" : undefined}
                   aria-label={
                     `${canSeek ? `Seek to ${formatTimestampMs(line.startMs)}: ` : ""}${accessibleText}${
                       showTranslated && !isSameAsTargetLang && line.translations?.[targetLang]
@@ -1135,7 +1182,7 @@ export function LyricsStage({
                   }
                   onClick={(event) => handleLineClick(line, event)}
                 >
-                  {renderLineContent(line, idx, isActive, true)}
+                  {stripContent}
                 </motion.button>
               );
             })}
