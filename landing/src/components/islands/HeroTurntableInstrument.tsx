@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pause, Play, Sparkles, Sun, Moon } from 'lucide-react';
-import { HERO_PRESSINGS, type HeroPressingPreset } from '../../data/release';
+import { Pause, Play } from 'lucide-react';
+import { HERO_PRESSINGS } from '../../data/release';
 
 const VERT_SRC = `#version 300 es
 in vec2 aPos;
@@ -163,15 +163,6 @@ void main() {
     col = mix(col, labelBase, labelMask);
   }
 
-  // Metallic spindle hole (r < 0.048)
-  if (r < 0.055) {
-    float spindleRim = smoothstep(0.038, 0.048, r) * (1.0 - smoothstep(0.048, 0.055, r));
-    float hole = 1.0 - smoothstep(0.034, 0.040, r);
-    vec3 bgHole = uIsGlass == 1 ? vec3(0.88, 0.87, 0.84) : vec3(0.04, 0.045, 0.055);
-    col = mix(col, bgHole, hole);
-    col += vec3(0.75, 0.77, 0.82) * spindleRim * 0.65;
-  }
-
   // Soft vignette at extreme edge
   col *= (1.0 - smoothstep(0.88, 0.985, r) * 0.22);
 
@@ -181,61 +172,53 @@ void main() {
 
 export default function HeroTurntableInstrument() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stageRef = useRef<HTMLDivElement | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [shell, setShell] = useState<'noir' | 'glass'>('noir');
-  const [webglReady, setWebglReady] = useState(false);
-
-  const stateRef = useRef({
-    angle: 0,
-    vel: 1.0,
-    targetVel: 1.0,
-    mouseX: 0.62,
-    mouseY: 0.34,
-    preset: HERO_PRESSINGS[0],
-    isGlass: false,
-    inView: true,
-  });
-
-  const activePreset: HeroPressingPreset = HERO_PRESSINGS[activeIndex];
+  const [ready, setReady] = useState(false);
+  const [interactive, setInteractive] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const preset = HERO_PRESSINGS[activeIndex];
+  const running = playing && visible;
+  const state = useRef({ preset, running, shell, x: 0.62, y: 0.34 });
+  const invalidate = useRef<() => void>(() => {});
 
   useEffect(() => {
-    stateRef.current.preset = activePreset;
-  }, [activePreset]);
+    Object.assign(state.current, { preset, running, shell });
+    invalidate.current();
+  }, [preset, running, shell]);
 
   useEffect(() => {
-    stateRef.current.targetVel = playing ? 1.0 : 0.0;
-  }, [playing]);
-
-  useEffect(() => {
-    const syncFromDom = () => {
-      const current =
-        document.documentElement.getAttribute('data-shell') === 'glass' ? 'glass' : 'noir';
-      setShell(current);
-      stateRef.current.isGlass = current === 'glass';
+    const sync = () => setShell(document.documentElement.dataset.shell === 'glass' ? 'glass' : 'noir');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const stop = () => { if (calm.matches) setPlaying(false); };
+    const canvas = canvasRef.current!;
+    let inView = false;
+    const check = () => setVisible(inView && !document.hidden && !document.querySelector('dialog[open]'));
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      check();
+    });
+    observer.observe(canvas);
+    setInteractive(true);
+    setPlaying(!calm.matches);
+    sync();
+    window.addEventListener('vinyldeck:shell', sync);
+    document.addEventListener('visibilitychange', check);
+    document.addEventListener('tourchange', check);
+    calm.addEventListener('change', stop);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('vinyldeck:shell', sync);
+      document.removeEventListener('visibilitychange', check);
+      document.removeEventListener('tourchange', check);
+      calm.removeEventListener('change', stop);
     };
-    syncFromDom();
-    const onShell = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-      const next = detail === 'glass' ? 'glass' : 'noir';
-      setShell(next);
-      stateRef.current.isGlass = next === 'glass';
-    };
-    window.addEventListener('vinyldeck:shell', onShell);
-    return () => window.removeEventListener('vinyldeck:shell', onShell);
   }, []);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const container = stageRef.current;
-    if (!canvas || !container) return;
-
-    const gl = canvas.getContext('webgl2', {
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    const canvas = canvasRef.current!;
+    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
     if (!gl) return;
 
     const compile = (type: number, src: string) => {
@@ -284,75 +267,55 @@ export default function HeroTurntableInstrument() {
       uAccent: gl.getUniformLocation(program, 'uAccent'),
     };
 
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const isCompact = window.innerWidth < 768;
-      const dpr = Math.min(window.devicePixelRatio || 1, isCompact ? 1.0 : 1.5);
-      const size = Math.max(240, Math.round(Math.min(rect.width, rect.height) * dpr));
-      if (canvas.width !== size || canvas.height !== size) {
-        canvas.width = size;
-        canvas.height = size;
-      }
-      gl.viewport(0, 0, canvas.width, canvas.height);
+    let frameId = 0;
+    let time = 0;
+    let last = 0;
+    const schedule = () => {
+      if (!frameId && !gl.isContextLost()) frameId = requestAnimationFrame(draw);
     };
-
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        stateRef.current.inView = entries[0]?.isIntersecting ?? true;
-      },
-      { threshold: 0.05 }
-    );
-    io.observe(container);
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setWebglReady(true);
-
-    let rafId = 0;
-    let last = performance.now();
-
-    const frame = (now: number) => {
-      rafId = requestAnimationFrame(frame);
-      if (!stateRef.current.inView) {
-        last = now;
-        return;
+    const draw = (now: number) => {
+      frameId = 0;
+      const s = state.current;
+      if (s.running) {
+        schedule();
+        if (now - last < 1000 / 32) return;
+        time += Math.min(0.05, (now - last) / 1000);
       }
-
-      const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-
-      const s = stateRef.current;
-      s.vel += (s.targetVel - s.vel) * Math.min(1, dt * 6.0);
-      if (!reducedMotion) {
-        // 33 1/3 RPM visually tuned for calm hardware cadence
-        s.angle += dt * 0.92 * s.vel;
-      }
-
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(program);
-
-      gl.uniform1f(locs.uTime, now * 0.001);
-      gl.uniform1f(locs.uAngle, s.angle);
-      gl.uniform2f(locs.uMouse, s.mouseX, s.mouseY);
+      gl.uniform1f(locs.uTime, time);
+      gl.uniform1f(locs.uAngle, time * 0.92);
+      gl.uniform2f(locs.uMouse, s.x, s.y);
       gl.uniform1i(locs.uClass, s.preset.materialClass);
-      gl.uniform1i(locs.uIsGlass, s.isGlass ? 1 : 0);
+      gl.uniform1i(locs.uIsGlass, s.shell === 'glass' ? 1 : 0);
       gl.uniform3fv(locs.uPrimary, s.preset.primary);
       gl.uniform3fv(locs.uSecondary, s.preset.secondary);
       gl.uniform3fv(locs.uAccent, s.preset.accent);
-
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
-
-    rafId = requestAnimationFrame(frame);
-
+    const resize = () => {
+      const size = Math.max(1, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 1.5)));
+      canvas.width = canvas.height = size;
+      gl.viewport(0, 0, size, size);
+      schedule();
+    };
+    const lost = () => {
+      cancelAnimationFrame(frameId);
+      setReady(false);
+    };
+    canvas.addEventListener('webglcontextlost', lost);
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    invalidate.current = schedule;
+    setReady(true);
     return () => {
-      cancelAnimationFrame(rafId);
-      ro.disconnect();
-      io.disconnect();
+      invalidate.current = () => {};
+      canvas.removeEventListener('webglcontextlost', lost);
+      cancelAnimationFrame(frameId);
+      observer.disconnect();
       gl.deleteBuffer(buf);
       gl.deleteProgram(program);
       gl.deleteShader(vs);
@@ -360,170 +323,48 @@ export default function HeroTurntableInstrument() {
     };
   }, []);
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    stateRef.current.mouseX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    stateRef.current.mouseY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-  };
-
-  const toggleShell = (target: 'noir' | 'glass') => {
-    window.dispatchEvent(new CustomEvent('vinyldeck:set-shell', { detail: target }));
+  const updateLight = (event: React.PointerEvent) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    state.current.x = (event.clientX - bounds.left) / bounds.width;
+    state.current.y = (event.clientY - bounds.top) / bounds.height;
+    invalidate.current();
   };
 
   return (
-    <div
-      ref={stageRef}
-      onPointerMove={handlePointerMove}
-      className="chassis-well relative flex flex-col justify-between overflow-hidden rounded-[3px] p-4 sm:p-5"
-    >
-      {/* Top Hardware Readout Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-0)] pb-3">
-        <div className="flex items-center gap-2">
-          <span
-            className="inline-block h-2 w-2 rounded-full"
-            style={{ backgroundColor: playing ? 'var(--accent-ok)' : 'var(--ink-2)' }}
-          />
-          <span className="font-mono-spec text-[11px] uppercase tracking-wider text-[var(--ink-1)]">
-            {activePreset.code} · {activePreset.name}
-          </span>
+    <div className="deck" data-material={preset.id} data-running={running} data-webgl={ready}>
+      <div className="deck-controls">
+        <div role="group" aria-label="Select vinyl pressing" className="finishes">
+          {HERO_PRESSINGS.map((item, i) => (
+            <button key={item.id} disabled={!interactive} aria-pressed={activeIndex === i} type="button" onClick={() => setActiveIndex(i)}>
+              <span style={{ backgroundColor: item.swatchHex }} />
+              {item.name}
+            </button>
+          ))}
         </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => toggleShell('noir')}
-            aria-pressed={shell === 'noir'}
-            className={`font-mono-spec inline-flex h-7 items-center gap-1 rounded-[2px] border px-2 text-[10px] uppercase tracking-wider transition-colors ${
-              shell === 'noir'
-                ? 'border-[var(--ink-0)] bg-[var(--ink-0)] text-[var(--surface-0)]'
-                : 'border-[var(--line-0)] text-[var(--ink-2)] hover:text-[var(--ink-0)]'
-            }`}
-          >
-            <Moon className="h-3 w-3" />
-            Noir
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleShell('glass')}
-            aria-pressed={shell === 'glass'}
-            className={`font-mono-spec inline-flex h-7 items-center gap-1 rounded-[2px] border px-2 text-[10px] uppercase tracking-wider transition-colors ${
-              shell === 'glass'
-                ? 'border-[var(--ink-0)] bg-[var(--ink-0)] text-[var(--surface-0)]'
-                : 'border-[var(--line-0)] text-[var(--ink-2)] hover:text-[var(--ink-0)]'
-            }`}
-          >
-            <Sun className="h-3 w-3" />
-            Glass
-          </button>
-        </div>
+        <p aria-live="polite">{preset.spec}</p>
       </div>
-
-      {/* Platter Stage */}
-      <div className="relative mx-auto my-4 flex aspect-square w-full max-w-[390px] items-center justify-center sm:my-6">
-        {/* Zero-CLS Static Poster Fallback behind WebGL2 Canvas */}
-        <img
-          src="/media/poster-auto-pair.webp"
-          alt="VinylDeck WebGL2 PBR turntable platter"
-          width="390"
-          height="390"
-          fetchPriority="high"
-          className={`pointer-events-none absolute inset-4 h-[calc(100%-2rem)] w-[calc(100%-2rem)] rounded-full object-cover transition-opacity duration-300 ${
-            webglReady ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
-
-        {/* Real WebGL2 PBR Platter Canvas */}
-        <canvas
-          ref={canvasRef}
-          onClick={() => setPlaying((p) => !p)}
-          title="Click platter to play or brake"
-          className="relative z-10 h-full w-full cursor-pointer"
-          aria-label={`Interactive ${activePreset.name} WebGL2 vinyl platter`}
-        />
-
-        {/* Precision Geometric Tonearm */}
-        <svg
-          viewBox="0 0 120 260"
-          aria-hidden="true"
-          className="pointer-events-none absolute right-[2%] top-[5%] z-20 h-[72%] w-auto origin-[76%_15%] transition-transform duration-500 ease-out"
-          style={{
-            transform: playing ? 'rotate(19deg)' : 'rotate(2deg)',
-            filter: 'drop-shadow(0 10px 16px rgba(0,0,0,0.45))',
-          }}
-        >
-          <circle cx="90" cy="38" r="21" fill="var(--surface-2)" stroke="var(--line-1)" strokeWidth="2" />
-          <circle cx="90" cy="38" r="9" fill="var(--ink-2)" />
-          <path
-            d="M90 38 L78 178 L54 218"
-            fill="none"
-            stroke="var(--ink-1)"
-            strokeWidth="4.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <rect
-            x="38"
-            y="212"
-            width="22"
-            height="34"
-            rx="2"
-            transform="rotate(28 49 229)"
-            fill="var(--ink-0)"
-          />
-          <circle cx="44" cy="242" r="2.2" fill="var(--accent-signal)" />
-        </svg>
-
-        {/* Tactile Play/Brake Corner Button */}
-        <button
-          type="button"
-          onClick={() => setPlaying((p) => !p)}
-          aria-label={playing ? 'Pause platter rotation' : 'Spin platter'}
-          className="font-mono-spec absolute bottom-2 left-2 z-20 inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[var(--line-1)] bg-[var(--surface-elevated)] px-2.5 text-[11px] text-[var(--ink-0)] backdrop-blur-md transition-colors hover:border-[var(--ink-0)]"
-        >
-          {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          <span>{playing ? activePreset.bpm : 'BRAKED'}</span>
+      <div className="turntable">
+        <button className="platter" type="button" disabled={!interactive} aria-label={(playing ? 'Pause ' : 'Spin ') + preset.name + ' VinylDeck record'}
+          onClick={() => setPlaying(value => !value)} onPointerMove={updateLight}>
+          <span className="fallback-disc" aria-hidden="true" />
+          <canvas ref={canvasRef} aria-hidden="true"/>
+          <span className="record-label" aria-hidden="true">VinylDeck</span>
+          <span className="arm" aria-hidden="true"><span /></span>
         </button>
-
-        <div className="font-mono-spec pointer-events-none absolute bottom-2 right-2 z-20 hidden items-center gap-1 rounded-[2px] border border-[var(--line-0)] bg-[var(--surface-elevated)] px-2 py-1 text-[10px] text-[var(--ink-2)] backdrop-blur-md sm:inline-flex">
-          <Sparkles className="h-3 w-3 text-[var(--accent-signal)]" />
-          <span>LIVE WEBGL2 PBR</span>
-        </div>
       </div>
-
-      {/* Swatch Rail & Material Spec */}
-      <div className="border-t border-[var(--line-0)] pt-3">
-        <div className="swatch-rail" role="tablist" aria-label="Select vinyl pressing craft">
-          {HERO_PRESSINGS.map((preset, idx) => {
-            const isSelected = idx === activeIndex;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => setActiveIndex(idx)}
-                className={`inline-flex min-h-[40px] items-center gap-2 rounded-[2px] border px-2.5 py-1.5 text-left transition-colors ${
-                  isSelected
-                    ? 'border-[var(--ink-0)] bg-[var(--surface-2)] text-[var(--ink-0)]'
-                    : 'border-[var(--line-0)] bg-transparent text-[var(--ink-2)] hover:border-[var(--line-1)] hover:text-[var(--ink-0)]'
-                }`}
-              >
-                <span
-                  className="h-3.5 w-3.5 rounded-full border"
-                  style={{
-                    backgroundColor: preset.swatchHex,
-                    borderColor: preset.ringHex,
-                  }}
-                />
-                <span className="font-mono-spec text-[11px] whitespace-nowrap">{preset.name}</span>
-              </button>
-            );
-          })}
+      <div className="deck-tools">
+        <button type="button" disabled={!interactive} onClick={() => setPlaying(value => !value)}>
+          {playing ? <Pause size={16} aria-hidden="true"/> : <Play size={16} aria-hidden="true"/>}
+          {playing ? 'Pause record' : 'Spin record'}
+        </button>
+        <div role="group" aria-label="Page theme">
+          {(['noir', 'glass'] as const).map(value => (
+            <button key={value} disabled={!interactive} type="button" aria-pressed={shell === value}
+              onClick={() => window.dispatchEvent(new CustomEvent('vinyldeck:set-shell', { detail: value }))}>
+              {value === 'noir' ? 'Noir' : 'Glass'}
+            </button>
+          ))}
         </div>
-        <p className="mt-2.5 text-xs leading-relaxed text-[var(--ink-2)]">
-          <span className="font-mono-spec text-[var(--ink-1)]">{activePreset.track}</span> —{' '}
-          {activePreset.spec}
-        </p>
       </div>
     </div>
   );

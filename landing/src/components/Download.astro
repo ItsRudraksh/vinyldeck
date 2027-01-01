@@ -1,0 +1,86 @@
+---
+import { RELEASE } from '../data/release';
+import Icon from './Icon.astro';
+---
+<section id="download" class="download section" aria-labelledby="download-heading">
+  <div class="rail download-layout">
+    <div>
+      <p class="eyebrow"><Icon name="windows" /> Windows 10 &amp; 11 · x64</p>
+      <h2 id="download-heading">Get <em>VinylDeck.</em></h2>
+      <p>Free and open source. Requires Microsoft WebView2. Both files download directly from GitHub Releases.</p>
+      <div class="warning" id="installer-note">
+        <Icon name="shield" size={22} />
+        <div>
+          <strong>These installers are unsigned.</strong>
+          <p>Windows SmartScreen may show an unknown publisher. Before you run the file, compare its SHA-256 hash with the release checksums. Stop if they differ or you’re unsure of the source.</p>
+        </div>
+      </div>
+      <div class="resource-links">
+        <a href={RELEASE.releaseTagUrl}>Release {RELEASE.tag} <Icon name="external" size={14}/></a>
+        <a href={RELEASE.repoUrl}>Source code <Icon name="external" size={14}/></a>
+        <a href={RELEASE.checksumsUrl}>SHA256SUMS <Icon name="download" size={15}/></a>
+      </div>
+      <details class="verify" id="verify">
+        <summary>How to verify a download</summary>
+        <p>Open PowerShell in the folder containing your download. Run the command for your file. Compare all 64 characters with its entry in SHA256SUMS, ignoring letter case.</p>
+        {RELEASE.installers.map(file => <code>{"(Get-FileHash -Algorithm SHA256 -LiteralPath '.\\" + file.filename + "').Hash"}</code>)}
+        <p>A match confirms you have the published copy. It cannot verify the publisher or guarantee safety. Signed in-app updates are separate from Windows installer signing.</p>
+      </details>
+    </div>
+    <div class="files">
+      {RELEASE.installers.map(file => (
+        <article class="file">
+          <div class="file-heading">
+            <div>
+              <h3>{file.id === 'exe' ? 'Windows setup' : 'MSI package'} <span>{file.size}</span></h3>
+              <p>{file.notes}</p>
+            </div>
+            <a class:list={['action', { primary: file.id === 'exe' }]} href={file.url} aria-describedby="installer-note" data-installer={file.id}>
+              <Icon name="download"/>{file.label}
+            </a>
+          </div>
+          <div class="digest">
+            <div>
+              <span class="mono">SHA-256</span>
+              <code>{file.sha256}</code>
+            </div>
+            <button class="copy" type="button" hidden>
+              <Icon name="copy" size={16}/><span>Copy</span>
+              <span class="visually-hidden">{file.id.toUpperCase()} SHA-256 checksum</span>
+            </button>
+          </div>
+          <p class="copy-result" role="status"></p>
+        </article>
+      ))}
+      <p class="upgrade">Upgrading from v2.5.0 or earlier? Use the same installer type as before. Future updates can install when you fully quit the app.</p>
+    </div>
+  </div>
+</section>
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.copy')) {
+    button.hidden = false;
+    const file = button.closest('article')!;
+    const code = file.querySelector('code')!;
+    const status = file.querySelector<HTMLElement>('[role=status]')!;
+    let timeout: number;
+    button.addEventListener('click', async () => {
+      window.clearTimeout(timeout);
+      button.querySelector('span')!.textContent = 'Copy';
+      try {
+        await navigator.clipboard.writeText(code.textContent!.trim());
+        status.textContent = 'Checksum copied.';
+        button.querySelector('span')!.textContent = 'Copied';
+        timeout = window.setTimeout(() => {
+          button.querySelector('span')!.textContent = 'Copy';
+          status.textContent = '';
+        }, 2200);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        window.getSelection()?.removeAllRanges();
+        window.getSelection()?.addRange(range);
+        status.textContent = 'Clipboard unavailable. Copy the selected checksum manually.';
+      }
+    });
+  }
+</script>

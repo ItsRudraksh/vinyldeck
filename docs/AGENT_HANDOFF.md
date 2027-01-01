@@ -7,6 +7,7 @@ Fast technical onboarding blueprint so any AI agent can pick up VinylDeck immedi
 - **Repository scope**: `main` contains the Windows desktop project.
 - **Active Shells**: `noir` (OLED velvet room) and `glass` (high-key liquid display case). Legacy `aurora`, `vapor`, and `paper` exist only as migration inputs in `src/lib/themes/applier.ts` and `src-tauri/src/settings/mod.rs`.
 - **Hard Scope Boundary**: **Never edit `landing/`** unless the user explicitly asks to modify the marketing website.
+- **Marketing site**: See `landing/README.md`. The Astro site uses `landing/src/data/release.ts` for installer facts and generated `/llms.txt`, with silent v2.6 captures in `landing/public/media/v26/`. Run `npm run check` and `npm test` from `landing/` for site changes.
 
 ## 2. Subsystem Architecture & Entry Points
 

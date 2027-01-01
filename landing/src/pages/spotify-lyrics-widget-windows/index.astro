@@ -1,118 +1,20 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import ChapterMediaStage, { type MediaTab } from '../../components/islands/ChapterMediaStage';
-import SmartScreenDrawer, { InstallerMatrix } from '../../components/islands/SmartScreenDrawer';
-import { RELEASE } from '../../data/release';
-
-const primary = RELEASE.installers[0];
-
-const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: 'VinylDeck — Spotify Lyrics Widget for Windows',
-  applicationCategory: 'MultimediaApplication',
-  operatingSystem: 'Windows 10, Windows 11',
-  softwareVersion: RELEASE.version,
-  fileSize: primary.size,
-  downloadUrl: primary.url,
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-};
-
-const mediaTabs: MediaTab[] = [
-  {
-    id: 'lyrics-widget',
-    code: '01',
-    label: 'Lyrics Widget',
-    caption: 'Standalone floating Lyrics Widget inside the frameless Mini window—toggle from Settings → App → Advanced → Mini Surface or press B.',
-    poster: '/media/lyrics-widget-v2.5.webp',
-    alt: 'VinylDeck standalone floating Lyrics Widget displaying synced lyrics on Windows 11',
-    fit: 'contain',
-    captureLabel: 'v2.5.0 STILL',
-  },
-  {
-    id: 'lyrics-archival',
-    code: '02',
-    label: 'Split, Strip & Kinetic',
-    caption: 'Archival v2.4.0 capture demonstrating Split View, Compact Strip, and Kinetic Poster layouts.',
-    poster: '/media/poster-lyrics-modes.webp',
-    src: '/media/clip-lyrics-modes.mp4',
-    captureLabel: 'ARCHIVAL v2.4.0',
-  },
-];
+import Guide from '../../layouts/Guide.astro';
+import { CONTROLS, LYRICS } from '../../data/previews';
 ---
-
-<BaseLayout
-  title={`Spotify Lyrics Widget for Windows 10 & 11 — VinylDeck ${RELEASE.tag}`}
-  description={`Standalone floating Spotify lyrics widget for Windows 10 & 11. Word-synced lyrics, Split/Strip/Kinetic modes, and auto-romanization in a ${primary.size} native Tauri app with zero login or API keys.`}
-  canonicalPath="/spotify-lyrics-widget-windows/"
-  structuredData={schema}
->
-  <article class="instrument-rail py-14 sm:py-20">
-    <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
-      GUIDE · SPOTIFY LYRICS FOR WINDOWS
-    </p>
-    <h1 class="font-display mt-3 max-w-3xl text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-5xl">
-      A Spotify lyrics widget for Windows that needs zero login or API keys.
-    </h1>
-    <p class="mt-5 max-w-2xl text-base leading-relaxed text-[var(--ink-1)]">
-      When Spotify’s built-in desktop lyrics panel breaks or hides behind your work window,
-      VinylDeck reads your active track straight from Windows System Media Transport Controls (WinRT
-      SMTC) and floats crisp word-synced lyrics in a {primary.size} native Tauri app. Switch to the
-      standalone Lyrics Widget via <strong>Settings → App → Advanced → Mini Surface</strong> (or
-      press <strong>B</strong> inside Mini).
-    </p>
-
-    <div class="mt-7 flex flex-wrap gap-3">
-      <a href={primary.url} data-download-trigger="exe" class="cta-primary">
-        Download VinylDeck {RELEASE.tag} ({primary.size})
-      </a>
-      <a href="/" class="cta-secondary">Explore Full Turntable Stage</a>
-    </div>
-
-    <div class="mt-10">
-      <ChapterMediaStage
-        client:visible
-        tabs={mediaTabs}
-        ariaLabel="Spotify lyrics widget captures"
-      />
-    </div>
-
-    <div class="mt-12 grid gap-6 md:grid-cols-3">
-      <div class="chassis-panel rounded-[3px] p-5">
-        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">01 / ZERO OAUTH</p>
-        <h2 class="font-display mt-2 text-lg font-semibold">Native WinRT SMTC Hook</h2>
-        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
-          No Spotify developer tokens, no browser extensions, and no re-authenticating every week.
-          Hit play in Spotify Desktop or Web and VinylDeck locks on instantly.
-        </p>
-      </div>
-      <div class="chassis-panel rounded-[3px] p-5">
-        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">02 / FOUR PRESENTATIONS</p>
-        <h2 class="font-display mt-2 text-lg font-semibold">Standalone Widget, Split, Strip &amp; Kinetic</h2>
-        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
-          Float the standalone Lyrics Widget inside Mini (lock position and size with L—not
-          click-through) while Main keeps its own Show Lyrics toggle for Split View, Compact Strip,
-          or Kinetic Poster.
-        </p>
-      </div>
-      <div class="chassis-panel rounded-[3px] p-5">
-        <p class="font-mono-spec text-[11px] text-[var(--accent-signal)]">03 / SEVEN TYPE STYLES</p>
-        <h2 class="font-display mt-2 text-lg font-semibold">Shared Across Main &amp; Mini</h2>
-        <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">
-          Pick from seven typography styles plus automatic romanization and optional AI translation
-          for Hindi, Punjabi, Japanese, Korean, Cyrillic, and Arabic tracks—carried straight into
-          the floating Lyrics Widget.
-        </p>
-      </div>
-    </div>
-
-    <div class="mt-14">
-      <h2 class="font-display text-2xl font-semibold">Verified Windows Installers</h2>
-      <div class="mt-5">
-        <InstallerMatrix client:visible />
-      </div>
-    </div>
-  </article>
-
-  <SmartScreenDrawer client:idle />
-</BaseLayout>
+<Guide guide={0} title="A Spotify lyrics widget for Windows"
+  summary="Show lyrics for a Spotify track in a floating Windows widget. VinylDeck uses the media session shared with Windows and looks up lyrics separately." previews={[LYRICS[4], CONTROLS, ...LYRICS.slice(0, 4)]}>
+  <section>
+    <h2>Play a song in Spotify</h2>
+    <p>Check that Windows media controls show its title and artist, then open VinylDeck. You don’t need to give VinylDeck your Spotify login. Browser playback depends on the browser sharing a media session.</p>
+  </section>
+  <section>
+    <h2>Switch to Lyrics Widget</h2>
+    <p>Press <kbd>M</kbd> to open Mini. With Mini focused, press <kbd>B</kbd> until the lyric strip appears. You can also select Lyrics Widget in Settings → App → Advanced → Mini Surface.</p>
+    <p>Your font and language choices carry over. The main window has its own Show Lyrics setting. To seek by clicking a timed line, use the main view with a player that supports seeking.</p>
+  </section>
+  <section>
+    <h2>If words are missing</h2>
+    <p>Online providers need enough track details to find the right recording. Live versions, remixes and instrumentals may have no match. With line timing alone, word highlights are estimates. See <a href="/multilingual-romanized-lyrics/">languages and privacy</a> for details on online processing.</p>
+  </section>
+</Guide>

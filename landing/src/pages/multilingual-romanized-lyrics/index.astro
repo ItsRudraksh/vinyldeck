@@ -1,87 +1,20 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import SmartScreenDrawer, { InstallerMatrix } from '../../components/islands/SmartScreenDrawer';
-import { RELEASE } from '../../data/release';
-
-const primary = RELEASE.installers[0];
-
-const scripts = [
-  { name: 'Hindi (Devanagari)', detail: 'Automatic Latin phonetic transliteration synced line-by-line.' },
-  { name: 'Punjabi (Gurmukhi)', detail: 'Clean inline romanization for Bhangra, hip-hop, and indie tracks.' },
-  { name: 'Japanese (Kanji / Kana)', detail: 'Instant Romaji reading alongside original Japanese lyrics.' },
-  { name: 'Korean (Hangul)', detail: 'Readable K-Pop & K-Indie romanization with zero lag.' },
-  { name: 'Cyrillic & Arabic', detail: 'Supports Russian, Ukrainian, and Arabic script transliteration.' },
-  { name: 'AI Poetic Translation', detail: 'Optional meaning-preserving translation when you want full context.' },
-];
+import Guide from '../../layouts/Guide.astro';
+import { GLASS_SPLIT, LYRICS } from '../../data/previews';
 ---
-
-<BaseLayout
-  title="Multilingual & Romanized Lyrics for Windows (Hindi, Japanese, Korean) — VinylDeck"
-  description={`Read synced romanized lyrics for Hindi, Punjabi, Japanese, Korean, Cyrillic, and Arabic songs on Windows 10 & 11—including inside the standalone Lyrics Widget—in VinylDeck ${RELEASE.tag}.`}
-  canonicalPath="/multilingual-romanized-lyrics/"
->
-  <article class="instrument-rail py-14 sm:py-20">
-    <p class="font-mono-spec text-[11px] uppercase tracking-widest text-[var(--accent-signal)]">
-      GUIDE · MULTILINGUAL &amp; ROMANIZED LYRICS
-    </p>
-    <h1 class="font-display mt-3 max-w-3xl text-3xl font-semibold leading-tight text-[var(--ink-0)] sm:text-5xl">
-      Automatic romanized lyrics for Hindi, Punjabi, Japanese, and Korean on Windows.
-    </h1>
-    <p class="mt-5 max-w-2xl text-base leading-relaxed text-[var(--ink-1)]">
-      Most desktop music players still drop non-Latin lyrics into raw script with no phonetic line.
-      VinylDeck detects non-Latin lines automatically and displays clean inline romanization—with
-      optional AI poetic translation—across Main and the standalone floating Lyrics Widget
-      (<strong>Settings → App → Advanced → Mini Surface</strong> / <strong>B</strong>).
-    </p>
-
-    <div class="mt-7 flex flex-wrap gap-3">
-      <a href={primary.url} data-download-trigger="exe" class="cta-primary">
-        Download VinylDeck {RELEASE.tag} ({primary.size})
-      </a>
-      <a href="/" class="cta-secondary">Explore VinylDeck</a>
-    </div>
-
-    <div class="chassis-well mt-10 overflow-hidden rounded-[3px]">
-      <video
-        poster="/media/japanese-split.webp"
-        muted
-        loop
-        playsinline
-        autoplay
-        preload="metadata"
-        aria-label="Archival v2.4.0 capture of inline Japanese romanized lyrics in Split View"
-        class="aspect-video w-full object-cover"
-      >
-        <source src="/media/multilingual-jp.mp4" type="video/mp4" />
-      </video>
-      <div class="flex items-center justify-between gap-3 border-t border-[var(--line-0)] bg-[var(--surface-1)] px-4 py-2.5">
-        <p class="text-xs text-[var(--ink-1)]">
-          Archival v2.4.0 capture showing Japanese Split View with inline Romaji; the same romanization and translation preferences carry into the standalone Lyrics Widget.
-        </p>
-        <span class="font-mono-spec shrink-0 text-[10px] uppercase tracking-wider text-[var(--ink-2)]">
-          ARCHIVAL v2.4.0
-        </span>
-      </div>
-    </div>
-
-    <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {
-        scripts.map((s) => (
-          <div class="chassis-panel rounded-[3px] p-5">
-            <h2 class="font-display text-base font-semibold text-[var(--ink-0)]">{s.name}</h2>
-            <p class="mt-2 text-sm leading-relaxed text-[var(--ink-1)]">{s.detail}</p>
-          </div>
-        ))
-      }
-    </div>
-
-    <div class="mt-14">
-      <h2 class="font-display text-2xl font-semibold">Verified Windows Installers</h2>
-      <div class="mt-5">
-        <InstallerMatrix client:visible />
-      </div>
-    </div>
-  </article>
-
-  <SmartScreenDrawer client:idle />
-</BaseLayout>
+<Guide guide={2} title="Romanized and translated lyrics on Windows"
+  summary="Read a song in Latin letters or add translated subtitles in VinylDeck. Availability depends on the lyrics, script and provider." previews={[LYRICS[2], LYRICS[1], LYRICS[0], GLASS_SPLIT]}>
+  <section>
+    <h2>Read the sounds</h2>
+    <p>Press <kbd>R</kbd> to toggle romanization. Once lyrics are available, VinylDeck can convert Hangul, Japanese kana, Gurmukhi and Devanagari locally. Lines containing kanji, Chinese characters, Arabic or Cyrillic may need online processing.</p>
+  </section>
+  <section>
+    <h2>Read the meaning</h2>
+    <p>Press <kbd>Shift</kbd> + <kbd>T</kbd> to toggle translated subtitles. In Settings → Lyrics, choose a target language. Google Translate works without a personal key. Optional AI translation requires your own Gemini or OpenAI API key and may incur charges from that provider.</p>
+  </section>
+  <section>
+    <h2>What goes online?</h2>
+    <p>Lyrics lookups send track information such as title and artist to third-party lyrics services. Online romanization and translation send lyric text for processing. With an AI key, VinylDeck tries the configured provider first and can fall back to Google Translate if that request fails.</p>
+    <p>VinylDeck caches results on your PC. Timing, pronunciation and translation quality vary, and a recording may have no matching lyrics.</p>
+  </section>
+</Guide>

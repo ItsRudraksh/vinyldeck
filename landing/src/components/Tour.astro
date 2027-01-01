@@ -1,0 +1,47 @@
+---
+import Icon from './Icon.astro';
+---
+<a class="tour-link" href="/media/v26/tour.mp4">
+  <span><Icon name="play" size={15} /></span>Watch demo <small>0:24</small>
+</a>
+<dialog id="tour" aria-labelledby="tour-title" aria-describedby="tour-summary">
+  <div class="tour-head">
+    <h2 id="tour-title">VinylDeck on Windows</h2>
+    <button type="button" aria-label="Close demo" autofocus><Icon name="close" size={21}/></button>
+  </div>
+  <video controls playsinline muted preload="none" poster="/media/v26/noir-split.webp" aria-label="Silent VinylDeck demo"></video>
+  <p id="tour-summary">An amber record spins above the lyrics. Lyrics advance beside it, then Mini switches between a player, a floating record and a single line of lyrics on the desktop. This demo has no sound.</p>
+  <p role="status" hidden>The video couldn’t load. You can still explore the screenshots on this page.</p>
+</dialog>
+<script>
+  const tour = document.querySelector<HTMLDialogElement>('#tour')!;
+  const movie = tour.querySelector('video')!;
+  const trigger = document.querySelector<HTMLAnchorElement>('.tour-link')!;
+  if (typeof tour.showModal === 'function') {
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      tour.showModal();
+      document.dispatchEvent(new Event('tourchange'));
+      if (!movie.hasAttribute('src')) movie.src = trigger.href;
+      movie.currentTime = 0;
+      movie.play().catch(() => {});
+    });
+    // The native close event is queued. Stop playback as soon as dismissal starts.
+    tour.addEventListener('cancel', () => movie.pause());
+    const closeTour = () => {
+      movie.pause();
+      tour.close();
+    };
+    tour.addEventListener('close', () => {
+      if (tour.open) return;
+      movie.pause();
+      document.dispatchEvent(new Event('tourchange'));
+      trigger.focus({ preventScroll: true });
+    });
+    tour.querySelector('button')!.addEventListener('click', closeTour);
+    tour.addEventListener('click', event => { if (event.target === tour) closeTour(); });
+    movie.addEventListener('error', () => { tour.querySelector<HTMLElement>('[role=status]')!.hidden = false; });
+  }
+</script>

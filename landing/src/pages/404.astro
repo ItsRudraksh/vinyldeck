@@ -1,23 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { RELEASE } from '../data/release';
 ---
-
-<BaseLayout
-  title="404 — VinylDeck"
-  description="Page not found on VinylDeck."
-  canonicalPath="/404/"
->
-  <section class="instrument-rail flex min-h-[60svh] flex-col items-start justify-center py-20">
-    <p class="font-mono-spec text-xs uppercase tracking-widest text-[var(--accent-signal)]">
-      ERR 404 / TRACK NOT FOUND
-    </p>
-    <h1 class="font-display mt-3 text-4xl font-semibold sm:text-5xl">
-      This groove doesn’t exist.
-    </h1>
-    <p class="mt-3 max-w-md text-sm leading-relaxed text-[var(--ink-1)]">
-      The page you requested has moved or is no longer part of the VinylDeck site.
-    </p>
-    <a href="/" class="cta-primary mt-6">Return to VinylDeck {RELEASE.tag}</a>
+<BaseLayout title="Page not found — VinylDeck" description="Page not found on VinylDeck." canonicalPath="/404/">
+  <section class="rail section guide">
+    <p class="eyebrow">Error 404</p>
+    <h1>Track <em>not found.</em></h1>
+    <p class="intro">The page you requested has moved or doesn’t exist.</p>
+    <a href="/" class="action primary">Back to VinylDeck</a>
   </section>
 </BaseLayout>

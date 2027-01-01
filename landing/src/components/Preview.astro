@@ -1,0 +1,172 @@
+---
+import type { Preview } from '../data/previews';
+import Icon from './Icon.astro';
+
+interface Props { id: string; label: string; items: Preview[]; hero?: boolean }
+const { id, label, items, hero = false } = Astro.props;
+const icons = ['disc', 'lyrics', 'desktop'] as const;
+---
+<vinyl-preview class:list={['preview', { 'hero-preview': hero }]} data-view={items[0].asset}>
+  <div class="preview-tabs" role="tablist" aria-label={label}>
+    {items.map((item, i) => (
+      <button type="button" role="tab" id={id + '-tab-' + i} aria-selected={i === 0 ? 'true' : 'false'}
+        aria-controls={id + '-panel-' + i} tabindex={i === 0 ? 0 : -1}>
+        {hero && <Icon name={icons[i]} size={17} />}
+        {item.label}
+      </button>
+    ))}
+  </div>
+  {items.map((item, i) => (
+    <div class="panel" role="tabpanel" id={id + '-panel-' + i} aria-labelledby={id + '-tab-' + i}
+      data-asset={item.asset} tabindex="0" hidden={i !== 0}>
+      <div class="picture">
+        <img src={'/media/v26/' + item.asset + '.webp'} alt={hero ? item.description : ''}
+          width={item.asset === 'record' ? 1184 : 1152} height={item.asset === 'record' ? 864 : 648}
+          loading={hero && !i ? 'eager' : 'lazy'} fetchpriority={hero && !i ? 'high' : 'auto'} />
+        {item.video && (
+          <video data-src={'/media/v26/' + item.asset + '.mp4'} muted loop playsinline
+            preload="none" aria-hidden="true"></video>
+        )}
+      </div>
+      {item.video && (
+        <button class="transport" type="button" aria-label={'Play ' + item.label + ' preview'} data-name={item.label}>
+          <Icon name="pause" size={18} /><Icon name="play" size={18} />
+        </button>
+      )}
+      <div class:list={['caption', { 'visually-hidden': hero }]}>
+        {!hero && item.description}
+        <span role="status"></span>
+      </div>
+    </div>
+  ))}
+</vinyl-preview>
+
+<script>
+  // A static first image is usable before the element upgrades, or if media is blocked.
+  class VinylPreview extends HTMLElement {
+    connectedCallback() {
+      const tabs = Array.from(this.querySelectorAll<HTMLButtonElement>('[role=tab]'));
+      const panels = Array.from(this.querySelectorAll<HTMLElement>('[role=tabpanel]'));
+      const calm = matchMedia('(prefers-reduced-motion: reduce)');
+      const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+      let current = 0;
+      let visible = false;
+      let paused = calm.matches || !!saveData;
+      const canPlay = () => visible && !paused && !document.hidden && !document.querySelector('dialog[open]');
+
+      const sync = () => {
+        for (const [i, panel] of panels.entries()) {
+          const video = panel.querySelector('video');
+          if (!video || video.error) continue;
+          if (!canPlay() || current !== i) {
+            video.pause();
+            continue;
+          }
+          if (!video.hasAttribute('src')) {
+            video.muted = true;
+            video.src = video.dataset.src!;
+          }
+          if (video.paused) {
+            video.play().catch((error: DOMException) => {
+              if (error.name !== 'AbortError' && current === i) paused = true;
+            });
+          }
+        }
+      };
+
+      const select = (index: number) => {
+        current = index;
+        this.dataset.view = panels[index].dataset.asset;
+        tabs.forEach((tab, i) => {
+          tab.tabIndex = i === index ? 0 : -1;
+          tab.setAttribute('aria-selected', String(i === index));
+          panels[i].hidden = i !== index;
+        });
+        sync();
+      };
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => select(i));
+        tab.addEventListener('keydown', event => {
+          const target: number | undefined = {
+            ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length,
+            Home: 0, End: tabs.length - 1,
+          }[event.key];
+          if (target === undefined) return;
+          event.preventDefault();
+          select(target);
+          tabs[target].focus();
+        });
+      });
+
+      for (const panel of panels) {
+        const video = panel.querySelector('video');
+        const button = panel.querySelector('button');
+        const image = panel.querySelector('img')!;
+        const status = panel.querySelector<HTMLElement>('[role=status]')!;
+        const missingImage = () => {
+          image.hidden = true;
+          status.textContent = ' Preview image unavailable.';
+        };
+        image.addEventListener('error', missingImage);
+        if (image.complete && !image.naturalWidth) missingImage();
+        if (!button || !video) continue;
+        const updateButton = () => {
+          button.dataset.playing = String(!video.paused);
+          button.setAttribute('aria-label', (video.paused ? 'Play ' : 'Pause ') + button.dataset.name + ' preview');
+        };
+        if (panel.dataset.asset === 'record') {
+          // Use the matching capture even when the theme was restored before paint.
+          const themeChanged = () => {
+            const glass = document.documentElement.dataset.shell === 'glass';
+            const path = glass ? '/media/v26/record-glass' : '/media/v26/record';
+            if (video.dataset.src === path + '.mp4') return;
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            panel.classList.remove('has-frame');
+            image.alt = glass ? 'A black record spins in Glass with the lyrics for Angel.' :
+              'An amber record spins above the synced lyrics for Kesariya.';
+            image.hidden = false;
+            image.src = path + '.webp';
+            video.dataset.src = path + '.mp4';
+            status.textContent = '';
+            button.hidden = false;
+            updateButton();
+            sync();
+          };
+          window.addEventListener('vinyldeck:shell', themeChanged);
+          themeChanged();
+        }
+        video.addEventListener('playing', () => {
+          if (!canPlay() || panel.hidden) { video.pause(); return; }
+          status.textContent = '';
+          panel.classList.add('has-frame');
+          updateButton();
+        });
+        video.addEventListener('pause', updateButton);
+        video.addEventListener('error', () => {
+          if (!video.hasAttribute('src')) return;
+          panel.classList.remove('has-frame');
+          button.hidden = true;
+          status.textContent = image.hidden ? ' Preview unavailable.' : ' Video unavailable. Showing a still.';
+        });
+        button.addEventListener('click', () => {
+          paused = !video.paused;
+          sync();
+        });
+      }
+
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting && entry.intersectionRatio >= 0.1;
+        sync();
+      }, { threshold: [0, 0.1] });
+      observer.observe(this);
+      calm.addEventListener('change', () => {
+        if (calm.matches) { paused = true; sync(); }
+      });
+      document.addEventListener('visibilitychange', sync);
+      document.addEventListener('tourchange', sync);
+    }
+  }
+  customElements.define('vinyl-preview', VinylPreview);
+</script>

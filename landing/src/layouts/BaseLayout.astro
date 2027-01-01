@@ -1,33 +1,22 @@
 ---
 import '../styles/instrument.css';
-import { RELEASE } from '../data/release';
+import { GUIDES, RELEASE } from '../data/release';
+import Icon from '../components/Icon.astro';
 
-export interface Props {
+interface Props {
   title: string;
   description: string;
   canonicalPath?: string;
-  ogImage?: string;
-  structuredData?: Record<string, unknown> | Record<string, unknown>[];
+  structuredData?: Record<string, unknown>[];
 }
 
-const {
-  title,
-  description,
-  canonicalPath = '/',
-  ogImage = RELEASE.ogImage,
-  structuredData,
-} = Astro.props;
-
+const { title, description, canonicalPath = '/', structuredData = [] } = Astro.props;
 const canonicalUrl = new URL(canonicalPath, RELEASE.siteUrl).toString();
-const primaryInstaller = RELEASE.installers[0];
-
-const jsonLdList = structuredData
-  ? Array.isArray(structuredData)
-    ? structuredData
-    : [structuredData]
-  : [];
+const links = [
+  ['Lyrics', 'lyrics'], ['Mini player', 'widget'], ['Pressings', 'pressings'],
+  ['Ambience', 'shaders'], ['FAQ', 'faq'],
+];
 ---
-
 <!doctype html>
 <html lang="en" data-shell="noir">
   <head>
@@ -35,225 +24,116 @@ const jsonLdList = structuredData
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonicalUrl} />
-
-    <!-- Icons -->
+    {canonicalPath === '/404/' ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/meta/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/meta/icon-180.png" />
-    <meta name="theme-color" content="#0b0c0e" />
-
-    <!-- Open Graph -->
+    <meta name="theme-color" content="#100f0e" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="VinylDeck" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:image" content={ogImage} />
+    <meta property="og:image" content={RELEASE.ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-
-    <!-- Twitter / X -->
+    <meta property="og:image:alt" content="VinylDeck for Windows showing a spinning record, synced lyrics and playback controls." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={ogImage} />
-
-    <!-- Typography: Space Grotesk + Inter + JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
-
-    <!-- Pre-paint shell restore (zero FOUC) -->
+    <meta name="twitter:image" content={RELEASE.ogImage} />
+    <link rel="preload" href="/fonts/host-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin/>
+    <link rel="preload" href="/fonts/instrument-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin/>
     <script is:inline>
-      (function () {
-        try {
-          var saved = localStorage.getItem('vinyldeck-shell');
-          if (saved === 'glass' || saved === 'noir') {
-            document.documentElement.setAttribute('data-shell', saved);
-          }
-        } catch (_) {}
-      })();
+      try {
+        if (localStorage.getItem('vinyldeck-shell') === 'glass') document.documentElement.dataset.shell = 'glass';
+      } catch {}
     </script>
-
-    {
-      jsonLdList.map((schema) => (
-        <script type="application/ld+json" set:html={JSON.stringify(schema)} />
-      ))
-    }
+    {structuredData.map(schema => <script type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, '\\u003c')} />)}
   </head>
   <body>
-    <header class="instrument-header">
-      <div class="instrument-rail instrument-header-inner flex h-14 items-center justify-between gap-3">
-        <a
-          href="/"
-          class="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[var(--ink-0)] no-underline"
-        >
-          <img
-            src="/assets/meta/icon-32.png"
-            alt="VinylDeck icon"
-            width="22"
-            height="22"
-            class="h-[22px] w-[22px] rounded-full"
-          />
-          <span class="font-display text-[15px] tracking-[-0.02em]">VinylDeck</span>
-          <span class="font-mono-spec hidden rounded-[2px] border border-[var(--line-0)] px-1.5 py-0.5 text-[10px] text-[var(--ink-2)] sm:inline-block">
-            {RELEASE.tag}
-          </span>
-        </a>
-
-        <nav aria-label="Primary" class="hidden items-center gap-6 text-[13px] text-[var(--ink-1)] lg:flex">
-          <a href="/#pressings" class="transition-colors hover:text-[var(--ink-0)]">16 Pressings</a>
-          <a href="/#shaders" class="transition-colors hover:text-[var(--ink-0)]">Living Shaders</a>
-          <a href="/#lyrics" class="transition-colors hover:text-[var(--ink-0)]">Lyrics</a>
-          <a href="/#widget" class="transition-colors hover:text-[var(--ink-0)]">Mini Widget</a>
-          <a href="/#download" class="transition-colors hover:text-[var(--ink-0)]">SHA-256 &amp; Specs</a>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="mast">
+      <div class="rail navbar">
+        <a href="/" class="brand"><span class="mark" aria-hidden="true"></span>VinylDeck</a>
+        <nav aria-label="Main" class="main-nav">
+          {links.map(([name, id]) => <a href={'/#' + id}>{name}</a>)}
         </nav>
-
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            id="header-shell-toggle"
-            aria-label="Toggle Noir and Glass shell"
-            class="font-mono-spec inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--line-0)] px-2.5 text-[11px] uppercase tracking-wider text-[var(--ink-1)] transition-colors hover:border-[var(--line-1)] hover:text-[var(--ink-0)]"
-          >
-            <span class="inline-block h-2 w-2 rounded-full bg-[var(--accent-signal)]"></span>
-            <span data-shell-label>NOIR</span>
+        <div class="nav-actions">
+          <button id="header-shell-toggle" class="theme" type="button" aria-label="Switch from Noir to Glass" hidden>
+            <Icon name="moon" /><Icon name="sun" /><span data-shell-label>Noir</span>
           </button>
-
-          <a
-            href={primaryInstaller.url}
-            data-download-trigger="exe"
-            class="font-mono-spec inline-flex h-8 items-center gap-1.5 rounded-[2px] bg-[var(--cta-bg)] px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--cta-ink)] no-underline transition-opacity hover:opacity-90"
-          >
-            <span>Download</span>
-            <span class="hidden opacity-70 sm:inline">{primaryInstaller.size}</span>
-          </a>
+          <a href={canonicalPath === '/404/' ? '/#download' : '#download'} class="nav-download">Download <Icon name="download" size={16}/></a>
+          <details class="mobile-nav">
+            <summary aria-label="Section menu"><Icon name="menu" size={22}/><Icon name="close" size={22}/></summary>
+            <nav aria-label="Sections">
+              {links.map(([name, id]) => <a href={'/#' + id}>{name}<Icon name="arrow" size={16}/></a>)}
+              <a href="/#download">Downloads &amp; checksums<Icon name="download" size={16}/></a>
+            </nav>
+          </details>
         </div>
       </div>
     </header>
-
-    <main>
-      <slot />
-    </main>
-
-    <footer class="mt-24 border-t border-[var(--line-0)] bg-[var(--surface-1)] py-14">
-      <div class="instrument-rail">
-        <div class="grid gap-10 md:grid-cols-4">
-          <div class="md:col-span-2">
-            <div class="flex items-center gap-2.5">
-              <img
-                src="/assets/meta/icon-32.png"
-                alt="VinylDeck"
-                width="20"
-                height="20"
-                class="h-5 w-5 rounded-full"
-              />
-              <span class="font-display text-base font-semibold">VinylDeck {RELEASE.tag}</span>
-            </div>
-            <p class="mt-3 max-w-md text-sm leading-relaxed text-[var(--ink-2)]">
-              Native Windows 10 &amp; 11 turntable instrument, WebGL2 shader studio, and word-synced
-              lyrics widget. Built with Tauri v2 and Rust. MIT licensed, zero accounts, zero telemetry.
-            </p>
-            <p class="font-mono-spec mt-4 text-[11px] text-[var(--ink-2)]">
-              RELEASE {RELEASE.tag} · {RELEASE.datePublished} · WINDOWS x64
-            </p>
-          </div>
-
+    <main id="content" tabindex="-1"><slot /></main>
+    <footer>
+      <div class="rail">
+        <div class="footer-main">
           <div>
-            <h3 class="font-mono-spec text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-2)]">
-              Guides
-            </h3>
-            <ul class="mt-3 space-y-2.5 text-sm text-[var(--ink-1)]">
-              <li>
-                <a href="/spotify-lyrics-widget-windows/" class="hover:text-[var(--ink-0)]">
-                  Spotify Lyrics Widget for Windows
-                </a>
-              </li>
-              <li>
-                <a href="/windows-11-floating-music-widget/" class="hover:text-[var(--ink-0)]">
-                  Windows 11 Floating Music Widget
-                </a>
-              </li>
-              <li>
-                <a href="/multilingual-romanized-lyrics/" class="hover:text-[var(--ink-0)]">
-                  Multilingual &amp; Romanized Lyrics
-                </a>
-              </li>
-              <li>
-                <a href="/vs/rainmeter-music-player/" class="hover:text-[var(--ink-0)]">
-                  VinylDeck vs. Rainmeter
-                </a>
-              </li>
-            </ul>
+            <a href="/" class="brand"><span class="mark" aria-hidden="true"></span>VinylDeck</a>
+            <p>Vinyl visualizer and lyrics widget<br/>for Windows 10 and 11.</p>
           </div>
-
           <div>
-            <h3 class="font-mono-spec text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-2)]">
-              Project
-            </h3>
-            <ul class="mt-3 space-y-2.5 text-sm text-[var(--ink-1)]">
-              <li>
-                <a href={RELEASE.releasesUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--ink-0)]">
-                  GitHub Releases ({RELEASE.tag})
-                </a>
-              </li>
-              <li>
-                <a href={RELEASE.repoUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--ink-0)]">
-                  Source Code (MIT)
-                </a>
-              </li>
-              <li>
-                <a href="/llms.txt" class="hover:text-[var(--ink-0)]">
-                  llms.txt
-                </a>
-              </li>
-              <li>
-                <a href="/sitemap-index.xml" class="hover:text-[var(--ink-0)]">
-                  Sitemap
-                </a>
-              </li>
-            </ul>
+            <h2 class="mono">Guides</h2>
+            {GUIDES.map(guide => <a href={'/' + guide.slug + '/'}>{guide.name}</a>)}
           </div>
+          <div>
+            <h2 class="mono">Project</h2>
+            <a href={RELEASE.repoUrl}>GitHub <Icon name="external" size={14}/></a>
+            <a href={RELEASE.releasesUrl}>All releases <Icon name="external" size={14}/></a>
+            <a href="/llms.txt">llms.txt</a>
+            <a href="/sitemap-index.xml">Sitemap</a>
+          </div>
+        </div>
+        <div class="colophon mono">
+          <span>VinylDeck {RELEASE.tag} · MIT license</span>
+          <a href="#content">Back to top ↑</a>
         </div>
       </div>
     </footer>
+    <script>
+      const root = document.documentElement;
+      const toggle = document.querySelector<HTMLButtonElement>('#header-shell-toggle')!;
+      toggle.hidden = false;
+      function syncShell(shell: string) {
+        const glass = shell === 'glass';
+        root.dataset.shell = shell;
+        try { localStorage.setItem('vinyldeck-shell', shell); } catch {}
+        document.querySelector('meta[name=theme-color]')!.setAttribute('content', glass ? '#f7f3eb' : '#100f0e');
+        toggle.querySelector('[data-shell-label]')!.textContent = glass ? 'Glass' : 'Noir';
+        toggle.setAttribute('aria-label', glass ? 'Switch from Glass to Noir' : 'Switch from Noir to Glass');
+        window.dispatchEvent(new CustomEvent('vinyldeck:shell', { detail: shell }));
+      }
+      syncShell(root.dataset.shell!);
+      toggle.addEventListener('click', () => syncShell(root.dataset.shell === 'glass' ? 'noir' : 'glass'));
+      window.addEventListener('vinyldeck:set-shell', event => {
+        const value = (event as CustomEvent<string>).detail;
+        if (value === 'glass' || value === 'noir') syncShell(value);
+      });
 
-    <!-- Shell Toggle Sync Script (works across all static pages & React islands) -->
-    <script is:inline>
-      (function () {
-        function syncShellUI(shell) {
-          document.documentElement.setAttribute('data-shell', shell);
-          try {
-            localStorage.setItem('vinyldeck-shell', shell);
-          } catch (_) {}
-          var labels = document.querySelectorAll('[data-shell-label]');
-          for (var i = 0; i < labels.length; i++) {
-            labels[i].textContent = shell === 'glass' ? 'GLASS' : 'NOIR';
-          }
-          window.dispatchEvent(new CustomEvent('vinyldeck:shell', { detail: shell }));
+      const menu = document.querySelector<HTMLDetailsElement>('.mobile-nav')!;
+      document.addEventListener('click', event => {
+        const target = event.target as Element;
+        if (!menu.contains(target) || target.closest('a')) menu.open = false;
+      });
+      document.addEventListener('focusin', event => {
+        if (!menu.contains(event.target as Node)) menu.open = false;
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && menu.open) {
+          menu.open = false;
+          menu.querySelector('summary')!.focus();
         }
-
-        var current = document.documentElement.getAttribute('data-shell') || 'noir';
-        syncShellUI(current);
-
-        var btn = document.getElementById('header-shell-toggle');
-        if (btn) {
-          btn.addEventListener('click', function () {
-            var next =
-              document.documentElement.getAttribute('data-shell') === 'glass' ? 'noir' : 'glass';
-            syncShellUI(next);
-          });
-        }
-
-        window.addEventListener('vinyldeck:set-shell', function (e) {
-          if (e && (e.detail === 'noir' || e.detail === 'glass')) {
-            syncShellUI(e.detail);
-          }
-        });
-      })();
+      });
+      matchMedia('(min-width: 980px)').addEventListener('change', () => { menu.open = false; });
     </script>
   </body>
 </html>

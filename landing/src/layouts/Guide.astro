@@ -1,0 +1,27 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import Download from '../components/Download.astro';
+import Preview from '../components/Preview.astro';
+import type { Preview as Example } from '../data/previews';
+import { GUIDES, RELEASE } from '../data/release';
+
+interface Props {
+  guide: number;
+  title: string;
+  summary: string;
+  previews?: Example[];
+}
+const { guide, title, summary, previews } = Astro.props;
+const entry = GUIDES[guide];
+---
+<BaseLayout title={entry.name + ' — VinylDeck'} description={summary} canonicalPath={'/' + entry.slug + '/'}>
+  <article class="rail section guide">
+    <p class="eyebrow"><span>Guide</span> VinylDeck {RELEASE.tag}</p>
+    <h1>{title}</h1>
+    <p class="intro">{summary}</p>
+    <a class="action primary" href="#download">Get VinylDeck for Windows</a>
+    {previews && <Preview id="guide" items={previews} label={entry.name} />}
+    <slot />
+  </article>
+  <Download />
+</BaseLayout>

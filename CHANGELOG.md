@@ -4,6 +4,9 @@ All notable changes to VinylDeck are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Redesigned the Windows launch page and four guides with current app captures, accessible mobile navigation, an interactive record preview, and unsigned installer and SHA-256 guidance before download.
+
 ### Removed
 - Retired the Android project and removed obsolete development branches.
 
